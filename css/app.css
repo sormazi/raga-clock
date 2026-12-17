@@ -824,3 +824,29 @@ body.over-idol{cursor:pointer}
   .foot{padding:0;flex-direction:row;gap:16px}
   .foot .copy{font-size:12px}
 }
+
+/* ---------- the city view: the button, and the page stepping aside ---------- */
+.city-btn{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);pointer-events:auto;z-index:5;
+  width:46px;height:46px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+  border:1px solid rgba(var(--goldRGB),.6);color:var(--gold2);
+  background:radial-gradient(circle at 50% 35%, rgba(var(--panelRGB),.85), rgba(var(--fieldRGB),.92));
+  box-shadow:0 8px 22px -10px #000, inset 0 1px 0 rgba(var(--gold2RGB),.3);
+  transition:transform .3s var(--ease), box-shadow .3s, opacity .6s}
+.city-btn:hover{transform:translateX(-50%) scale(1.07);box-shadow:0 10px 26px -10px #000, 0 0 0 4px rgba(var(--goldRGB),.14)}
+.city-btn:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.city-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.city-btn .in{display:none}
+body.city-view .city-btn .in{display:block}
+body.city-view .city-btn .out{display:none}
+body.city-view .city-btn{position:fixed;bottom:max(26px, env(safe-area-inset-bottom));z-index:120}
+
+/* the page fades out quickly, and returns only after the camera is nearly home */
+.app > *:not(.scene-window), .idol-tip{transition:opacity 1s ease 2.8s, visibility 0s linear 2.8s}
+body.city-view .app > *:not(.scene-window), body.city-view .idol-tip{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .9s ease, visibility 0s linear .9s}
+body.city-view{overflow:hidden;touch-action:none}
+@media (max-width:1099.98px){
+  .scene-window{pointer-events:auto;touch-action:pan-y}
+}
+@media (prefers-reduced-motion:reduce){
+  .app > *:not(.scene-window), body.city-view .app > *:not(.scene-window){transition:none}
+}

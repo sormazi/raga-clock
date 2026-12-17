@@ -34,6 +34,13 @@ model and the tanpura recordings is generated in code.
 - **City.** Every part is pushed into a per-material list (`add(key, geo, tint)`), then merged into one mesh per material: about 20 draw calls for the whole city. House colour is a vertex tint over one painted facade texture (a bay of one floor: frieze, cornice, gavaksha with jali); its emissive map lights the windows at night.
 - **People.** `LEVEL` gives how many of each kind are out at a local hour; each figure has a threshold `u` and fades by scale.
 
+## The city view (Phase 2)
+
+- `js/cityview.js` — the button (`#cityBtn`, inside `#sceneWindow`), a desktop scroll over the scene, a two-finger pinch on phones and Escape call `RC3D.showCity(on)`.
+- `js/scene/scene.js` — `WIDE` holds the aerial poses (`wide` for landscape screens, `tall` for portrait) and the move's length (5.2 s). `moveCamera()` eases between the close pose and the aerial pose with smootherstep: the camera pulls back first and rises a moment later, the lens widens and re-centres. `body.city-view` fades the interface out at once; it returns 2.8 s into the way back. `RC3D.setQuality('low')` drops the pixel ratio to 1 and turns shadows off.
+- `js/scene/city.js` — the city behind the river wall (`CITY` bounds, `reserved` footprints): a grid of lanes and townhouses (460 desktop, 220 phone), the main avenue inland from the gate, the 80-pillared hall at Kumhrar (10 × 8 polished pillars under a timber and tile roof), a royal precinct with a three-storey hall, pavilions and a tank, two gardens, and `wallRun()` closing the city on three sides with towers every 42 m and a moat.
+- Saraswati's card now names the akshamala (prayer beads) in place of "rosary".
+
 ## Status
 
 Finished: the clock, the raga name back in the nave, the recorded tanpura, the riverfront scene, the gilded murti on the lotus, day/dusk/night lighting, the desktop, tablet and phone layouts, tap-to-read on Saraswati.
