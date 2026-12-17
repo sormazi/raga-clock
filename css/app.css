@@ -650,16 +650,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
 .rp-body .note-chip .dev{font-size:14.5px}
 .rp-body .note-chip .urd{font-size:15px;line-height:1.6;margin:0}
 .rp-body .note-chip .eng{font-size:12px;margin-top:0}
-.rp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:10px 14px 12px;
-  border-top:1px solid rgba(var(--goldRGB),.3);background:rgba(7,10,30,.72)}
-.rp-buttons:empty{display:none}
-.rp-buttons .ctl{gap:4px}
-.rp-buttons .ctl > .lbl{font-size:12.5px;letter-spacing:.07em}
-.rp-buttons .btn{width:100%;min-height:48px;padding:0 8px;font-size:15px}
-
-/* the More drawer exists only on the desktop */
-.more-drawer{display:none}
-
 /* ---------- the clock: no box, the chakra is its own object ---------- */
 .clock-panel{border:0;background:none;box-shadow:none;overflow:visible;padding:0}
 .clock-panel:before,.clock-panel:after{display:none}
@@ -740,7 +730,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
     position:fixed;inset:0;z-index:2;max-width:none;margin:0;padding:0;min-height:0;
     display:grid;gap:0;
     grid-template-columns:min(66vh,640px) minmax(0,1fr) 368px;
-    grid-template-rows:auto minmax(0,1fr) 120px;
+    grid-template-rows:auto minmax(0,1fr) 180px;
     grid-template-areas:"top top top" "hero win panel" "keys keys keys";
     pointer-events:none;
   }
@@ -760,21 +750,21 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
     flex-direction:column;justify-content:center;min-height:0;pointer-events:none}
   .hero > *{pointer-events:auto}
   .clock-panel{width:100%}
-  .chakra-wrap{width:min(100%,calc(100vh - 300px));margin:0 auto 4px}
-  .dial-foot{grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 10px;width:min(100%,calc(100vh - 300px));margin:4px auto 0}
+  .chakra-wrap{width:min(100%,calc(100vh - 382px));margin:0 auto 4px}
+  .dial-foot{grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 10px;width:min(100%,calc(100vh - 382px));margin:4px auto 0}
   .dial-foot .now-wrap{grid-column:auto;order:0;margin-top:0}
   #nowBtn{width:auto;max-width:none;padding:0 14px;min-height:44px;font-size:14px;white-space:nowrap}
 
   .raga-panel{grid-area:panel;margin:4px 16px 14px 0;min-height:0}
 
   .keys-panel{
-    grid-area:keys;height:120px;z-index:95;border-radius:0;
+    grid-area:keys;height:180px;z-index:95;border-radius:0;
     display:flex;flex-direction:column;justify-content:center;
     box-shadow:0 -14px 36px -22px #000, inset 0 1px 0 rgba(var(--gold2RGB),.3);
   }
   .keys-panel > .rail{margin:0 10px}
   .keys-body{flex:1;min-height:0;justify-content:center}
-  .keys{display:flex;flex:1;gap:clamp(3px,.5vw,7px);padding:5px 14px 4px;overflow:hidden}
+  .keys{display:flex;flex:1;gap:clamp(3px,.5vw,7px);padding:4px 14px 2px;overflow:hidden}
   .key{min-height:0;height:100%;flex:1 1 0;min-width:44px;padding:5px 2px;
     grid-template-rows:18px 35px 14px}
   .key .n.dev{font-size:18px}
@@ -782,28 +772,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
   .key .n.eng{font-size:12.5px}
   .keys-hint{padding-bottom:3px;font-size:13px}
 
-  /* the More drawer, sliding up from the keyboard bar */
-  .more-drawer{display:flex;position:fixed;left:0;right:0;bottom:120px;z-index:90;justify-content:center;pointer-events:none}
-  .more-drawer.open{pointer-events:auto}
-  .more-in{
-    width:min(100% - 36px,1180px);max-height:min(60vh,540px);overflow-y:auto;overscroll-behavior:contain;
-    border:1px solid rgba(var(--goldRGB),.6);border-bottom:0;border-radius:10px 10px 0 0;
-    background:
-      radial-gradient(120% 70% at 50% 0%, rgba(var(--goldRGB),.16), transparent 58%),
-      linear-gradient(180deg, #1b2456 0%, #10173d 46%, #0a0f28 100%);
-    box-shadow:0 -22px 60px -24px #000, inset 0 0 0 4px rgba(var(--goldRGB),.10);
-    padding-bottom:12px;
-    transform:translateY(100%);opacity:0;visibility:hidden;
-    transition:transform .5s var(--ease),opacity .35s,visibility .5s;
-  }
-  .more-drawer.open .more-in{transform:none;opacity:1;visibility:visible}
-  .more-in .ph{padding:14px 18px 8px}
-  .more-in .ph .close{width:44px;height:44px;font-size:18px}
-  .more-controls{padding:0 18px 14px}
-  .more-extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:0;padding:0 18px 4px;align-items:start}
-  .more-extra:empty{display:none}
-  .more-place{display:flex;align-items:center;min-height:48px}
-  .more-place .chip{min-height:48px}
+  #placeBtn{display:none}
 }
 @media (min-width:1100px) and (max-width:1320px){
   .app{grid-template-columns:min(58vh,520px) minmax(0,1fr) 340px}
@@ -864,3 +833,222 @@ body.city-view{overflow:hidden;touch-action:none}
 .chakra-wrap.held:after{content:'';position:absolute;inset:-1.5%;border-radius:50%;pointer-events:none;
   box-shadow:0 0 0 3px rgba(var(--goldRGB),.55), 0 0 34px rgba(var(--goldRGB),.35);animation:heldIn .25s ease-out}
 @keyframes heldIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+/* ============================================================
+   THE SOUND CONSOLE
+   A strip of instruments above the keys: the tanpura, the tabla and the
+   raga, divided by small carved posts. Turned-wood knobs with gold arcs,
+   and the tonic as a tanpura's tuning peg with a ring of cents.
+   Desktop: one slim tier on the keyboard bar. Phone and tablet: two rows
+   at the top of the keyboard panel. The console button opens the panel.
+   ============================================================ */
+.sound-console{position:relative;display:flex;align-items:center;gap:14px;
+  padding:5px 16px 5px;min-height:56px;
+  background:
+    repeating-linear-gradient(90deg, rgba(var(--goldRGB),.05) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, rgba(0,0,0,.26), rgba(var(--goldRGB),.05));
+  border-bottom:1px solid rgba(var(--goldRGB),.28);
+  box-shadow:inset 0 -1px 0 rgba(0,0,0,.5)}
+.sc-cluster{display:flex;align-items:center;gap:12px;min-width:0}
+/* the carved post between clusters: a gilt line with a cut diamond */
+.sc-div{flex:0 0 18px;align-self:stretch;position:relative;margin:2px 0}
+.sc-div:before{content:'';position:absolute;left:50%;top:3px;bottom:3px;width:1px;
+  background:linear-gradient(180deg,transparent,rgba(var(--goldRGB),.7),transparent)}
+.sc-div:after{content:'';position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;
+  border:1px solid rgba(var(--goldRGB),.8);transform:rotate(45deg);
+  background:linear-gradient(135deg,var(--gold2),#8c6427)}
+.sc-name{display:flex;flex-direction:column;align-items:flex-start;line-height:1;gap:3px}
+.sc-name b{font-weight:600;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold2)}
+.sc-name i{font-style:normal;font-family:var(--dev);font-size:12px;color:var(--dim);letter-spacing:.03em}
+
+/* the on/off: a small lamp that is lit when the instrument plays */
+.sc-toggle,.sc-play{display:inline-flex;align-items:center;gap:10px;height:42px;padding:0 15px 0 11px;
+  border-radius:21px;border:1px solid rgba(var(--goldRGB),.5);color:var(--ink);white-space:nowrap;
+  background:linear-gradient(180deg, rgba(var(--goldRGB),.16), rgba(var(--goldRGB),.03) 50%, rgba(0,0,0,.34));
+  box-shadow:inset 0 1px 0 rgba(var(--gold2RGB),.35), inset 0 -2px 4px rgba(0,0,0,.55), 0 3px 10px -6px #000;
+  transition:border-color .25s, background .3s, box-shadow .3s, transform .1s}
+.sc-toggle:hover,.sc-play:hover{border-color:var(--gold2)}
+.sc-toggle:active,.sc-play:active{transform:translateY(1px)}
+.lamp{position:relative;width:16px;height:16px;border-radius:50%;flex:0 0 auto;
+  background:radial-gradient(circle at 50% 60%, #5a3a1c, #23160c 70%);
+  border:1px solid rgba(var(--goldRGB),.55);box-shadow:inset 0 1px 2px rgba(0,0,0,.8);transition:all .35s}
+.sc-toggle.on{border-color:var(--gold2);
+  background:
+    radial-gradient(70% 120% at 18% 50%, rgba(255,174,66,.34), transparent 70%),
+    linear-gradient(180deg, rgba(var(--goldRGB),.30), rgba(var(--goldRGB),.10) 50%, rgba(0,0,0,.26));
+  box-shadow:inset 0 1px 0 rgba(var(--gold2RGB),.55), inset 0 -2px 4px rgba(0,0,0,.45), 0 0 18px -6px rgba(255,174,66,.65)}
+.sc-toggle.loading .lamp{animation:lampPulse 1.1s ease-in-out infinite}
+@keyframes lampPulse{50%{box-shadow:0 0 4px 1px rgba(255,174,66,.4);filter:brightness(.7)}}
+.sc-toggle.on .lamp{background:radial-gradient(circle at 50% 62%, #fff6d8 0 18%, #ffcf6a 34%, #ff9a2e 62%, #b54d12 100%);
+  border-color:#ffe0a0;box-shadow:0 0 10px 2px rgba(255,174,66,.8), 0 0 22px rgba(255,140,40,.45)}
+.sc-play svg{width:15px;height:15px;fill:var(--gold2);filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+.sc-play.playing{border-color:var(--gold2);box-shadow:0 0 20px -4px rgba(var(--gold2RGB),.7), inset 0 1px 0 rgba(var(--gold2RGB),.5)}
+.sc-play.playing svg{fill:#fff}
+
+/* a turned-wood knob, the gold arc showing how far it is turned */
+.knob{position:relative;width:42px;height:42px;flex:0 0 auto;cursor:grab;border-radius:50%;outline-offset:2px}
+.knob.turning{cursor:grabbing}
+.knob svg,.peg svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.k-track{fill:none;stroke:rgba(var(--goldRGB),.2);stroke-width:2.4;stroke-linecap:round}
+.k-arc{fill:none;stroke:var(--gold2);stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 0 2px rgba(var(--gold2RGB),.6))}
+.k-ticks{stroke:rgba(var(--goldRGB),.5);stroke-width:.8}
+.k-cap,.p-head{position:absolute;border-radius:50%;
+  background:
+    radial-gradient(circle at 34% 28%, rgba(255,232,190,.42), transparent 42%),
+    repeating-radial-gradient(circle at 50% 50%, #5a3920 0 1.1px, #3f2817 1.1px 2.5px, #4b301b 2.5px 3.3px);
+  border:1px solid rgba(var(--gold2RGB),.75);
+  box-shadow:inset 0 -2px 3px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,240,210,.25), 0 2px 5px rgba(0,0,0,.7)}
+.k-cap{inset:7px}
+.k-ptr{position:absolute;inset:0;transition:transform .08s}
+.k-ptr:before{content:'';position:absolute;left:50%;top:2px;width:2.4px;height:8px;margin-left:-1.2px;border-radius:1px;
+  background:linear-gradient(180deg,#fff3cf,var(--gold));box-shadow:0 0 4px rgba(var(--gold2RGB),.8)}
+.k-val{position:absolute;inset:0;display:grid;place-items:center;padding-top:6px;font-size:11.5px;font-weight:600;
+  color:var(--gold2);font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000;letter-spacing:.02em}
+.knob.tempo .k-ptr:before{height:5px}
+
+/* the tuning peg: the tonic on a gold-rimmed head, the cents on the ring around it */
+.peg{position:relative;width:52px;height:52px;flex:0 0 auto;cursor:ns-resize;border-radius:50%;outline-offset:2px}
+.peg.ring-on{cursor:grabbing}
+.p-bed{fill:rgba(0,0,0,.38);stroke:rgba(var(--goldRGB),.35);stroke-width:1}
+.p-ticks{stroke:rgba(var(--goldRGB),.55);stroke-width:.9}
+.p-zero{stroke:var(--gold2);stroke-width:1.6}
+.p-arc{fill:none;stroke:#FFAE42;stroke-width:2.6;stroke-linecap:round}
+.p-dot{fill:var(--gold2);stroke:#3a2408;stroke-width:.8;filter:drop-shadow(0 0 3px rgba(255,200,110,.9))}
+.p-head{inset:9px;display:grid;place-items:center;
+  border:2px solid var(--gold);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.5), inset 0 -3px 4px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.6), 0 3px 6px rgba(0,0,0,.7)}
+.p-sa{font-size:15.5px;font-weight:600;color:var(--gold2);line-height:1;text-shadow:0 1px 2px #000;letter-spacing:.01em}
+.peg.turning .p-head{border-color:var(--gold2)}
+
+/* the tala: a small carved select */
+.sc-tala{position:relative;display:inline-flex}
+.sc-tala select,.cp-pick select{-webkit-appearance:none;appearance:none;height:34px;padding:0 28px 0 13px;border-radius:17px;
+  border:1px solid rgba(var(--goldRGB),.48);color:var(--ink);font-size:13.5px;letter-spacing:.03em;cursor:pointer;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23EFC77E' stroke-width='1.4'/%3E%3C/svg%3E") right 11px center/10px 6px no-repeat,
+    linear-gradient(180deg, rgba(0,0,0,.42), rgba(var(--goldRGB),.06));
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.7)}
+.sc-tala select option,.cp-pick select option{background:#141a40;color:var(--ink)}
+
+/* the beat lights: sam a gilt diamond (×), khali an open ring (०), vibhags spaced */
+.sound-console .beats{display:grid;grid-template-columns:repeat(var(--n,16),9px);grid-auto-rows:9px;gap:5px;
+  min-height:0;align-items:center;justify-items:center;align-content:center;padding:0 2px}
+.sound-console .beat{width:8px;height:8px;border-radius:50%;background:rgba(var(--goldRGB),.22);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.7);transition:background .08s, box-shadow .12s, transform .12s}
+.sound-console .beat.vib{margin-left:7px}
+.sound-console .beat.sam{border-radius:1px;transform:rotate(45deg) scale(.95);background:rgba(var(--goldRGB),.75)}
+.sound-console .beat.khali{background:transparent;box-shadow:inset 0 0 0 1.5px rgba(var(--goldRGB),.6)}
+.sound-console .beat.hit{background:#ffe7a8;box-shadow:0 0 10px 2px rgba(255,190,90,.9)}
+.sound-console .beat.sam.hit{background:#fff;transform:rotate(45deg) scale(1.25)}
+.sound-console .beat.khali.hit{background:rgba(255,231,168,.5);box-shadow:inset 0 0 0 1.5px #ffe7a8, 0 0 10px 2px rgba(255,190,90,.8)}
+body:not(.tabla-on) .sound-console .beats{opacity:.6}
+
+/* the console button: a lotus yantra at the right end of the rail */
+.sc-open{margin-left:auto;flex:0 0 auto;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid rgba(var(--goldRGB),.6);color:var(--gold2);
+  background:radial-gradient(circle at 50% 35%, rgba(var(--goldRGB),.22), rgba(0,0,0,.4) 70%);
+  box-shadow:inset 0 1px 0 rgba(var(--gold2RGB),.4), 0 4px 12px -6px #000;transition:transform .5s var(--ease), border-color .25s, box-shadow .25s}
+.sc-open svg{width:26px;height:26px;fill:currentColor;stroke:currentColor;stroke-width:.9}
+.sc-open svg circle[fill=none]{stroke-width:1.2}
+.sc-open svg .thin{fill:rgba(var(--goldRGB),.55);stroke:none}
+.sc-open:hover{border-color:var(--gold2);box-shadow:0 0 0 4px rgba(var(--goldRGB),.14), 0 4px 12px -6px #000}
+.sc-open.on{transform:rotate(45deg);border-color:var(--gold2);background:radial-gradient(circle at 50% 40%, rgba(var(--gold2RGB),.45), rgba(var(--goldRGB),.12) 72%)}
+
+/* ---------- the console panel ---------- */
+.console-scrim{position:fixed;inset:0;z-index:108;background:rgba(3,4,12,.5)}
+.console-panel{position:fixed;left:0;right:0;z-index:110;display:flex;justify-content:center;pointer-events:none}
+.cp-in{width:min(100%,1080px);overflow-y:auto;overscroll-behavior:contain;
+  border:1px solid rgba(var(--goldRGB),.6);border-bottom:0;border-radius:12px 12px 0 0;
+  background:
+    radial-gradient(120% 70% at 50% 0%, rgba(var(--goldRGB),.16), transparent 58%),
+    linear-gradient(180deg, #1b2456 0%, #10173d 46%, #0a0f28 100%);
+  box-shadow:0 -22px 60px -24px #000, inset 0 0 0 4px rgba(var(--goldRGB),.10);
+  padding-bottom:12px;transform:translateY(105%);opacity:0;visibility:hidden;
+  transition:transform .5s var(--ease),opacity .35s,visibility .5s}
+.console-panel.open{pointer-events:auto}
+.console-panel.open .cp-in{transform:none;opacity:1;visibility:visible}
+.cp-in .ph{padding:12px 18px 6px}
+.cp-in .ph .close{width:42px;height:42px;font-size:17px}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:6px 30px;padding:2px 20px 6px}
+.cp-group{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cp-row{display:flex;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid rgba(var(--goldRGB),.12)}
+.cp-row > label{flex:0 0 76px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold2)}
+.cp-row input[type=range]{flex:1;height:40px}
+.cp-row .val{min-width:42px}
+.cp-out{flex:1;min-width:0;font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cp-pick{flex:1;min-width:0;display:flex}
+.cp-pick select{width:100%}
+.cp-timer{flex:1;font-size:17px;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.cp-timer.running{color:var(--gold2)}
+.cp-row audio{flex:1;min-width:0;height:34px}
+.btn.sm{min-height:36px;padding:0 14px;font-size:14px;flex:0 0 auto}
+.btn.sm:disabled{opacity:.45;cursor:default}
+.cp-log{list-style:none;max-height:76px;overflow-y:auto;font-size:13px;color:var(--dim);padding:4px 0 0 88px}
+.cp-log:empty{display:none}
+.cp-extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;padding:8px 20px 4px;align-items:start}
+.cp-extra:empty{display:none}
+
+/* ---------- desktop: the tier on the keyboard bar, the panel above it ---------- */
+@media (min-width:1100px){
+  .sound-console{margin:0 10px;min-height:50px;padding:3px 16px}
+  .keys-body{padding-bottom:15px}
+  /* it rises over the raga panel's column only: Saraswati stays in view */
+  .console-panel{bottom:180px;justify-content:flex-end;padding-right:16px}
+  .console-scrim{display:none}
+  .cp-in{width:368px;max-height:calc(100vh - 250px);border-bottom:0}
+  .cp-grid{grid-template-columns:1fr;padding:2px 16px 4px;gap:0}
+  .cp-group + .cp-group{margin-top:6px}
+  .cp-row > label{flex-basis:70px}
+  .cp-log{padding-left:0}
+  .cp-extra{grid-template-columns:1fr;padding:8px 14px 4px;gap:10px}
+  .cp-extra .find-body p{display:none}
+}
+@media (min-width:1100px) and (max-height:840px){
+  .chakra-wrap,.dial-foot{width:min(100%,calc(100vh - 404px))}
+}
+@media (min-width:1100px) and (max-width:1320px){
+  .cp-in{width:340px}
+  .sc-cluster{gap:9px}
+  .sound-console{gap:10px;padding:5px 12px}
+  .sc-name i{display:none}
+}
+
+/* ---------- phone and tablet: two compact rows, the panel a bottom sheet ---------- */
+@media (max-width:1099.98px){
+  .sound-console{display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+    grid-template-areas:"tan raga open" "tab tab tab";gap:8px 10px;padding:8px 10px 8px;margin:0 6px}
+  .sc-div{display:none}
+  .sc-tanpura{grid-area:tan}
+  .sc-raga{grid-area:raga}
+  .sc-open{grid-area:open;margin:0}
+  .sc-tabla{grid-area:tab;padding-top:8px;border-top:1px solid rgba(var(--goldRGB),.16)}
+  .console-panel{bottom:0;z-index:130}
+  .console-scrim{z-index:125}
+  .cp-in{max-height:82dvh;border-radius:16px 16px 0 0;padding-bottom:max(14px, env(safe-area-inset-bottom))}
+  .cp-grid{padding:2px 16px 6px}
+  .cp-log{padding-left:0}
+}
+@media (max-width:699.98px){
+  .sound-console{padding:7px 6px 7px;margin:0 2px;gap:8px 6px}
+  .sc-cluster{gap:7px}
+  .sc-name i{display:none}
+  .sc-toggle,.sc-play{height:40px;padding:0 11px 0 9px;gap:7px}
+  .sc-name b{font-size:11.5px;letter-spacing:.1em}
+  .knob{width:38px;height:38px}
+  .k-cap{inset:6px}
+  .peg{width:46px;height:46px}
+  .p-head{inset:8px}
+  .p-sa{font-size:14px}
+  .sc-open{width:40px;height:40px}
+  .sc-open svg{width:23px;height:23px}
+  .sc-tala select{height:32px;padding:0 24px 0 10px;font-size:13px;background-position:right 9px center,0 0}
+  .sound-console .beats{grid-template-columns:repeat(var(--cols,8),6px);grid-auto-rows:6px;gap:4px 3px;margin-left:auto}
+  .sound-console .beat{width:6px;height:6px}
+  .sound-console .beat.vib{margin-left:4px}
+  .sound-console .beat.rowstart{margin-left:0}
+  .cp-row > label{flex-basis:62px;font-size:12px}
+}
+@media (max-width:379.98px){
+  .sc-play .sc-name{display:none}
+  .sc-play{padding:0 12px}
+}

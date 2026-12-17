@@ -535,7 +535,6 @@ function setDrone(on){
   const b = $('#droneBtn');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.lastChild.nodeValue = on ? 'On' : 'Off';
   if (!state.started) return;
   on ? Audio.startDrone() : Audio.stopDrone();
 }
@@ -551,7 +550,8 @@ function setTabla(on){
   const b = $('#tablaBtn');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.lastChild.nodeValue = on ? 'On' : 'Off';
+  document.body.classList.toggle('tabla-on', on);
+  if (!on) $$('#beats .beat').forEach(el => el.classList.remove('hit'));
   if (!state.started) return;
   if (on) Audio.startTabla(beatHit); else Audio.stopTabla();
 }
@@ -559,10 +559,12 @@ function beatHit(ev){
   const b = (ev && typeof ev === 'object') ? ev.beat : ev;
   const T = (RC.TALAS && RC.TALAS[state.tala]) || (RC.TALAS && RC.TALAS.teentaal);
   $$('#beats .beat').forEach((el, i) => el.classList.toggle('hit', i === b));
+  const bv = $('#beatVal');
+  if (!bv) return;
   let label = pad2(b + 1);
   if (b === 0) label = 'Sam';
   else if (T && T.khali.indexOf(b + 1) >= 0) label = 'Khali';
-  $('#beatVal').textContent = label;
+  bv.textContent = label;
 }
 
 /* ---------------- toast ---------------- */
@@ -729,7 +731,7 @@ function closeAll(){
 function bindSheets(){
   $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); setMore(false); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); if (RC.Console) RC.Console.close(); } });
   $('#placeBtn').addEventListener('click', openPlaceSheet);
   const placeLine = $('#placeLine');
   if (placeLine) placeLine.addEventListener('click', openPlaceSheet);
@@ -743,17 +745,13 @@ function bindSheets(){
    Nodes are moved, not copied, so every control keeps its one listener. */
 const WIDE_MQ = window.matchMedia('(min-width: 700px)');
 const DESK_MQ = window.matchMedia('(min-width: 1100px)');
-/* to the raga panel: the name, the mood, the facts, the phrases and the three buttons */
-const TO_PANEL = [['factsPanel', 'rpBody'],
-                  ['scalePanel', 'rpBody'], ['pakadCtl', 'rpButtons'], ['droneCtl', 'rpButtons'],
-                  ['tablaCtl', 'rpButtons']];
-/* to the More drawer: the rest — volume, tempo, tonic, location and the painted look */
-const TO_MORE = [['volCtl', 'moreControls'], ['tempoCtl', 'moreControls'], ['beatsCtl', 'moreControls'],
-                 ['tonicCtl', 'moreControls'], ['silenceCtl', 'moreControls'],
-                 ['placeBtn', 'morePlace'], ['seasonCard', 'moreExtra'], ['findPanel', 'moreExtra']];
+/* to the raga panel: the facts and the phrases. On the desktop the season and
+   "find your raga" cards go into the sound console's panel. */
+const TO_PANEL = [['factsPanel', 'rpBody'], ['scalePanel', 'rpBody']];
+const TO_CONSOLE = [['seasonCard', 'consoleExtra'], ['findPanel', 'consoleExtra']];
 const marks = {};
 function initMoves(){
-  for (const [id] of TO_PANEL.concat(TO_MORE)){
+  for (const [id] of TO_PANEL.concat(TO_CONSOLE)){
     const n = $('#' + id);
     if (!n || !n.parentNode) continue;
     const m = document.createComment(' ' + id + ' ');
@@ -769,26 +767,10 @@ function moveSet(list, on){
     else marks[id].parentNode.insertBefore(n, m);
   }
 }
-function setMore(on){
-  const d = $('#moreDrawer'), b = $('#moreBtn');
-  if (!d || !b) return;
-  d.classList.toggle('open', !!on);
-  b.setAttribute('aria-expanded', on ? 'true' : 'false');
-  d.setAttribute('aria-hidden', on ? 'false' : 'true');
-}
-function bindMore(){
-  $('#moreBtn').addEventListener('click', () => setMore(!$('#moreDrawer').classList.contains('open')));
-  $('#moreClose').addEventListener('click', () => setMore(false));
-  /* touching the clock or the raga panel puts the drawer away again */
-  $('.hero').addEventListener('pointerdown', () => setMore(false));
-  $('#ragaPanel').addEventListener('pointerdown', () => setMore(false));
-}
 function placeLayout(){
   const wide = WIDE_MQ.matches, desk = DESK_MQ.matches;
   moveSet(TO_PANEL, wide);
-  moveSet(TO_MORE, desk);
-  $('#moreBtn').hidden = !desk;
-  if (!desk) setMore(false);
+  moveSet(TO_CONSOLE, desk);
   /* the scene keeps Saraswati in the window the layout leaves for her */
   requestAnimationFrame(() => { if (window.RC3D && window.RC3D.reframe) window.RC3D.reframe(); });
 }
@@ -1038,9 +1020,16 @@ function buildBeats(){
   const box = $('#beats');
   const T = (RC.TALAS && RC.TALAS[state.tala]) || (RC.TALAS && RC.TALAS.teentaal) ||
             { beats: 16, sam: 1, khali: [9], en: 'Teentaal' };
+  const starts = new Set();
+  const cols = T.beats > 10 ? Math.ceil(T.beats / 2) : T.beats;   // two rows on a phone
+  let at = 0;
+  (T.vibhag || [T.beats]).forEach(n => { starts.add(at); at += n; });
   box.innerHTML = Array.from({ length: T.beats }, (_, i) =>
     '<span class="beat' + (i === T.sam - 1 ? ' sam' : '') + (T.khali.indexOf(i + 1) >= 0 ? ' khali' : '') +
-    '"></span>').join('');
+    (i && starts.has(i) ? ' vib' : '') + (i && i % cols === 0 ? ' rowstart' : '') + '"></span>').join('');
+  box.dataset.n = T.beats;
+  box.style.setProperty('--n', T.beats);
+  box.style.setProperty('--cols', cols);
   const lbl = $('#beatsCtl .lbl');
   if (lbl) lbl.textContent = T.en;
 }
@@ -1072,7 +1061,7 @@ function boot(){
   setDrone(state.tanpuraOn);
   setTabla(state.tablaOn);
   bindSheets(); bindScrub(); bindRim(); bindParallax(); bindKeyboard();
-  initMoves(); bindMore(); placeLayout();
+  initMoves(); placeLayout();
   if (WIDE_MQ.addEventListener){ WIDE_MQ.addEventListener('change', placeLayout); DESK_MQ.addEventListener('change', placeLayout); }
   setPainted(state.painted);
   applyHash(true);
@@ -1102,15 +1091,6 @@ function boot(){
       setTimeout(() => flashKey(ev.semi), delay);
     });
   });
-  $('#pauseBtn').addEventListener('click', () => {
-    const btn = $('#pauseBtn');
-    const nowMuted = btn.getAttribute('aria-pressed') !== 'true';
-    btn.setAttribute('aria-pressed', nowMuted ? 'true' : 'false');
-    btn.classList.toggle('on', nowMuted);
-    if (nowMuted){ if (state.started) Audio.stopDrone(); setTabla(false); Audio.suspend(); }
-    else { Audio.wake(); if ($('#droneBtn').classList.contains('on') && state.started) Audio.startDrone(); }
-  });
-
   $('#nowBtn').addEventListener('click', returnNow);
   $('#seasonBtn').addEventListener('click', toggleSeason);
 
@@ -1162,7 +1142,7 @@ function boot(){
 }
 
 RC.app = { presentRaga, applyPalette, buildBeats, flashKey, save,
-           applyPlace, setDrone, setTabla };
+           applyPlace, setDrone, setTabla, toast };
 RC.showShrineCard = () => openSheet('shrineSheet');
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();

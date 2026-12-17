@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=17">
+<link rel="stylesheet" href="css/app.css?v=19">
 <script type="importmap">
 {
   "imports": {
@@ -45,7 +45,6 @@
       <button class="chip" id="placeBtn" aria-haspopup="dialog">
         <span class="dot"></span><span id="placeLabel">New York</span>
       </button>
-      <button class="chip" id="moreBtn" aria-expanded="false" aria-controls="moreDrawer" hidden>More</button>
     </div>
   </header>
 
@@ -112,7 +111,6 @@
     </div>
     <div class="rp-name" id="rpName"></div>
     <div class="rp-body" id="rpBody"></div>
-    <div class="rp-buttons" id="rpButtons"></div>
     <div class="rail"></div>
   </aside>
 
@@ -124,54 +122,37 @@
       <span class="dev">स्वर · سُر</span>
       <span class="rule"></span>
     </div>
+    <!-- the sound console: one strip of instruments above the keys -->
+    <div class="sound-console" id="soundConsole" role="group" aria-label="Sound">
+      <div class="sc-cluster sc-tanpura">
+        <button class="sc-toggle on" id="droneBtn" aria-pressed="true" aria-label="Tanpura">
+          <span class="lamp" aria-hidden="true"></span><span class="sc-name"><b>Tanpura</b><i>तानपूरा</i></span>
+        </button>
+        <div class="knob" id="volKnob" role="slider" tabindex="0" aria-label="Volume" title="Volume"></div>
+        <div class="peg" id="tonicPeg" role="slider" tabindex="0" aria-label="Sa, the tonic" title="Sa · drag to tune, the ring for cents"></div>
+      </div>
+      <span class="sc-div" aria-hidden="true"></span>
+      <div class="sc-cluster sc-tabla">
+        <button class="sc-toggle" id="tablaBtn" aria-pressed="false" aria-label="Tabla">
+          <span class="lamp" aria-hidden="true"></span><span class="sc-name"><b>Tabla</b><i>तबला</i></span>
+        </button>
+        <span class="sc-tala"><select id="talaSel" aria-label="Tala"></select></span>
+        <div class="knob tempo" id="tempoKnob" role="slider" tabindex="0" aria-label="Tempo, beats a minute" title="Tempo"></div>
+        <div class="beats" id="beats" aria-hidden="true"></div>
+      </div>
+      <span class="sc-div" aria-hidden="true"></span>
+      <div class="sc-cluster sc-raga">
+        <button class="sc-play" id="pakadBtn" aria-label="Play the pakad">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg><span class="sc-name"><b>Pakad</b><i>पकड़</i></span>
+        </button>
+      </div>
+      <button class="sc-open" id="consoleBtn" aria-expanded="false" aria-controls="consolePanel" aria-label="More sound controls">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="3.2"/><circle cx="16" cy="16" r="7.5" fill="none"/><path d="M16 2.5c2.6 3 2.6 6 0 9-2.6-3-2.6-6 0-9zM16 29.5c2.6-3 2.6-6 0-9-2.6 3-2.6 6 0 9zM2.5 16c3-2.6 6-2.6 9 0-3 2.6-6 2.6-9 0zM29.5 16c-3-2.6-6-2.6-9 0 3 2.6 6 2.6 9 0z"/><path class="thin" d="M6.5 6.5c3.9.3 6 2.4 6.4 6.4-3.9-.3-6-2.4-6.4-6.4zM25.5 6.5c-3.9.3-6 2.4-6.4 6.4 3.9-.3 6-2.4 6.4-6.4zM6.5 25.5c3.9-.3 6-2.4 6.4-6.4-3.9.3-6 2.4-6.4 6.4zM25.5 25.5c-3.9-.3-6-2.4-6.4-6.4 3.9.3 6 2.4 6.4 6.4z"/></svg>
+      </button>
+    </div>
     <div class="keys-body">
       <div class="keys" id="keys"></div>
       
-    </div>
-    <div class="rail"></div>
-  </section>
-
-  <!-- ======== CONTROLS ======== -->
-  <section class="panel controls-panel" aria-label="Sound controls">
-    <div class="rail"></div>
-    <div class="ph">
-      <h2>Sadhana</h2>
-      <span class="dev">साधना · سادھنا</span>
-      <span class="rule"></span>
-    </div>
-    <div class="controls">
-      <div class="ctl" id="droneCtl">
-        <span class="lbl" id="droneLbl">Tanpura</span>
-        <button class="btn on" id="droneBtn" aria-pressed="true" aria-labelledby="droneLbl"><span class="gl"></span>On</button>
-      </div>
-      <div class="ctl" id="volCtl">
-        <label for="volRange">Volume</label>
-        <div class="range-row"><input type="range" id="volRange" min="0" max="100" value="70" aria-label="Volume"><span class="val" id="volVal">70</span></div>
-      </div>
-      <div class="ctl" id="pakadCtl">
-        <span class="lbl" id="pakadLbl">Pakad</span>
-        <button class="btn" id="pakadBtn" aria-labelledby="pakadLbl">Play phrase</button>
-      </div>
-      <div class="ctl" id="tablaCtl">
-        <span class="lbl" id="tablaLbl">Tabla</span>
-        <button class="btn" id="tablaBtn" aria-pressed="false" aria-labelledby="tablaLbl"><span class="gl"></span>Off</button>
-      </div>
-      <div class="ctl" id="tempoCtl">
-        <label for="tempoRange">Tempo <span class="hint" id="tempoVal">96</span></label>
-        <div class="range-row"><input type="range" id="tempoRange" min="60" max="180" value="96" aria-label="Tabla tempo"><span class="val" id="beatVal">—</span></div>
-      </div>
-      <div class="ctl" id="beatsCtl">
-        <span class="lbl">Teentaal</span>
-        <div class="beats" id="beats" aria-hidden="true"></div>
-      </div>
-      <div class="ctl" id="tonicCtl">
-        <label for="tonicRange">Tonic <span class="hint">Sa</span></label>
-        <div class="range-row"><input type="range" id="tonicRange" min="0" max="11" value="1" aria-label="Tonic pitch"><span class="val" id="tonicVal">C♯</span></div>
-      </div>
-      <div class="ctl" id="silenceCtl">
-        <span class="lbl">Sound</span>
-        <button class="btn" id="pauseBtn" aria-label="Silence all sound">Silence</button>
-      </div>
     </div>
     <div class="rail"></div>
   </section>
@@ -345,21 +326,31 @@
   </div>
 </div>
 
-<!-- ======== MORE: the desktop drawer, sliding up from the keyboard bar ======== -->
-<div class="more-drawer" id="moreDrawer" role="region" aria-label="More controls" aria-hidden="true">
-  <div class="more-in">
+<!-- ======== THE CONSOLE PANEL: slides up from the bar (a bottom sheet on phones) ======== -->
+<div class="console-scrim" id="consoleScrim" hidden></div>
+<div class="console-panel" id="consolePanel" role="dialog" aria-label="Sound console" aria-hidden="true">
+  <div class="cp-in">
     <div class="ph">
-      <h2>More</h2><span class="dev">और · مزید</span><span class="rule"></span>
-      <button class="close" id="moreClose" aria-label="Close">✕</button>
+      <h2>Sadhana</h2><span class="dev">साधना · سادھنا</span><span class="rule"></span>
+      <button class="close" id="consoleClose" aria-label="Close">✕</button>
     </div>
-    <div class="controls more-controls" id="moreControls"></div>
-    <div class="controls more-controls" id="morePlaceRow">
-      <div class="ctl" id="morePlaceCtl">
-        <span class="lbl">Location</span>
-        <span class="more-place" id="morePlace"></span>
+    <div class="cp-grid">
+      <div class="cp-group">
+        <div class="cp-row"><label for="tonicRange">Sa</label><input type="range" id="tonicRange" min="0" max="11" value="1"><output class="val" id="tonicVal">C♯</output></div>
+        <div class="cp-row"><label for="centsRange">Cents</label><input type="range" id="centsRange" min="-50" max="50" step="1" value="0"><output class="val" id="centsOut">0</output></div>
+        <div class="cp-row"><label for="volRange">Volume</label><input type="range" id="volRange" min="0" max="100" value="70"><output class="val" id="volVal">70</output></div>
+        <div class="cp-row"><label for="tempoRange">Laya</label><input type="range" id="tempoRange" min="60" max="180" value="96"><output class="val"><span id="tempoVal">96</span></output></div>
+      </div>
+      <div class="cp-group">
+        <div class="cp-row"><label for="alankarSel">Alankar</label><span class="cp-pick"><select id="alankarSel"></select></span><button class="btn sm" id="alankarBtn" type="button">Play</button></div>
+        <div class="cp-row"><label for="pitchBtn">Pitch</label><output class="cp-out" id="pitchOut">—</output><button class="btn sm" id="pitchBtn" type="button">Start pitch</button></div>
+        <div class="cp-row"><label for="sessionBtn">Riyaz</label><span class="cp-timer" id="riyazTime">0:00</span><button class="btn sm" id="sessionBtn" type="button">Begin</button><button class="btn sm" id="sessionEndBtn" type="button" disabled>End</button></div>
+        <div class="cp-row"><label for="recBtn">Record</label><audio id="recAudio" controls hidden></audio><button class="btn sm" id="recBtn" type="button">Record</button></div>
+        <ol class="cp-log" id="sessionList"></ol>
+        <span class="visually-hidden" id="beatVal">—</span>
       </div>
     </div>
-    <div class="details more-extra" id="moreExtra"></div>
+    <div class="cp-extra" id="consoleExtra"></div>
   </div>
 </div>
 
@@ -371,39 +362,17 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<!-- the plain practice hooks: unstyled, hidden; the designer styles them later -->
-<section id="practiceHooks" hidden aria-label="Practice">
-  <h2>Practice</h2>
-  <h3>Pitch</h3>
-  <button type="button" id="pitchBtn">Start pitch</button>
-  <output id="pitchOut">—</output>
-  <h3>Tala</h3>
-  <select id="talaSel" aria-label="Tala"></select>
-  <h3>Cents</h3>
-  <input type="range" id="centsRange" min="-50" max="50" step="1" value="0" aria-label="Fine tuning in cents">
-  <output id="centsOut">0</output>
-  <h3>Alankar</h3>
-  <select id="alankarSel" aria-label="Alankar"></select>
-  <button type="button" id="alankarBtn">Play alankar</button>
-  <h3>Session</h3>
-  <button type="button" id="sessionBtn">Start session</button>
-  <button type="button" id="sessionEndBtn" disabled>End session</button>
-  <ol id="sessionList"></ol>
-  <h3>Recording</h3>
-  <button type="button" id="recBtn">Record</button>
-  <audio id="recAudio" controls hidden></audio>
-</section>
-
 <script type="module" src="js/scene/scene.js?v=25"></script>
 <script src="js/data.js?v=23"></script>
 <script src="js/cities.js?v=1"></script>
 <script src="js/solar.js?v=18"></script>
-<script src="js/audio.js?v=20"></script>
+<script src="js/audio.js?v=21"></script>
 <script src="js/pitch.js?v=1"></script>
 <script src="js/practice.js?v=1"></script>
 <script src="js/settings.js?v=1"></script>
 <script src="js/chakra.js?v=31"></script>
-<script src="js/app.js?v=29"></script>
+<script src="js/app.js?v=30"></script>
+<script src="js/console.js?v=2"></script>
 <script src="js/cityview.js?v=1"></script>
 </body>
 </html>

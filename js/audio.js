@@ -172,7 +172,8 @@ const Audio = (() => {
     b.classList.toggle('loading', loading);
     b.setAttribute('aria-busy', loading ? 'true' : 'false');
     const txt = loading ? 'Loading…' : (wantDrone ? 'On' : 'Off');
-    if (b.lastChild && b.lastChild.nodeType === 3) b.lastChild.nodeValue = txt;
+    /* the console's lamp pulses while loading; a plain button shows the word */
+    if (!b.classList.contains('sc-toggle') && b.lastChild && b.lastChild.nodeType === 3) b.lastChild.nodeValue = txt;
   }
 
   function wantTuning(){
