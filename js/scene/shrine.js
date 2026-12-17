@@ -11,6 +11,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { materials, glowTex } from './util.js';
 import { PLAN } from './city.js';
@@ -21,8 +22,16 @@ export const SHRINE = {
   z: PLAN.shrineSite.z,
   top: 0.85,                 // the top of the carved platform, above the water
   seat: 1.45,                // where the figure sits upon the lotus
-  reach: 5.8,                // how near a touch counts as touching the shrine
-  model: 'assets/models/saraswati.glb'    // ← THE MODEL SPOT: the 3D model, if the file exists
+  reach: 5.8                 // how near a touch counts as touching the shrine
+};
+
+/* Saraswati on the lotus: how tall she stands, in metres, from the seat. The
+   model files are 1 unit tall with the base at y = 0, centred, facing +Z. */
+export const SARASWATI_HEIGHT = 3.4;
+/* the desktop model for wide screens and many cores, the mobile one for phones */
+const SARASWATI_MODELS = {
+  full: 'assets/models/saraswati.glb',
+  mobile: 'assets/models/saraswati-mobile.glb'
 };
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
@@ -37,6 +46,47 @@ function place(mesh, i, x, y, z, size, yaw, lean){
   VA.set(x, y, z); SA.set(size, size, size);
   M4.compose(VA, QA, SA);
   mesh.setMatrixAt(i, M4);
+}
+
+/* SARASWATI — the model loading.
+   The mobile model is loaded on phones (narrower than 700px) and on machines
+   with four cores or fewer; the full model otherwise. Both are meshopt-compressed
+   GLBs; a failure is quiet and the veena and manuscript stand in. */
+function loadSaraswati(ctx, group, onLoad){
+  const cores = navigator.hardwareConcurrency || 8;
+  const url = (window.innerWidth < 700 || cores <= 4) ? SARASWATI_MODELS.mobile : SARASWATI_MODELS.full;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load(url, gltf => {
+    try {
+      placeSaraswati(gltf.scene, ctx, group);
+      if (onLoad) onLoad();
+    } catch (e) {}
+  }, undefined, () => { /* no model: the veena and manuscript stand in */ });
+}
+
+/* THE ONE PLACE her material, facing, size and shadows are set.
+   She is put on the existing lotus at the shrine, her base at the seat, centred
+   on it and turned to face the camera. A plain ivory MeshStandardMaterial
+   stands in for the final materials and lighting another developer will make. */
+function placeSaraswati(model, ctx, group){
+  const S = SHRINE, cam = ctx.camera.position;
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.35, metalness: 0 });
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = mat;
+    o.castShadow = true;
+    o.receiveShadow = true;
+  });
+  model.rotation.set(0, Math.atan2(cam.x - S.x, cam.z - S.z), 0);    // +Z toward the camera
+  const box = new THREE.Box3().setFromObject(model);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const k = size.y > 0.001 ? SARASWATI_HEIGHT / size.y : 1;
+  model.scale.setScalar(k);
+  box.setFromObject(model);
+  model.position.set(-(box.min.x + box.max.x) / 2, S.seat - box.min.y, -(box.min.z + box.max.z) / 2);
+  group.add(model);
 }
 
 export function buildShrine(ctx){
@@ -264,23 +314,8 @@ export function buildShrine(ctx){
   swan.scale.setScalar(1.7);
   swan.traverse(o => { if (o.isMesh){ o.castShadow = !phone; o.receiveShadow = true; } });
 
-  /* ---------- THE MODEL SPOT ----------
-     If assets/models/saraswati.glb exists it is loaded and set on the lotus,
-     facing the river; if not, the veena, the manuscript and the lotus stand
-     as described above. The loader fails quietly when the file is missing. */
-  new GLTFLoader().load(S.model, gltf => {
-    const m = gltf.scene;
-    const box = new THREE.Box3().setFromObject(m);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const k = size.y > 0.001 ? 1.9 / size.y : 1;
-    m.scale.setScalar(k);
-    box.setFromObject(m);
-    m.position.set(-(box.min.x + box.max.x) / 2, S.seat - box.min.y, -(box.min.z + box.max.z) / 2);
-    m.traverse(o => { if (o.isMesh){ o.castShadow = !phone; o.receiveShadow = true; } });
-    group.add(m);
-    veena.visible = false;      /* the figure carries her own veena */
-  }, undefined, () => { /* no file: the shrine stands as described */ });
+  /* ---------- Saraswati on the throne ---------- */
+  loadSaraswati(ctx, group, () => { veena.visible = false; });
 
   /* ---------- touching the shrine opens the card ---------- */
   const hot = new THREE.Mesh(new THREE.SphereGeometry(S.reach, 8, 6),
