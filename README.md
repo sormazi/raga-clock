@@ -22,6 +22,10 @@ The river, the city of Pataliputra and the chakra are built in code (Three.js an
 
 A hash of a raga key (#yaman) pins that raga. The computer keyboard plays the swaras (A S D F G H J K, and W E T Y U for the komal notes and tivra Ma). The page also tracks the sung pitch against the Sa, builds alankars from the raga's own notes, keeps a private riyaz log in the browser, and records the practice. Tala and fine-tuning data are credited in HANDOFF.md.
 
+## Place and settings
+
+The place sheet searches 257 cities by name or country, without regard to accents, and "Use my location" names the nearest city while keeping the exact coordinates. On a first visit the clock chooses the largest city of your browser's time zone (New York if there is none); on screens 1100px and wider the place and its coordinates stand at the top right of the bar. Every lasting choice — tanpura and tabla, volume, tonic, fine tuning, tala, tempo and place — goes through one settings layer (`RC.Settings` in `js/settings.js`), which applies it, saves it in the browser and announces it with an `rc:setting` event.
+
 ## Licence
 
 MIT

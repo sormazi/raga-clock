@@ -10,10 +10,12 @@ model and the tanpura recordings is generated in code.
 
 - `index.html` — the page: `#stage` (canvas), `#sceneWindow` (empty; where Saraswati is framed), the clock, the raga panel, the keyboard, the More drawer, the sheets and their text.
 - `css/app.css` — the design system (top half) and the layouts (bottom half, after "the window left for Saraswati"): stacked below 1100px (two-row keyboard below 700px), three-column grid at ≥1100px.
-- `js/data.js` — ragas (`drone`: 'P' Pa–Sa, 'M' shuddh Ma–Sa, 'N' Ni–Sa), prahars, muhurtas, cities, palettes, `RC.state`.
+- `js/data.js` — ragas (`drone`: 'P' Pa–Sa, 'M' shuddh Ma–Sa, 'N' Ni–Sa), prahars, muhurtas, talas, palettes, `RC.state`.
+- `js/cities.js` — `RC.CITIES`: 257 world cities (name, country, lat, lon, IANA zone, rough population), every Indian state capital.
 - `js/solar.js` — sunrise, sunset, cycle, prahar and muhurta arithmetic.
 - `js/audio.js` — recorded tanpura in ten keys (on demand, crossfades, fallback), tala engine and bols, pakad bansuri, iPhone unlock.
 - `js/pitch.js` — YIN microphone pitch tracker (`RC.Pitch`, `rc:pitch`). `js/practice.js` — alankars, riyaz log, recording (`RC.Practice`).
+- `js/settings.js` — `RC.Settings` (`get`, `set`, `on`): every lasting choice applied, saved and announced (`rc:setting`).
 - `js/chakra.js` — the SVG chakra. `js/app.js` — the frame loop, palette, scrub (wraps through sunrise), sheets, `placeLayout`, share card.
 - `js/scene/scene.js` — renderer, camera framing, `window.RC3D` (`tick`, `setPointer`, `setPainted`, `reframe`, `hitIdol`).
 - `js/scene/sky.js` — Sky shader, night dome, stars, moon, sun/moon/hemisphere lights, fog, exposure, and a sky-based environment map. Writes `ctx.light` = `{dir, el, day, night, dusk, dawn}` (0..1) that every other module reads.
@@ -36,7 +38,7 @@ model and the tanpura recordings is generated in code.
 
 ## Status
 
-Finished: the clock, the raga name back in the nave, the recorded tanpura, the riverfront scene, the gilded murti on the lotus, day/dusk/night lighting, the desktop, tablet and phone layouts, tap-to-read on Saraswati.
+Finished: the clock, the raga name back in the nave, the recorded tanpura, the riverfront scene, the gilded murti on the lotus, day/dusk/night lighting, the desktop, tablet and phone layouts, tap-to-read on Saraswati, the keys and labels aligned on one grid, 257 cities with search and first-visit choice, the desktop place line, one settings layer.
 
 ## Part C (engines)
 
@@ -61,3 +63,43 @@ Only `js/audio.js`, `js/data.js`, `js/app.js` (where a step said so), the new `j
 5. Rendering was tested headless (SwiftShader) at 1440×900, 1280×800, 820×1180, 390×844, 375×812 and 375×667, not yet on a real phone GPU. If phones struggle, lower `res` in `water.js` (reflection texture, 384 on phones) and the crowd `N` in `people.js` first.
 6. The phone pages below the keyboard (Sadhana controls, Aroha/Avaroha, The Raga, Find your raga) still use the older panel styling.
 7. Next phases still to do from the original plan: the onboarding walkthrough, the sitar voice on the keyboard, recordings of masters, Name-that-raga.
+
+## Part D (the keyboard, the place and the settings)
+
+Only `css/app.css` (the keyboard rules and the place sheet), `index.html` (top bar, place sheet, scripts), `js/app.js` (place, settings and boot code), `js/data.js`, the new `js/cities.js` and `js/settings.js`, `README.md` and this file changed; `js/audio.js`, `js/scene/`, `js/chakra.js`, `js/practice.js` and the More drawer are untouched.
+
+- **Keyboard alignment.** `.key` is now one grid of three fixed rows: base `20px 48px 16px`, phone (`≤699.98px`) `18px 34px 19px`, desktop (`≥1100px`) `18px 35px 14px`, with `align-content:center;align-items:center;justify-items:center`; the `margin-top` offsets on `.n.urd`/`.n.eng` are gone, so every `.n` sits centred in its row. `.mk-flat`, `.mk-sharp` and `.mk-dot` lost all padding and keep `position:relative;display:inline-block;line-height:inherit`; the pseudo-elements draw the marks and are offset to compensate (`bottom:-3px`, `top:-7px`, `top:-6px`), so a mark never changes a label's box (a marked key now has the same label heights as a plain one: desktop dev 18.00, urd 34.39, eng 12.50; the 23 note chips keep dev 17.39, urd 24.00, eng 16.19). `.key.vadi:after` is a 4px diamond at `bottom:5px;right:6px`. Measured with `getBoundingClientRect` on all 13 keys (`.n` top / height, px):
+
+  | viewport | key box (top, height) | Devanagari top (h) | Nastaliq top (h) | English top (h) | spread |
+  |---|---|---|---|---|---|
+  | 1440×900 | 797, 69 | 798.00 (18.00) | 816.30 (34.39) | 851.75 (12.50) | 0.00 |
+  | 1280×800 | 697, 69 | 698.00 (18.00) | 716.30 (34.39) | 751.75 (12.50) | 0.00 |
+  | 820×1180 | 2153.88, 110 | 2168.58 (15.58) | 2191.05 (38.66) | 2236.63 (11.50) | 0.00 |
+  | 390×844 row 7 | 1005.75, 86 | 1013.25 (17.00) | 1031.55 (32.39) | 1068.25 (12.00) | 0.00 |
+  | 390×844 row 6 | 1096.75, 86 | 1104.25 (17.00) | 1122.55 (32.39) | 1159.25 (12.00) | 0.00 |
+
+  "spread" is max − min of the 13 labels' tops for that script (0.00 for every script at every size, including komal Re/Ga/Dha/Ni, tivra Ma and upper Sa). On the desktop the 120px bar leaves `.keys` a 69px box and the 67px of rows sit centred in it (they overflow the key's 57px content box into its 5px padding, as the labels did before); on the phone each key is 86px tall and the two rows are 5px apart. Screenshots: `docs/screenshots/` was not changed; the four checks were taken in the browser at those sizes.
+
+- **Cities (`js/cities.js`).** `RC.CITIES` is an array of 257 objects `{ name, country, lat, lon, tz, pop }`: `lat`/`lon` to two decimals (south and west negative), `tz` an IANA zone (161 zones; every one accepted by `Intl.DateTimeFormat`), `pop` a rough population in millions for the city or urban area, used as its rank. 51 are in India — all 27 state capitals (Chandigarh for Punjab and Haryana) plus the capitals of the union territories New Delhi, Srinagar, Jammu, Leh, Puducherry and Port Blair — with the largest cities of every region: South Asia 19, Middle East 27, Europe 46, Americas 42, Africa 34, East and Southeast Asia 27, Oceania 11. Coordinates and zones were checked against the IANA database; populations are rounded figures (UN World Urbanization Prospects and national censuses). `js/data.js` no longer holds cities.
+
+- **First city.** `load()` now returns true when `ragaClock` exists and false on a first visit; `boot()` then calls `firstCity()`: the browser zone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) is folded through a few aliases (`Asia/Calcutta`→`Asia/Kolkata`, `Europe/Kiev`→`Europe/Kyiv`, `Asia/Saigon`→`Asia/Ho_Chi_Minh`, `Asia/Katmandu`, `Asia/Rangoon`, `Asia/Tel_Aviv`, `America/Buenos_Aires`, `Asia/Chongqing`, `Asia/Harbin`, `Europe/Belfast`), the `RC.CITIES` entry of that zone with the largest `pop` is chosen, New York if there is none, and it is saved through `Settings.set('place', …)`. Tested with a spoofed zone before boot: Asia/Kolkata and Asia/Calcutta → New Delhi (28.61, 77.21, saved), Europe/London → London (51.51, −0.13, saved), UTC → New York (40.71, −74.01, saved, zone America/New_York).
+
+- **Place sheet.** `#placeSearch` (label Search, placeholder "City or country") above `#placeList`; typing filters `RC.CITIES` by city or country, case- and accent-insensitive (`normalize('NFD')` strips accents, then ł→l, ø→o, đ→d, ß→ss, æ→ae, œ→oe; every word must match), ranked by `pop`, the list scrolling in place (`max-height:min(34dvh,300px)`). A city button calls `Settings.set('place', { name, lat, lon, tz, custom:false })`; the selected city is marked by coordinates (and only when not custom). "Use my location" asks `navigator.geolocation.getCurrentPosition` from the tap: the nearest city by haversine distance names the place, the exact coordinates (4 decimals) and that city's zone are stored with `custom:true`; a refusal is silent and leaves the city as it was. "Set coordinates" still takes typed coordinates. Tested: `pat` → Patna, Visakhapatnam; `india` → 51; `sao` → São Paulo; `zurich` → Zürich; `cote` → Abidjan; `DELHI` → New Delhi; `zzzz` → none; Patna selected → place, line, `#hourPlace`, sunrise 06:29, raga Malkauns, prahar VII and `ragaClock` all changed; geolocation stub at 25.5941, 85.1376 → Patna, lat 25.5941, lon 85.1376, zone Asia/Kolkata, toast "Sunrise set for your location"; error callback → nothing changed, no toast.
+
+- **Desktop place line.** Below 1100px `#placeLine` is hidden and phones/tablets keep the `#placeBtn` chip ("New York", opening the sheet). At ≥1100px `#placeLine` is a small chip (40px high, 13px, existing chip style) at the right of the top bar, before More: the place, then ` · ` and the coordinates as `|lat|° N/S, |lon|° E/W` to two decimals ("Patna · 25.59° N, 85.14° E"); clicking it opens the place sheet. On the desktop `#placeBtn` still moves to the More drawer's Location row. `applyPlace()` writes `#placeLabel`, `#placeLineText`, the lat/lon inputs and the list, and clears the frame's text cache so sunrise, prahars, the clock and the scene follow the new place on the next frame (as before). Tested: Patna → "Patna · 25.59° N, 85.14° E", Tokyo → "Tokyo · 35.68° N, 139.69° E", London → "London · 51.51° N, 0.13° W"; phone 390×844 shows `#placeLine` display none and `#placeBtn` flex.
+
+- **`RC.Settings` (`js/settings.js`).** `get(name)`; `set(name, value)` applies it through the existing functions, saves `ragaClock`, dispatches `window` event `rc:setting` (a `CustomEvent` whose `detail` is `{ name, value }`) and calls the `on` listeners (value, detail); `on(name, fn)` returns an unsubscribe function. `set` returns the value it applied; an unknown name returns undefined and does nothing.
+
+  | name | value | range / clamp | applies | controls |
+  |---|---|---|---|---|
+  | `tanpuraOn` | boolean | true / false | `RC.app.setDrone(on)` → `Audio.startDrone()` / `stopDrone()` when started | `#droneBtn` |
+  | `tablaOn` | boolean | true / false | `RC.app.setTabla(on)` → `Audio.startTabla(beatHit)` / `stopTabla()` when started | `#tablaBtn` |
+  | `volume` | number | 0..1 (clamped) | `Audio.setVolume(x)` | `#volRange` (×100), `#volVal` |
+  | `tonic` | number | 0..11 (rounded, clamped) | `Audio.retuneDrone()` when started | `#tonicRange`, `#tonicVal` (`RC.TONICS`) |
+  | `cents` | number | −50..+50 (rounded, clamped) | `Audio.setCents(n)` | `#centsRange`, `#centsOut` |
+  | `tala` | string | a key of `RC.TALAS`; unknown stays | `Audio.setTala(key)` (`RC.app.buildBeats`) | `#talaSel`, `#beats`, `#beatsCtl .lbl` |
+  | `tempo` | number | 60..180 (rounded, clamped) | `Audio.setTempo(x)` | `#tempoRange`, `#tempoVal` |
+  | `place` | `{ name, lat, lon, tz }` | lat ±90, lon ±180; `tz` falls back to the browser's; `custom` optional | `RC.app.applyPlace()` | `#placeLabel`, `#placeLineText`, `#latIn`, `#lonIn`, `#placeList` |
+
+  `get('place')` returns a copy; `get` of the others returns the state value. `ragaClock` now also holds `tanpuraOn`, `tablaOn` and `tempo`, and `load()` restores all three; `boot()` calls `Audio.setTempo(state.tempo)`, `setDrone(state.tanpuraOn)` and `setTabla(state.tablaOn)`, and `syncHooks()` writes the saved values into `#talaSel`, `#centsRange` and `#centsOut` (practice.js fills those before app.js reads the saved settings). `RC.setCents` and `RC.setTala` (used by the practice hooks) now go through `Settings.set`; every control calls `Settings.set` too (drone, tabla, volume, tempo, tonic, place buttons, geolocation, typed coordinates). Tested: each name set through `Settings.set` changed its control, state and `ragaClock` and fired `rc:setting` and the `on` callback; clamps volume 2→1 and −1→0, tonic 99→11 and −3→0, cents 99→50 and −99→−50, tempo 10→60 and 999→180, tala `nonsense` stayed `rupak`; after a reload with tanpuraOn false, tablaOn true, volume 0.35, tonic 5 (F), cents 25, tala rupak (7 beats, Rupak), tempo 120 and place Patna, the controls, `RC.Settings.get` and `ragaClock` showed all of them, `Audio.tala` was rupak, and after Begin `Audio.tanpura.want` was false with the drone button Off while the tabla button was On; clicking the buttons and moving the sliders fired `rc:setting` with the new values; the More drawer's Location chip opened the place sheet.
+- **Not tested by ear.** The test browser kept the AudioContext suspended, so the sound of the settings (tanpura on/off, tonic retune, cents detune, tempo, volume) was scheduled but not heard, and the drone button can read "Loading…" while a loop loads (audio.js does that itself).
