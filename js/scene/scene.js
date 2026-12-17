@@ -10,6 +10,7 @@ import { buildSky } from './sky.js';
 import { buildWater } from './water.js';
 import { buildShrine } from './shrine.js';
 import { buildPeople } from './people.js';
+import { buildEffects } from './effects.js';
 
 const host = document.getElementById('stage');
 
@@ -79,12 +80,17 @@ export function initWorld(builders){
   R3D.ctx = ctx;
   for (const b of builders) b(ctx);
 
+  /* the painted look: bloom, the Kuwahara brush and a vignette */
+  R3D.fx = buildEffects(ctx);
+  if (window.RC && window.RC.state) R3D.fx.setPainted(window.RC.state.painted !== false);
+
   R3D.resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1 : 1.5));
     renderer.setSize(w, h);
+    if (R3D.fx) R3D.fx.resize(w, h);
     if (R3D.onResize) R3D.onResize(w, h);
   };
   window.addEventListener('resize', R3D.resize, { passive: true });
@@ -99,12 +105,18 @@ export function initWorld(builders){
       R3D.pointer.sy += (R3D.pointer.y - R3D.pointer.sy) * 0.06;
       for (let i = 0; i < ctx.onTick.length; i++) ctx.onTick[i](ctx);
       moveCamera(camera);
-      renderer.render(scene, camera);
+      if (R3D.fx){ R3D.fx.tick(t); R3D.fx.render(); }
+      else renderer.render(scene, camera);
     },
     setPointer(x, y){ R3D.pointer.x = x; R3D.pointer.y = y; },
-    setPainted(on){ if (R3D.setPainted) R3D.setPainted(on); },
+    setPainted(on){
+      if (R3D.fx) R3D.fx.setPainted(on);
+      if (R3D.setPainted) R3D.setPainted(on);
+    },
+    get painted(){ return !!(R3D.fx && R3D.fx.painted); },
     setPaintedState: null,
     get ctx(){ return ctx; },
+    get fx(){ return R3D.fx; },
     get phone(){ return phone; },
     setUpdate(fn){ R3D.update = fn; },
     setResize(fn){ R3D.onResize = fn; },
@@ -115,7 +127,8 @@ export function initWorld(builders){
   ctx.now = new Date(); ctx.cyc = window.RC && window.RC.cycleAt ? window.RC.cycleAt(ctx.now) : null;
   for (let i = 0; i < ctx.onTick.length; i++) ctx.onTick[i](ctx);
   moveCamera(camera);
-  renderer.render(scene, camera);
+  if (R3D.fx) R3D.fx.render();
+  else renderer.render(scene, camera);
 }
 
 /* the camera drifts very slowly; pointer and tilt lean it a little */

@@ -445,6 +445,15 @@ function setDrone(on){
   if (!state.started) return;
   on ? Audio.startDrone() : Audio.stopDrone();
 }
+function setPainted(on){
+  const b = $('#paintBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.lastChild.nodeValue = on ? 'On' : 'Off';
+  state.painted = on;
+  if (window.RC3D) window.RC3D.setPainted(on);
+  save();
+}
 function setTabla(on){
   const b = $('#tablaBtn');
   b.classList.toggle('on', on);
@@ -474,7 +483,7 @@ function save(){
   try {
     localStorage.setItem('ragaClock', JSON.stringify({
       lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
-      tonic: state.tonic, volume: state.volume
+      tonic: state.tonic, volume: state.volume, painted: state.painted
     }));
   } catch (e) {}
 }
@@ -491,6 +500,7 @@ function load(){
     }
     if (typeof o.tonic === 'number') state.tonic = o.tonic;
     if (typeof o.volume === 'number') state.volume = o.volume;
+    if (typeof o.painted === 'boolean') state.painted = o.painted;
   } catch (e) {}
 }
 
@@ -811,6 +821,7 @@ function boot(){
   applyPlace();
   initTonic(); initVolume(); initTempo();
   bindSheets(); bindScrub(); bindRim(); bindParallax();
+  if (window.RC3D) window.RC3D.setPainted(state.painted);
 
   $('#beginBtn').addEventListener('click', () => {
     $('#overlay').classList.add('gone');
@@ -826,6 +837,7 @@ function boot(){
   document.addEventListener('pointerdown', () => { if (state.started) Audio.resume(); }, { passive: true });
 
   $('#droneBtn').addEventListener('click', () => setDrone(!$('#droneBtn').classList.contains('on')));
+  $('#paintBtn').addEventListener('click', () => setPainted(!$('#paintBtn').classList.contains('on')));
   $('#tablaBtn').addEventListener('click', () => setTabla(!$('#tablaBtn').classList.contains('on')));
   $('#pakadBtn').addEventListener('click', () => {
     if (!state.started){ $('#beginBtn').click(); return; }

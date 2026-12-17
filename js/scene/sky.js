@@ -245,11 +245,12 @@ export function buildSky(ctx){
     if (c.lampMats){
       for (let i = 0; i < c.lampMats.length; i++){
         const m = c.lampMats[i];
-        m.color.setRGB(0.22 + 1.0 * lamp, 0.15 + 0.72 * lamp, 0.07 + 0.36 * lamp);
+        /* lamps burn brighter than the page: over 1, so the bloom catches them */
+        m.color.setRGB((0.22 + 1.0 * lamp) * 2.2, (0.15 + 0.72 * lamp) * 2.0, (0.07 + 0.36 * lamp) * 1.7);
       }
     }
 
     /* tone mapping: a little deeper at night */
-    renderer.toneMappingExposure = isDay ? 0.95 + 0.1 * e01 : 0.86;
+    renderer.toneMappingExposure = isDay ? 0.86 + 0.06 * e01 : 0.9;
   });
 }

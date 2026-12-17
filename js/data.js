@@ -409,7 +409,8 @@ const state = {
   pinned: null,             // a raga pinned by the season card or the rim
   preview: null,            // raga under the cursor on the rim
   started: false,
-  spinV: 0
+  spinV: 0,
+  painted: true              // the painted look: bloom, the brush and the vignette
 };
 
 const TONICS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
