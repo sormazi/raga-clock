@@ -530,7 +530,8 @@ export function buildCity(ctx){
   const CITY = { x0: -300, x1: 300, z0: -128, z1: -400 };
   const reserved = [
     [80, -158, 34, 34],        // the stupa
-    [-140, -215, 40, 30],      // the pillared hall
+    [-140, -215, 42, 33],      // the pillared hall, its ponds and trees
+    [-232, -215, 72, 8],       // the ceremonial canal from the west moat to the hall
     [40, -285, 52, 38],        // the royal precinct
     [-205, -330, 38, 30],      // a garden
     [190, -250, 34, 30],       // a garden
@@ -591,21 +592,98 @@ export function buildCity(ctx){
     for (let z = P.wall.z - 14; z > CITY.z1 + 10; z -= 15){ innerTrees.push([P.gate.x - 10, z]); innerTrees.push([P.gate.x + 10, z - 7]); }
   }
 
-  /* ---------- the 80-pillared hall at Kumhrar ---------- */
+  /* ---------- the 80-pillared hall at Kumhrar ----------
+     An open-sided hypostyle on a raised plinth: 10 × 8 polished Chunar pillars
+     at 4.57 m centres, about 7 m clear, under a coffered sal-wood ceiling, a
+     hipped terracotta roof and a whitewashed cresting. Lotus ponds on either
+     side, ashoka trees at the corners, and a stepped canal from the west moat
+     to the landing at its entrance. */
   const pillarG = [];
+  const ashokaTrees = [];
+  const pondMat = new THREE.MeshStandardMaterial({ color: 0x2a5560, roughness: 0.1, metalness: 0.25 });
+  /* a still pool with a stone kerb, lotus pads and a few flowers */
+  function pond(x, z, w, d, y, pads){
+    const wtr = new THREE.Mesh(new THREE.PlaneGeometry(w, d), pondMat);
+    wtr.rotation.x = -Math.PI / 2; wtr.position.set(x, y, z); wtr.receiveShadow = true; scene.add(wtr);
+    for (const [dx, dz, ww, dd] of [[0, -d / 2 - 0.4, w + 1.6, 0.8], [0, d / 2 + 0.4, w + 1.6, 0.8], [-w / 2 - 0.4, 0, 0.8, d], [w / 2 + 0.4, 0, 0.8, d]])
+      add('stone', T(box(ww, 0.7, dd, 2, 1), x + dx, y + 0.1, z + dz), col('#e4d3b2'));
+    for (let k = 0; k < pads; k++){
+      const px = x + (lr() - 0.5) * (w - 1.5), pz = z + (lr() - 0.5) * (d - 1.2);
+      add('leaf', T(new THREE.CylinderGeometry(0.55 + lr() * 0.35, 0.6, 0.06, 9), px, y + 0.04, pz), col(lr() < 0.5 ? '#3f7a34' : '#4f8a3a'));
+      if (lr() < 0.35) add('pot', T(new THREE.IcosahedronGeometry(0.28, 0), px + 0.2, y + 0.3, pz), col(lr() < 0.7 ? '#e88aa6' : '#f6e7ee'));
+    }
+  }
   {
-    const hx = -140, hz = -215;
-    add('stone', T(box(76, 1.4, 56, 4, 4), hx, P.quay.y + 0.7, hz), col('#e8dcc4'));
-    for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++){
-      pillarG.push(T(new THREE.CylinderGeometry(0.55, 0.62, 8, 16), hx - 31.5 + i * 7, P.quay.y + 1.4 + 4, hz - 21 + j * 6));
+    const hx = -140, hz = -215, y0 = P.quay.y;
+    const NX = 10, NZ = 8, SP = 4.57, H = 7;
+    const spanX = (NX - 1) * SP, spanZ = (NZ - 1) * SP;           // 41.1 × 32.0 m
+    const PW = spanX + 7, PD = spanZ + 7, PH = 1.6;               // the plinth
+    const fy = y0 + PH;                                            // the floor
+    add('stone', T(box(PW, PH, PD, 4, 1.6), hx, y0 + PH / 2, hz), col('#e6d6b8'));
+    add('stone', T(box(PW + 1.2, 0.35, PD + 1.2, 4, 1), hx, y0 + 0.17, hz), col('#cdb894'));
+    /* broad steps on the west (the canal) and the east */
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++){
+      add('stone', T(box(1.1, PH * (k + 1) / 4, 14, 1, 1), hx + s * (PW / 2 + 4.4 - k * 1.1), y0 + PH * (k + 1) / 8, hz), col(k % 2 ? '#e1cfae' : '#d8c49f'));
     }
-    add('wood', T(box(74, 1.0, 54, 4, 1), hx, P.quay.y + 9.9, hz), col('#6e4a2c'));
-    const rs = new THREE.Shape([new THREE.Vector2(-30, 0), new THREE.Vector2(30, 0), new THREE.Vector2(0, 11)]);
-    const re = extrude(rs, 78, 0.12);
-    for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'wood', col('#9a6a40')]]){
-      g.translate(0, 0, -39); g.rotateY(Math.PI / 2); g.translate(hx, P.quay.y + 10.4, hz); add(k, g, cc);
+    /* the pillars: shaft, a polished bell at the head, a square abacus */
+    const seg = phone ? 10 : 16;
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++){
+      const x = hx - spanX / 2 + i * SP, z = hz - spanZ / 2 + j * SP;
+      pillarG.push(T(new THREE.CylinderGeometry(0.4, 0.47, H - 0.6, seg), x, fy + (H - 0.6) / 2, z));
+      pillarG.push(T(new THREE.CylinderGeometry(0.62, 0.42, 0.6, seg), x, fy + H - 0.3, z));
+      add('wood', T(box(1.4, 0.35, 1.4, 1, 1), x, fy + H + 0.17, z), col('#3b281b'));
     }
-    for (let k = -2; k <= 2; k++) add('pot', T(new THREE.SphereGeometry(0.7, 10, 8), hx + k * 15, P.quay.y + 21.6, hz), col('#d4a43a'));
+    /* the coffered ceiling: beams on every pillar line, a dark sal-wood soffit above */
+    const by = fy + H + 0.6;
+    for (let j = 0; j < NZ; j++) add('wood', T(box(spanX + 4, 0.55, 0.5, 2, 1), hx, by, hz - spanZ / 2 + j * SP), col('#3b281b'));
+    for (let i = 0; i < NX; i++) add('wood', T(box(0.5, 0.55, spanZ + 4, 1, 2), hx - spanX / 2 + i * SP, by + 0.02, hz), col('#46301f'));
+    add('wood', T(box(spanX + 3.4, 0.5, spanZ + 3.4, 3, 3), hx, by + 0.52, hz), col('#2f2016'));
+    /* gilded bronze trim along the eaves */
+    add('pot', T(box(spanX + 3.7, 0.22, spanZ + 3.7, 1, 1), hx, by + 0.88, hz), col('#c9a23a'));
+    /* the hipped terracotta roof: a truncated pyramid, its flat top whitewashed */
+    const ry = by + 0.95, RH = 4.4;
+    const roof = new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2 * 1, RH, 4, 1, true);
+    roof.rotateY(Math.PI / 4);
+    {
+      /* move the top ring in: the bottom covers the eaves, the top is a terrace */
+      const pa = roof.attributes.position;
+      for (let v = 0; v < pa.count; v++){
+        const top = pa.getY(v) > 0;
+        const sx = top ? (spanX - 10) / 2 : (spanX + 3) / 2, sz = top ? (spanZ - 10) / 2 : (spanZ + 3) / 2;
+        pa.setX(v, Math.sign(pa.getX(v)) * sx); pa.setZ(v, Math.sign(pa.getZ(v)) * sz);
+      }
+      roof.computeVertexNormals();
+      const uv = roof.attributes.uv;
+      for (let v = 0; v < uv.count; v++) uv.setXY(v, uv.getX(v) * 22, uv.getY(v) * 3.5);
+    }
+    add('tile', T(roof, hx, ry + RH / 2, hz), WHITE);
+    const tw = spanX - 10, td = spanZ - 10;
+    add('white', T(box(tw + 0.4, 0.6, td + 0.4, 2, 1), hx, ry + RH + 0.3, hz), col('#f6f1e6'));
+    /* the cresting: a whitewashed parapet of small merlons round the terrace */
+    for (const [len, along, fixed, sgn] of [[tw, 'x', td / 2, 1], [tw, 'x', td / 2, -1], [td, 'z', tw / 2, 1], [td, 'z', tw / 2, -1]]){
+      for (let t = -len / 2 + 0.6; t <= len / 2 - 0.5; t += 1.5){
+        const x = along === 'x' ? hx + t : hx + sgn * fixed, z = along === 'x' ? hz + sgn * fixed : hz + t;
+        add('white', T(box(0.7, 0.9, 0.7, 1, 1), x, ry + RH + 1.05, z), col('#fbf8f1'));
+      }
+    }
+    for (let k = -1; k <= 1; k++) add('pot', T(new THREE.SphereGeometry(0.7, 10, 8), hx + k * 9, ry + RH + 1.3, hz), col('#d4a43a'));
+    /* lamps on the plinth's edge, for the night */
+    for (let t = -PW / 2 + 2; t <= PW / 2 - 2; t += 4.6) for (const s of [-1, 1]) lampField.push([hx + t, fy + 0.4, hz + s * (PD / 2 - 0.6), 1.8]);
+    for (let t = -PD / 2 + 3; t <= PD / 2 - 3; t += 4.6) for (const s of [-1, 1]) lampField.push([hx + s * (PW / 2 - 0.6), fy + 0.4, hz + t, 1.8]);
+    /* the lotus ponds either side, ashoka trees at the corners */
+    for (const s of [-1, 1]) pond(hx, hz + s * (PD / 2 + 8.5), PW - 6, 9, y0 + 0.15, phone ? 14 : 26);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) ashokaTrees.push([hx + sx * (PW / 2 + 6), hz + sz * (PD / 2 + 9)]);
+    for (const sz of [-1, 1]) ashokaTrees.push([hx + 30, hz + sz * 6]);
+    /* the ceremonial canal: from the west moat to a landing before the west steps,
+       the water between stepped stone banks */
+    const cx0 = CITY.x0 - 14, cx1 = hx - PW / 2 - 9, clen = cx1 - cx0, ccx = (cx0 + cx1) / 2, cw = 7;
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(clen, cw), pondMat);
+    water.rotation.x = -Math.PI / 2; water.position.set(ccx, y0 + 0.06, hz); scene.add(water);
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++){
+      add('stone', T(box(clen, 0.35 * (k + 1), 1.1, 4, 1), ccx, y0 + 0.17 * (k + 1), hz + s * (cw / 2 + 0.55 + k * 1.1)), col(k % 2 ? '#d9c6a2' : '#e4d3b2'));
+    }
+    add('stone', T(box(6, 0.5, cw + 6.6, 2, 2), cx1 + 3, y0 + 0.25, hz), col('#e1cfae'));
+    for (let t = 8; t < clen - 6; t += 16) for (const s of [-1, 1]) lampField.push([cx0 + t, y0 + 1.3, hz + s * (cw / 2 + 3.4), 1.1]);
   }
   if (pillarG.length){
     const pm = new THREE.Mesh(mergeGeometries(pillarG.map(g => g.toNonIndexed())), M.polished);
@@ -778,6 +856,8 @@ export function buildCity(ctx){
   canopy(-66, P.quay.y, -59, 6.2, 0, 78);
   /* trees in the city's courtyards, along the avenue, in the gardens and the precinct */
   innerTrees.forEach(([x, z], i) => canopy(x, P.quay.y, z, 3.4 + r() * 2.4, i % 3 ? 3 : 0, 500 + i));
+  /* ashoka trees in flower, in the precincts */
+  ashokaTrees.forEach(([x, z], i) => canopy(x, P.quay.y, z, 4.2 + lr() * 1.4, 7, 900 + i));
   /* the far tree line, beyond the moat */
   for (let i = 0; i < (phone ? 70 : 140); i++){
     const x = (r() - 0.5) * 1400, z = -440 - r() * 120;
