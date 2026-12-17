@@ -23,23 +23,21 @@ const SKY = {
   minNightElevation: -26  // how far the sun dips at midnight
 };
 
-/* fog density by the hour of the day: thickest in the dawn mist */
-const FOG_DENSITY = [
-  [0.00, 0.0078], [0.08, 0.0052], [0.20, 0.0026], [0.32, 0.0017], [0.50, 0.0016],
-  [0.68, 0.0024], [0.80, 0.0040], [0.90, 0.0058], [1.00, 0.0078]
-];
+/* fog density by the hour: thickest in the dawn mist, clearest at midday,
+   and rising again through the night toward the next dawn */
+const FOG = { rise: 0.0070, noon: 0.0020, set: 0.0036, night: 0.0036, dawn: 0.0080 };
 
-function sampleTable(table, x){
-  if (x <= table[0][0]) return table[0][1];
-  for (let i = 1; i < table.length; i++){
-    if (x <= table[i][0]){
-      const a = table[i - 1], b = table[i];
-      const t = (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
-      const e = t * t * (3 - 2 * t);
-      return a[1] + (b[1] - a[1]) * e;
-    }
+function fogAt(c){
+  const now = c.now.getTime();
+  const ds = c.cyc.sunrise.getTime(), de = c.cyc.sunset.getTime(), en = c.cyc.end.getTime();
+  const sm = t => t * t * (3 - 2 * t);
+  if (now >= ds && now < de){
+    const p = (now - ds) / Math.max(1, de - ds);
+    return p < 0.5 ? FOG.rise - (FOG.rise - FOG.noon) * sm(p / 0.5)
+                   : FOG.noon + (FOG.set - FOG.noon) * Math.pow((p - 0.5) / 0.5, 1.6);
   }
-  return table[table.length - 1][1];
+  const q = Math.min(1, Math.max(0, (now - de) / Math.max(1, en - de)));
+  return FOG.night + (FOG.dawn - FOG.night) * Math.pow(q, 1.3);
 }
 
 const col = (r, g, b) => new THREE.Color().setRGB(r, g, b);
@@ -137,7 +135,6 @@ export function buildSky(ctx){
   const orbCol = new THREE.Color(1, 0.9, 0.7);
   const skyTint = new THREE.Color(0.4, 0.5, 0.7);
   ctx.orbDir = orbDir; ctx.orbCol = orbCol; ctx.skyTint = skyTint;
-  let lastFrac = -1;
 
   ctx.onTick.push(c => {
     if (!c.cyc) return;
@@ -199,10 +196,7 @@ export function buildSky(ctx){
                              hor[1] / 255 * (0.86 + 0.08 * (1 - night)),
                              hor[2] / 255 * (0.9 + 0.06 * (1 - night)));
     }
-    if (c.frac !== lastFrac){
-      lastFrac = c.frac;
-      scene.fog.density = sampleTable(FOG_DENSITY, c.frac);
-    }
+    scene.fog.density = fogAt(c);
 
     /* --- night things --- */
     /* stars come out as the sun goes down */

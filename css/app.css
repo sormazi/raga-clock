@@ -580,6 +580,17 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
   #chakra .rgl{transition:none}
 }
 
+/* the top bar sits on its own deep band at every size, so the name and the
+   two chips stay readable over the bright daytime sky too */
+.topbar{
+  background:linear-gradient(180deg, rgba(var(--fieldRGB),.86) 0%, rgba(var(--panelRGB),.58) 62%, rgba(var(--panelRGB),0) 100%);
+  margin:0 calc(-1 * var(--pad));
+  padding-left:var(--pad);padding-right:var(--pad);
+  text-shadow:0 1px 2px rgba(0,0,0,.8);
+}
+.brand b,.brand small{text-shadow:0 1px 3px rgba(0,0,0,.9)}
+.chip{box-shadow:inset 0 1px 0 rgba(var(--gold2RGB),.42), inset 0 -2px 3px rgba(0,0,0,.55), 0 4px 12px -8px #000, 0 0 0 1px rgba(0,0,0,.35)}
+
 /* ============================================================
    LAYOUT — the desktop, the tablet and the phone
    Wide (≥1100px): the city fills the window; the chakra clock
@@ -639,16 +650,21 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
 .rp-body .panel{background:none;border:0;box-shadow:none;border-radius:0;overflow:visible}
 .rp-body .panel:before,.rp-body .panel:after{display:none}
 .rp-body .ph{padding:8px 4px 6px}
-.rp-body .facts{padding:0 4px 4px;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.rp-body .facts .fact{padding:6px 9px}
-.rp-body .facts .fact dt{font-size:11.5px;margin-bottom:1px}
+.rp-body .facts{padding:0 4px 4px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.rp-body .facts .fact{padding:5px 9px}
+.rp-body .facts .fact dt{font-size:12px;margin-bottom:1px}
 .rp-body .facts .fact dd{font-size:14px}
-.rp-body .phrase-lines{padding:0 4px 4px;gap:8px}
-.rp-body .pline{padding:8px 10px 9px}
-.rp-body .pline .plabel{margin-bottom:6px;flex-wrap:wrap;gap:3px 8px}
+.rp-body .phrase-lines{padding:0 4px 4px;gap:7px}
+.rp-body .pline{padding:7px 9px 8px}
+.rp-body .pline .plabel{margin-bottom:5px;flex-wrap:wrap;gap:3px 8px}
 .rp-body .pline .plabel .n{margin-left:0}
-.rp-body .note-chip{min-width:36px;padding:4px 4px 5px}
-.rp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:8px 18px 12px;margin-top:auto}
+.rp-body .note-chip{min-width:36px;padding:3px 4px 4px}
+.rp-body .note-chip .dev{font-size:14px}
+.rp-body .note-chip .urd{font-size:16px;line-height:1.65;margin:0}
+.rp-body .note-chip .eng{font-size:12px;margin-top:0}
+.rp-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:10px 18px 12px;margin-top:0;
+  position:sticky;bottom:0;z-index:3;
+  background:linear-gradient(180deg, rgba(11,16,44,0) 0%, rgba(11,16,44,.94) 22%, #0a0f28 100%)}
 .rp-buttons:empty{display:none}
 .rp-buttons .ctl > .lbl{font-size:12.5px;letter-spacing:.07em}
 .rp-buttons .btn{width:100%;min-height:48px;padding:0 8px;font-size:14.5px}
@@ -669,7 +685,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
     pointer-events:none;
   }
   .app > *{pointer-events:auto}
-  .topbar{grid-area:top;padding:10px 26px 6px;pointer-events:none;
+  .topbar{grid-area:top;margin:0;padding:10px 26px 6px;pointer-events:none;
     background:linear-gradient(180deg, rgba(var(--fieldRGB),.84) 0%, rgba(var(--panelRGB),.52) 56%, rgba(var(--panelRGB),0) 100%);
     text-shadow:0 1px 2px rgba(0,0,0,.8)}
   .topbar > *{pointer-events:auto}

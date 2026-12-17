@@ -551,6 +551,7 @@ function bindSheets(){
   $('#aboutBtn').addEventListener('click', () => openSheet('aboutSheet'));
   $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
+  $('#shrineBtn').addEventListener('click', () => openSheet('shrineSheet'));
 }
 
 /* ---------------- the layout: the raga panel and the More drawer ----------------
