@@ -14,9 +14,13 @@ Hindustani music divides the day into eight watches called prahars, counted from
 
 Saraswati model: "Saraswati Res" by Song.Borin (https://sketchfab.com/3d-models/saraswati-res-58420a53f88f40e68100f336590a0919), licensed CC BY 4.0. Modified: merged, rescaled and compressed for the web.
 
-Tanpura recording: a recorded tanpura at Sa = C♯, two eighty-second loops (Pa–Sa and Ma–Sa), edited for Raga Clock.
+Tanpura recordings: ten eighty-second C♯ loops (Pa–Sa: C, C♯, D, D♯, E, F, F♯, G, A, A♯; Ma–Sa: C♯), edited for Raga Clock.
 
-The river, the city of Pataliputra and the chakra are built in code (Three.js and SVG); the bansuri pakad and the teentaal tabla are synthesised with the Web Audio API, and the interface type is set in Cormorant Garamond, Tiro Devanagari Hindi and Noto Nastaliq Urdu. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
+The river, the city of Pataliputra and the chakra are built in code (Three.js and SVG); the bansuri pakad and the tabla (teentaal, ektaal, jhaptaal, rupak, keherwa, dadra) are synthesised with the Web Audio API, and the interface type is set in Cormorant Garamond, Tiro Devanagari Hindi and Noto Nastaliq Urdu. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
+
+## Practice
+
+A hash of a raga key (#yaman) pins that raga. The computer keyboard plays the swaras (A S D F G H J K, and W E T Y U for the komal notes and tivra Ma). The page also tracks the sung pitch against the Sa, builds alankars from the raga's own notes, keeps a private riyaz log in the browser, and records the practice. Tala and fine-tuning data are credited in HANDOFF.md.
 
 ## Licence
 
