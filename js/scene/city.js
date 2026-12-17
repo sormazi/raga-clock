@@ -31,7 +31,8 @@ export const PLAN = {
   gate: { x: -28, half: 3.6 },
   stalls: { x0: -42, x1: 24, z: -62 },
   pillar: { x: 60, z: -116 },               // in the plaza before the monastery's gate
-  stupa: { x: 80, z: -174 }
+  stupa: { x: 80, z: -174 },
+  palace: { x: -28, z: -352, gateZ: -300 }    // the royal precinct, closing the avenue
 };
 
 /* ---------------- textures, all painted here ---------------- */
@@ -292,6 +293,7 @@ export function buildCity(ctx){
   const G = {}; for (const k in M) G[k] = [];
   /* small oil lamps, drawn together as one set of points: [x, y, z, size] */
   const lampField = [];
+  const palaceFlags = [];
   /* a separate stream of randomness for the lights, so the city's layout does not change */
   const lr = rng(4242);
   const LIT = {
@@ -497,7 +499,7 @@ export function buildCity(ctx){
          front two stay low, so the court reads from the river (the random stream
          runs on unchanged, so the rest of the city keeps its layout) */
       const plaza = cx > 36 && cx < 124;
-      ghost = plaza && ri >= 2;
+      ghost = (plaza && ri >= 2) || (ri >= 2 && Math.abs(cx - P.gate.x) < 22);
       if (plaza && ri < 2) h = Math.min(h, 11.5);
       const d = row.d[0] + r() * (row.d[1] - row.d[0]);
       const z = row.z + (r() - 0.5) * 3;
@@ -543,10 +545,10 @@ export function buildCity(ctx){
     [80, -172, 48, 45],        // the Kukkutarama: stupa, court, vihara, the pillar's plaza
     [-140, -215, 42, 33],      // the pillared hall, its ponds and trees
     [-232, -215, 72, 8],       // the ceremonial canal from the west moat to the hall
-    [40, -285, 52, 38],        // the royal precinct
+    [-28, -350, 54, 52],       // the royal precinct, on the avenue's axis
     [-205, -330, 38, 30],      // a garden
     [190, -250, 34, 30],       // a garden
-    [P.gate.x, -240, 9, 170]   // the main avenue, inland from the gate
+    [P.gate.x, -186, 22, 116]  // the main avenue and its arcades, from the river wall to the palace gate
   ];
   const free = (x, z, pad) => !reserved.some(([cx, cz, hw, hd]) => Math.abs(x - cx) < hw + pad && Math.abs(z - cz) < hd + pad);
   const innerTrees = [];
@@ -596,11 +598,66 @@ export function buildCity(ctx){
       if (r() < 0.75) innerTrees.push([cx + (r() - 0.5) * 10, cz + (r() - 0.5) * 8]);
     }
   }
-  /* the main avenue: a broad paved way, lined with trees */
+  /* ---------- the main avenue: the processional way from the water-gate to the palace ----------
+     Paved, with a stone-capped drain along each side (slotted grates every few
+     metres), and lined from end to end with merchants' arcades: a colonnade on
+     the street, striped awnings, a teak balcony above. */
+  const awnG = awnings.map(() => []);
   {
-    const len = P.wall.z - CITY.z1;
-    add('stone', T(box(14, 0.12, len, 4, 4), P.gate.x, P.quay.y + 0.06, (P.wall.z + CITY.z1) / 2), col('#e2d3b6'));
-    for (let z = P.wall.z - 14; z > CITY.z1 + 10; z -= 15){ innerTrees.push([P.gate.x - 10, z]); innerTrees.push([P.gate.x + 10, z - 7]); }
+    const ax = P.gate.x, za = P.wall.z - 4, zb = P.palace.gateZ + 6, len = za - zb, zm = (za + zb) / 2, y0 = P.quay.y;
+    add('stone', T(box(16, 0.14, len, 4, 4), ax, y0 + 0.07, zm), col('#e4d6ba'));
+    for (const s2 of [-1, 1]){
+      const dx = ax + s2 * 8.6;
+      add('plaster', T(box(0.9, 0.06, len, 1, 4), dx, y0 + 0.05, zm), col('#2c2a26'));              // the channel
+      for (const e of [-0.65, 0.65]) add('stone', T(box(0.42, 0.32, len, 1, 4), dx + e, y0 + 0.16, zm), col('#cbb48c'));   // the caps
+      for (let z = za - 2; z > zb; z -= 4.5) add('wood', T(box(0.95, 0.08, 0.9, 1, 1), dx, y0 + 0.12, z), col('#3a2c20'));  // grates
+    }
+    /* the arcades, in segments between the cross lanes */
+    for (const s2 of [-1, 1]){
+      let z = -131;
+      let n = 0;
+      while (z > zb + 8){
+        const L = 11 + lr() * 5;
+        const zc = z - L / 2;
+        z -= L + (n % 3 === 2 ? 7 : 1.2);                      // a lane every third building
+        n++;
+        const BD = 10, h = 9 + lr() * 5.5, bx = ax + s2 * (9.4 + 2.2 + BD / 2), fx = ax + s2 * (9.4 + 2.2);
+        const c = tints[Math.floor(lr() * tints.length)];
+        add('facade', T(box(BD, h, L, 4, 4.6), bx, y0 + h / 2, zc), c, LIT.shop);
+        /* the roof */
+        if (lr() < 0.75){
+          const rs = new THREE.Shape([new THREE.Vector2(-BD / 2 - 0.6, 0), new THREE.Vector2(BD / 2 + 0.6, 0), new THREE.Vector2(0, BD * 0.32)]);
+          const re = extrude(rs, L + 0.6, 0.25);
+          for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', c]]){ g.translate(0, 0, -(L + 0.6) / 2); g.translate(bx, y0 + h, zc); add(k, g, cc); }
+        } else {
+          add('white', T(box(BD + 0.3, 1, L + 0.3, 2, 1), bx, y0 + h + 0.5, zc), col('#f6f1e6'));
+        }
+        /* the colonnade: posts on the street, a beam, a lean-to of tiles */
+        for (let t = -L / 2 + 0.7; t <= L / 2 - 0.6; t += 2.5)
+          add('wood', T(box(0.32, 3.7, 0.32, 1, 2), fx + s2 * 0.3, y0 + 1.85, zc + t), col('#5a3a22'));
+        add('wood', T(box(0.4, 0.45, L, 1, 2), fx + s2 * 0.3, y0 + 3.85, zc), col('#3b281b'));
+        add('tile', T(box(2.8, 0.22, L + 0.2, 1, 3).rotateZ(-s2 * 0.3), fx + s2 * 1.2, y0 + 4.4, zc), WHITE);
+        /* a striped awning before the colonnade, on most shops */
+        if (lr() < 0.8){
+          const aw = new THREE.PlaneGeometry(L * (0.7 + lr() * 0.25), 2.4, 3, 1);
+          aw.rotateX(-Math.PI / 2); aw.rotateY(s2 > 0 ? -Math.PI / 2 : Math.PI / 2);
+          const g2 = aw;
+          const tilt = new THREE.Matrix4().makeRotationZ(s2 * 0.32);
+          g2.applyMatrix4(tilt);
+          g2.translate(fx - s2 * 1.0, y0 + 3.1, zc);
+          awnG[Math.floor(lr() * awnG.length)].push(g2);
+        }
+        /* a teak balcony on the first floor */
+        if (h > 10 && lr() < 0.7){
+          const by = y0 + 5.6;
+          add('wood', T(box(1.4, 0.3, L * 0.7, 1, 2), fx - s2 * 0.3 + s2 * 0.4, by, zc), col('#7a4e2c'));
+          add('wood', T(box(0.14, 1.0, L * 0.7, 1, 1.1), fx - s2 * 0.25, by + 0.65, zc), col('#5c391f'));
+          for (let k = 0; k < 5; k++) add('wood', T(box(0.16, 2.2, 0.16, 1, 1), fx - s2 * 0.25, by + 1.2, zc - L * 0.35 + k * L * 0.175), col('#5c391f'));
+        }
+        /* a hanging lantern in the colonnade */
+        lampField.push([fx + s2 * 0.9, y0 + 3.2, zc, 1.3]);
+      }
+    }
   }
 
   /* ---------- the 80-pillared hall at Kumhrar ----------
@@ -703,7 +760,7 @@ export function buildCity(ctx){
 
   /* ---------- the royal precinct: a terrace, a three-storey hall, two pavilions, a tank ---------- */
   {
-    const px = 40, pz = -285, y0 = P.quay.y;
+    const px = P.palace.x, pz = P.palace.z, y0 = P.quay.y;
     add('stone', T(box(100, 2.4, 72, 4, 2), px, y0 + 1.2, pz), col('#eadcc0'));
     add('facade', T(box(52, 15, 26, 4.3, 5), px, y0 + 2.4 + 7.5, pz - 10), col('#f4dfae'), LIT.palace);
     for (let k = 0; k < 12; k++) lampField.push([px - 24 + k * 4.36, y0 + 3.4, pz + 3.4, 1.1]);
@@ -716,7 +773,38 @@ export function buildCity(ctx){
     add('stone', T(box(34, 0.6, 18, 2, 2), px, y0 + 2.4, pz + 20), col('#dcc9a6'));
     const tank = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshStandardMaterial({ color: 0x2d5a63, roughness: 0.12, metalness: 0.2 }));
     tank.rotation.x = -Math.PI / 2; tank.position.set(px, y0 + 2.75, pz + 20); scene.add(tank);
-    for (const s of [-1, 1]) for (const t of [-1, 1]) innerTrees.push([px + s * 44, pz + t * 28]);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) ashokaTrees.push([px + s * 44, pz + t * 28]);
+    /* the compound: a plastered wall with tiled coping round the terrace */
+    const gz = P.palace.gateZ, cw = 108, cd = 92, czc = gz - cd / 2;
+    for (const [w, d, x, z] of [[cw, 1.2, px, gz - cd], [1.2, cd, px - cw / 2, czc], [1.2, cd, px + cw / 2, czc],
+                                [cw / 2 - 11, 1.2, px - cw / 4 - 5.5, gz], [cw / 2 - 11, 1.2, px + cw / 4 + 5.5, gz]]){
+      add('plaster', T(box(w, 4.2, d, 4, 4.2), x, y0 + 2.1, z), col('#e7cfa6'));
+      add('tile', T(box(w + 0.5, 0.4, d + 0.5, 3, 1), x, y0 + 4.4, z), WHITE);
+    }
+    /* the gatehouse closing the avenue: two timber towers on stone plinths,
+       a covered gallery bridging them, chaitya-vaulted roofs, banners, torches */
+    const top = 16;
+    for (const s2 of [-1, 1]){
+      const tx = px + s2 * 8.5;
+      add('stone', T(box(7.5, 3.2, 8, 3, 2), tx, y0 + 1.6, gz), col('#e6d6b8'));
+      add('wood', T(box(6.2, top - 3.2, 6.6, 2.6, 3), tx, y0 + 3.2 + (top - 3.2) / 2, gz), col('#9a6c44'));
+      add('facade', T(box(7, 3.6, 7.4, 3.5, 3.6), tx, y0 + top + 1.8, gz), col('#efd3a0'), LIT.gallery);
+      add('wood', T(box(7.6, 0.4, 8, 3, 1), tx, y0 + top, gz), col('#5e3c22'));
+      vault(tx, y0 + top + 3.6, gz, 6.2, 3.6, 8, Math.PI / 2);
+      for (const y of [6, 10]) add('plaster', T(box(0.35, 1.6, 0.1, 1, 1), tx, y0 + y, gz + 3.36), col('#1a120c'));
+      lampField.push([tx - s2 * 3.6, y0 + 6.5, gz + 4.2, 2.6]);
+    }
+    add('facade', T(box(11, 4.4, 6.4, 3.7, 4.4), px, y0 + top - 2.2, gz), col('#f0d9aa'), LIT.gallery);
+    add('wood', T(box(11.6, 0.5, 7, 3, 1), px, y0 + top - 4.6, gz), col('#5e3c22'));
+    vault(px, y0 + top, gz, 6, 3.2, 11.8, 0);
+    /* the carved lintel over the opening, and the doors standing open */
+    add('stone', T(box(11, 1.2, 1.2, 4, 1), px, y0 + top - 5.6, gz + 3.1), col('#d8c094'));
+    for (const s2 of [-1, 1]){
+      const leaf = box(4.2, 9, 0.4, 1.2, 2);
+      leaf.translate(-s2 * 2.1, 0, 0); leaf.rotateY(s2 * 1.15); leaf.translate(px + s2 * 4.6, y0 + 4.5, gz + 0.6);
+      add('wood', leaf, col('#7d5230'));
+    }
+    palaceFlags.push([px - 8.5, y0 + top + 7.2, gz], [px + 8.5, y0 + top + 7.2, gz]);
   }
 
   /* ---------- gardens ---------- */
@@ -992,6 +1080,10 @@ export function buildCity(ctx){
   }
 
   /* ---------- merge, one mesh per material ---------- */
+  awnG.forEach((list, i) => {
+    if (!list.length) return;
+    const m = new THREE.Mesh(mergeGeometries(list), awnings[i]); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+  });
   for (const k in G){
     if (!G[k].length) continue;
     const m = new THREE.Mesh(mergeGeometries(G[k]), M[k]);
@@ -1018,11 +1110,11 @@ export function buildCity(ctx){
   const bMats = [bannerMat(0xd9822b), bannerMat(0xa62a2a), bannerMat(0xe0b040)];
   const poleG = [];
   const flags = [[P.gate.x - 11.6, 32.2], [P.gate.x + 11.6, 32.2], [P.gate.x, 23.5], [-88, 26.5], [44, 26.5], [128, 26.5], [-170, 26.5]];
-  flags.forEach(([x, y], i) => {
-    poleG.push(tint(T(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), x, y, W.z), col('#4a2e18')));
+  flags.map(([x, y]) => [x, y, W.z]).concat(palaceFlags).forEach(([x, y, fz], i) => {
+    poleG.push(tint(T(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), x, y, fz), col('#4a2e18')));
     const g = new THREE.PlaneGeometry(2.6, 1.0, 10, 2);
     g.translate(1.3, 0, 0);
-    const m = new THREE.Mesh(g, bMats[i % 3]); m.position.set(x, y + 1.4, W.z); m.rotation.y = -0.4;
+    const m = new THREE.Mesh(g, bMats[i % 3]); m.position.set(x, y + 1.4, fz); m.rotation.y = -0.4;
     scene.add(m);
   });
   scene.add(new THREE.Mesh(mergeGeometries(poleG), new THREE.MeshStandardMaterial({ vertexColors: true })));
