@@ -268,14 +268,18 @@ function updateAncient(now, cyc){
    Scrubbing sets a date inside the same sunrise-to-sunrise cycle. */
 let dragging = false, lastAngle = 0, lastMoveT = 0, spinV = 0, rafSpin = 0;
 let faceFrac = 0;
+/* the face is a circle: a turn past sunrise carries on round into the next day */
+const wrap01 = f => ((f % 1) + 1) % 1;
 
 function dayCycle(){
   /* the cycle for the moment being shown, so a scrub does not drift */
   return state.cycle || RC.cycleAt(state.scrub || RC.placeNow(new Date()));
 }
 function scrubToFrac(f){
+  f = wrap01(f);
+  faceFrac = f;                                 // not one frame behind the pointer
   const cyc = dayCycle();
-  state.scrub = new Date(cyc.start.getTime() + clamp(f, 0, 0.99999) * (cyc.end - cyc.start));
+  state.scrub = new Date(cyc.start.getTime() + f * (cyc.end - cyc.start));
   state.pinned = null;
   lastText = '';
   lastRaga = null;
@@ -306,6 +310,7 @@ function pointerAngle(clientX, clientY){
 
 function bindScrub(){
   const wrap = $('#chakraWrap');
+  wrap.style.touchAction = 'none';               // a drag on the dial is not a page scroll
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'slider');
   wrap.setAttribute('aria-label', 'Turn the chakra to travel through the day');
@@ -318,7 +323,7 @@ function bindScrub(){
     const r = Math.hypot(e.clientX - (box.left + box.width / 2), e.clientY - (box.top + box.height / 2));
     dragging = true;
     wrap.classList.add('grabbing');
-    wrap.setPointerCapture && wrap.setPointerCapture(e.pointerId);
+    if (wrap.setPointerCapture) { try { wrap.setPointerCapture(e.pointerId); } catch (err) {} }
     const a = pointerAngle(e.clientX, e.clientY);
     /* grabbing anywhere outside the nave takes the marker there at once */
     if (r > box.width * 0.34) scrubToFrac(faceFracFromAngle(a));
@@ -348,11 +353,10 @@ function bindScrub(){
   wrap.addEventListener('pointermove', move);
   wrap.addEventListener('pointerup', up);
   wrap.addEventListener('pointercancel', up);
-  wrap.addEventListener('pointerleave', up);
   wrap.addEventListener('keydown', e => {
     const step = 1 / 48;                              // half an hour of the face
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ scrubToFrac(faceFrac + step); e.preventDefault(); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ scrubToFrac(faceFrac - step); e.preventDefault(); }
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ scrubToFrac(wrap01(faceFrac + step)); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ scrubToFrac(wrap01(faceFrac - step)); e.preventDefault(); }
     else if (e.key === 'Escape'){ returnNow(); }
   });
 }
@@ -376,7 +380,7 @@ function coast(v0){
     const dt = Math.min(64, now - prev) / 1000;
     prev = now;
     if (!dragging){
-      scrubToFrac(faceFrac + v * dt);
+      scrubToFrac(wrap01(faceFrac + v * dt));
       v *= Math.pow(0.05, dt);
       RC.Chakra.spin(svg, v * 30);
       if (Math.abs(v) > 0.01) { rafSpin = requestAnimationFrame(step); }
