@@ -4,333 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Raga Clock — which raga belongs to this moment?</title>
-<meta name="description" content="A live Hindustani classical clock. The raga of the hour, a tanpura drone, a three-script keyboard, and a day of miniature-painting scenes.">
-<meta name="theme-color" content="#0B0D14">
+<meta name="description" content="A live Hindustani classical clock. The raga of the hour on a 24-hour chakra, a tanpura drone, a three-script keyboard, and a painted scene for every watch of the day.">
+<meta name="theme-color" content="#121536">
 <meta property="og:title" content="Raga Clock">
 <meta property="og:description" content="Which raga belongs to this moment? A live Hindustani time-of-day clock.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Raga Clock">
+<meta property="og:url" content="https://sormazi.github.io/raga-clock/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Raga Clock">
 <meta name="twitter:description" content="Which raga belongs to this moment? A live Hindustani time-of-day clock.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
-<style>
-:root{
-  --gold:#C8A250;
-  --gold-rgb:200,162,80;
-  --gold-hi-rgb:228,193,118;
-  --gold-bright:#E4C176;
-  --ink:#F2E9D8;
-  --muted:#B9AD97;
-  --faint:rgba(233,222,201,.35);
-  --ink-fix:#F2E9D8;
-  --muted-fix:#B9AD97;
-  --faint-fix:rgba(233,222,201,.35);
-  --hair:rgba(var(--gold-rgb),.28);
-  --hair-strong:rgba(var(--gold-rgb),.55);
-  --bg-top:#0A0C13;
-  --bg-bot:#11141E;
-  --glow:#243252;
-  --rim:rgba(var(--gold-rgb),.16);
-  --serif:'Cormorant Garamond',Georgia,'Times New Roman',serif;
-  --dev:'Tiro Devanagari Hindi','Cormorant Garamond',serif;
-  --urd:'Noto Nastaliq Urdu','Tiro Devanagari Hindi',serif;
-  --ease:cubic-bezier(.22,.61,.36,1);
-  --pad:clamp(16px,4vw,40px);
-}
-*{margin:0;padding:0;box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{
-  min-height:100dvh;
-  background:var(--bg-bot);
-  color:var(--ink);
-  font-family:var(--serif);
-  font-size:17px;
-  line-height:1.5;
-  overflow-x:hidden;
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
-  transition:background-color 1.4s linear;
-}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-button:focus-visible, input:focus-visible, [tabindex]:focus-visible{
-  outline:2px solid var(--gold-bright);
-  outline-offset:3px;
-  border-radius:2px;
-}
-input{font:inherit;color:var(--ink)}
-::selection{background:rgba(var(--gold-rgb),.35);color:#fff}
-
-/* ---------- stage ---------- */
-.stage{position:fixed;inset:0;z-index:0;overflow:hidden;background:
-  radial-gradient(120% 90% at 50% 8%, var(--glow) 0%, transparent 62%),
-  linear-gradient(180deg, var(--bg-top) 0%, var(--bg-bot) 100%);
-  transition:background 1.4s linear}
-.scene{position:absolute;inset:-4%;opacity:0;transition:opacity 1.5s var(--ease);will-change:opacity}
-.scene.on{opacity:1}
-.scene svg{display:block;width:100%;height:100%}
-.scene .layer{will-change:transform;transition:transform .9s cubic-bezier(.16,.84,.44,1)}
-#particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
-/* the painting is read through this scrim: it keeps every hour dark enough
-   for light type without flattening the scene */
-.scrim{position:absolute;inset:0;pointer-events:none;background:
-  linear-gradient(180deg, rgba(4,5,9,.46) 0%, rgba(4,5,9,.12) 20%, rgba(4,5,9,0) 42%,
-                  rgba(4,5,9,.30) 74%, rgba(4,5,9,.52) 100%),
-  radial-gradient(34% 30% at 50% 40%, rgba(4,5,9,.46) 0%, rgba(4,5,9,.16) 60%, rgba(4,5,9,0) 100%)}
-.vignette{position:absolute;inset:0;pointer-events:none;background:
-  radial-gradient(130% 110% at 50% 42%, transparent 46%, rgba(3,4,7,.55) 100%)}
-.rim{position:absolute;inset:clamp(8px,1.4vw,16px);border:1px solid var(--rim);pointer-events:none;transition:border-color 1.4s linear}
-.rim:before,.rim:after{content:'';position:absolute;width:18px;height:18px;border:1px solid var(--hair-strong)}
-.rim:before{top:-1px;left:-1px;border-right:0;border-bottom:0}
-.rim:after{right:-1px;bottom:-1px;border-left:0;border-top:0}
-
-/* ---------- app ---------- */
-.app{position:relative;z-index:2;max-width:960px;margin:0 auto;padding:0 var(--pad) 64px;
-  display:flex;flex-direction:column;min-height:100dvh}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;
-  padding:clamp(14px,2.4vh,28px) 0 clamp(8px,1.6vh,16px);position:relative;z-index:5}
-.brand{display:flex;flex-direction:column;gap:3px}
-.brand b{font-weight:500;font-size:12px;letter-spacing:.42em;text-transform:uppercase;color:var(--ink);opacity:.92}
-.brand span{font-family:var(--dev);font-size:11px;letter-spacing:.16em;color:var(--muted);opacity:.7}
-.top-actions{display:flex;gap:8px;align-items:center}
-.chip,.tbtn{--hair:var(--faint);--hair-strong:var(--hair);}
-.chip{min-height:44px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;
-  border:1px solid var(--hair);border-radius:2px;color:var(--muted);
-  font-size:11.5px;letter-spacing:.2em;text-transform:uppercase;
-  transition:color .3s,border-color .3s,background .3s;background:var(--ctlbg);backdrop-filter:blur(8px)}
-.chip:hover{color:var(--ink);border-color:var(--hair-strong);background:rgba(var(--gold-rgb),.08)}
-.chip .dot{width:5px;height:5px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px rgba(var(--gold-rgb),.8)}
-
-/* ---------- hero / dial ---------- */
-.hero{display:flex;justify-content:center;padding:clamp(6px,1.6vh,20px) 0 clamp(4px,1vh,10px)}
-.dial-wrap{position:relative;width:min(88vw,clamp(300px,52vh,480px));aspect-ratio:1;display:grid;place-items:center}
-#dial{position:absolute;inset:0;width:100%;height:100%;overflow:visible;touch-action:none}
-#dial .ring{fill:none;stroke:#E4C176;stroke-opacity:.42}
-#dial .ring-faint{fill:none;stroke:#E4C176;stroke-opacity:.12}
-#dial .ring-hair{fill:none;stroke:#E4C176;stroke-opacity:.20}
-#dial .tick{stroke:#E4C176;stroke-opacity:.28}
-#dial .tick-major{stroke:#E4C176;stroke-opacity:.6}
-#dial .spoke{stroke:#E4C176;stroke-opacity:.22}
-#dial .seg{fill:transparent;cursor:pointer;transition:fill .6s ease}
-#dial .seg.day{fill:rgba(243,212,148,.035)}
-#dial .seg.night{fill:rgba(243,212,148,.015)}
-#dial .seg.now{fill:rgba(243,212,148,.13)}
-#dial .seg:hover{fill:rgba(243,212,148,.09)}
-#dial .ticklabel{font-family:var(--serif);font-size:6.4px;letter-spacing:.1em;fill:#F3D494;
-  opacity:.5;pointer-events:none;font-variant-numeric:tabular-nums}
-#dial .ticklabel.now{opacity:1;font-weight:600}
-#dial .ragalabel{font-size:4.6px;fill:#EBE0CB;opacity:.36;pointer-events:none;font-family:var(--serif);letter-spacing:.02em}
-#dial .ragalabel.now{fill:#F3D494;opacity:.95}
-#dial .handle{cursor:grab}
-#dial .handle:active{cursor:grabbing}
-#dial .handle circle{transition:none}
-/* the name lives inside the dial and must never cross the gold ring */
-.dial-center{position:relative;z-index:3;text-align:center;width:58%;pointer-events:none;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
-.prahar-tag{font-size:clamp(7px,.82vw,9.5px);letter-spacing:.3em;text-transform:uppercase;
-  color:var(--gold-bright);opacity:.9;margin-bottom:clamp(5px,1.4vh,13px);white-space:nowrap}
-.raga-stack{display:flex;flex-direction:column;align-items:center;gap:0;width:100%}
-.raga-stack .d{font-family:var(--dev);line-height:1.16;font-weight:400;color:var(--ink);
-  font-size:clamp(17px,4.6vw,34px);max-width:100%;word-break:break-word;text-shadow:0 1px 14px rgba(0,0,0,.5)}
-.raga-stack .u{font-family:var(--urd);line-height:1.55;color:var(--ink);opacity:.94;direction:rtl;
-  font-size:clamp(13px,3.2vw,24px);margin-top:clamp(4px,1vh,9px);max-width:100%;text-shadow:0 1px 14px rgba(0,0,0,.5)}
-.raga-stack .e{font-size:clamp(9.5px,1.55vw,14px);letter-spacing:.2em;text-transform:uppercase;
-  color:var(--gold-bright);font-weight:500;margin-top:clamp(5px,1.2vh,10px);max-width:100%}
-.mood-line{font-style:italic;font-size:clamp(9.5px,1.15vw,12.5px);color:var(--muted);
-  margin-top:clamp(6px,1.5vh,14px);line-height:1.35;max-width:100%}
-.hour-line{margin-top:clamp(3px,.8vh,7px);font-size:clamp(9px,1vw,11.5px);letter-spacing:.22em;
-  color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-
-/* ---------- keyboard ---------- */
-.keys-shell{position:relative;margin-top:clamp(6px,1.6vh,18px)}
-.keys{display:flex;gap:clamp(2px,.42vw,5px);justify-content:center;align-items:stretch;
-  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding-bottom:2px}
-.keys::-webkit-scrollbar{display:none}
-.key{flex:1 1 0;min-width:34px;min-height:clamp(74px,10vh,94px);position:relative;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  border:1px solid var(--keyhair);border-radius:2px;
-  background:linear-gradient(180deg,var(--keybg-a),var(--keybg-b));
-  transition:background .35s,border-color .35s,transform .18s var(--ease),box-shadow .35s;
-  padding:6px 1px 7px}
-.key .n{display:block;line-height:1.05}
-.key .n.dev{font-family:var(--dev);font-size:clamp(12px,1.9vh,17px);color:var(--muted);opacity:.62}
-.key .n.urd{font-family:var(--urd);font-size:clamp(10px,1.7vh,15px);line-height:1.7;color:var(--muted);opacity:.62}
-.key .n.eng{font-size:clamp(8px,1.25vh,10.5px);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);opacity:.55;margin-top:1px}
-.key.used{border-color:var(--gold);background:linear-gradient(180deg,rgba(var(--gold-rgb),.16),rgba(var(--gold-rgb),.04))}
-.key.used .n.dev,.key.used .n.urd,.key.used .n.eng{color:var(--gold-bright);opacity:.95}
-.key.vadi{border-color:var(--gold-bright);box-shadow:0 0 18px -6px rgba(var(--gold-hi-rgb),.55) inset}
-.key:hover{border-color:var(--gold);transform:translateY(-1px);background:linear-gradient(180deg,rgba(var(--gold-rgb),.14),rgba(var(--gold-rgb),.05))}
-.key.sounding{background:radial-gradient(60% 80% at 50% 40%,rgba(var(--gold-hi-rgb),.55),rgba(var(--gold-rgb),.22));
-  border-color:var(--gold-bright);box-shadow:0 0 22px -4px rgba(var(--gold-hi-rgb),.7);transform:translateY(-2px)}
-.key.sounding .n{color:#1A1408 !important;opacity:1 !important}
-/* bhatkhande marks */
-.mk-flat{position:relative;display:inline-block;padding-bottom:1px}
-.mk-flat:after{content:'';position:absolute;left:6%;right:6%;bottom:-1px;height:1px;background:currentColor;opacity:.85}
-.mk-sharp{position:relative;display:inline-block;padding-top:3px}
-.mk-sharp:before{content:'';position:absolute;top:-2px;left:50%;width:1px;height:4px;background:currentColor;transform:translateX(-50%)}
-.mk-dot{position:relative;display:inline-block;padding-top:3px}
-.mk-dot:before{content:'';position:absolute;top:-2px;left:50%;width:2.5px;height:2.5px;border-radius:50%;background:currentColor;transform:translateX(-50%)}
-.keys-hint{display:none;justify-content:center;gap:6px;margin-top:6px;font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--faint)}
-
-/* ---------- controls ---------- */
-.controls{margin-top:clamp(10px,1.8vh,20px);display:grid;gap:clamp(8px,1.2vw,16px);
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);
-  padding:clamp(10px,1.6vh,16px) 0}
-.ctl{display:flex;flex-direction:column;gap:6px;min-width:0}
-.ctl > label,.ctl > span.lbl{font-size:8.5px;letter-spacing:.3em;text-transform:uppercase;color:var(--faint);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tbtn{min-height:44px;border:1px solid rgba(var(--gold-rgb),.22);border-radius:2px;
-  display:flex;align-items:center;justify-content:center;gap:7px;
-  font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink);
-  background:var(--ctlbg);transition:all .3s;padding:0 6px;text-align:center}
-.tbtn:hover{border-color:var(--gold);background:rgba(var(--gold-rgb),.16)}
-.tbtn.on{color:#14100A;background:linear-gradient(180deg,var(--gold-bright),var(--gold));border-color:var(--gold-bright);font-weight:600}
-.tbtn .gl{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.5}
-.tbtn.on .gl{opacity:1;box-shadow:0 0 6px currentColor}
-.range-row{display:flex;align-items:center;gap:8px;min-height:44px}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:1px;background:rgba(var(--gold-rgb),.4)}
-input[type=range]::-moz-range-track{height:1px;background:rgba(var(--gold-rgb),.4)}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;
-  background:var(--gold-bright);margin-top:-5.5px;box-shadow:0 0 10px rgba(var(--gold-hi-rgb),.55)}
-input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:var(--gold-bright)}
-.val{font-size:11px;letter-spacing:.14em;color:var(--muted);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
-.beats{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;min-height:44px;align-content:center}
-.beat{height:5px;border-radius:1px;background:rgba(var(--gold-rgb),.16);transition:background .1s,box-shadow .1s}
-.beat.sam{background:rgba(var(--gold-rgb),.4)}
-.beat.khali{background:rgba(var(--gold-rgb),.26)}
-.beat.hit{background:var(--gold-bright);box-shadow:0 0 8px var(--gold-bright)}
-
-/* ---------- details ---------- */
-.details{margin-top:clamp(18px,3vh,34px);display:grid;gap:clamp(14px,2.4vw,22px);
-  grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.card{border:1px solid var(--hair);border-radius:2px;padding:16px 16px 18px;background:var(--cardbg);backdrop-filter:blur(10px);position:relative;overflow:hidden}
-.card:before{content:'';position:absolute;top:0;left:16px;right:16px;height:1px;background:linear-gradient(90deg,transparent,var(--hair-strong),transparent)}
-.card h3{font-size:9.5px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);font-weight:500;margin-bottom:12px}
-.meta-grid{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13px;align-items:baseline}
-.meta-grid dt{font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--faint)}
-.meta-grid dd{color:var(--ink);font-size:14px}
-.phrase-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:5px 0;border-top:1px solid rgba(var(--gold-rgb),.12)}
-.phrase-row:first-of-type{border-top:0}
-.phrase-row .rl{font-size:8.5px;letter-spacing:.26em;text-transform:uppercase;color:var(--faint);width:100%;margin-bottom:2px}
-.note-chip{display:flex;flex-direction:column;align-items:center;gap:0;padding:4px 5px;border:1px solid rgba(var(--gold-rgb),.18);border-radius:2px;min-width:30px;background:rgba(var(--gold-rgb),.05);transition:all .3s}
-.note-chip .dev{font-family:var(--dev);font-size:12px;line-height:1.25;color:var(--gold-bright)}
-.note-chip .urd{font-family:var(--urd);font-size:10.5px;line-height:1.55;color:var(--muted)}
-.note-chip .eng{font-size:8px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);line-height:1.4}
-.note-chip.sounding{background:rgba(var(--gold-hi-rgb),.3);border-color:var(--gold-bright)}
-.note-chip.sounding .dev,.note-chip.sounding .eng{color:#fff}
-.season-card{border-color:rgba(var(--gold-rgb),.5);background:linear-gradient(160deg,rgba(var(--gold-rgb),.12),rgba(8,9,14,.4))}
-.season-card .s-name{font-family:var(--dev);font-size:20px;color:var(--ink);margin-bottom:2px}
-.season-card .s-urd{font-family:var(--urd);font-size:15px;line-height:1.9;color:var(--ink);opacity:.9;margin-bottom:2px}
-.season-card .s-eng{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-bright);margin-bottom:10px}
-.season-card .s-why{font-style:italic;font-size:12.5px;color:var(--muted);margin-bottom:12px;line-height:1.5}
-.share-btn{width:100%;min-height:44px;border:1px solid var(--gold);border-radius:2px;color:var(--gold-bright);
-  font-size:10.5px;letter-spacing:.24em;text-transform:uppercase;background:rgba(var(--gold-rgb),.08);transition:all .3s}
-.share-btn:hover{background:rgba(var(--gold-rgb),.2);color:#fff}
-.foot{margin-top:auto;padding-top:28px;display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;
-  font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
-
-/* ---------- overlay / sheets ---------- */
-.overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;
-  background:radial-gradient(90% 80% at 50% 40%,rgba(12,15,24,.86),rgba(4,5,9,.97));
-  backdrop-filter:blur(3px);transition:opacity .9s var(--ease),visibility .9s}
-.overlay.gone{opacity:0;visibility:hidden;pointer-events:none;display:none}
-.overlay-in{max-width:440px;text-align:center}
-.overlay-in .eyebrow{font-size:9.5px;letter-spacing:.44em;text-transform:uppercase;color:var(--gold);margin-bottom:22px}
-.overlay-in h1{font-size:clamp(30px,7vw,46px);font-weight:300;line-height:1.1;letter-spacing:.06em;margin-bottom:14px}
-.overlay-in h1 em{font-style:italic;color:var(--gold-bright)}
-.overlay-in .stack{display:flex;flex-direction:column;gap:0;margin:18px 0 22px;align-items:center}
-.overlay-in .stack .d{font-family:var(--dev);font-size:18px;opacity:.8}
-.overlay-in .stack .u{font-family:var(--urd);font-size:15px;line-height:2;opacity:.65}
-.overlay-in .stack .e{font-size:10.5px;letter-spacing:.3em;text-transform:uppercase;opacity:.5}
-.overlay-in p{font-size:15px;line-height:1.7;color:var(--muted);margin-bottom:28px;font-weight:300}
-.begin{min-height:52px;padding:0 34px;border:1px solid var(--gold);border-radius:2px;
-  font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold-bright);
-  background:linear-gradient(180deg,rgba(var(--gold-rgb),.16),rgba(var(--gold-rgb),.05));transition:all .4s}
-.begin:hover{background:var(--gold);color:#0B0D14;box-shadow:0 0 32px -6px rgba(var(--gold-hi-rgb),.6)}
-.overlay-note{margin-top:16px;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:rgba(185,173,151,.5)}
-.sheet{position:fixed;inset:0;z-index:120;display:flex;justify-content:center;align-items:flex-end;
-  background:rgba(4,5,9,.7);backdrop-filter:blur(6px);opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
-.sheet.open{opacity:1;visibility:visible}
-.sheet-in{width:100%;max-width:640px;max-height:88dvh;overflow-y:auto;overscroll-behavior:contain;
-  background:linear-gradient(180deg,rgba(16,18,26,.98),rgba(8,9,14,.99));
-  border:1px solid var(--hair);border-bottom:0;border-radius:6px 6px 0 0;
-  padding:clamp(20px,4vw,32px);transform:translateY(18px);transition:transform .45s var(--ease);
-  box-shadow:0 -20px 80px -20px rgba(0,0,0,.9)}
-.sheet.open .sheet-in{transform:none}
-.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
-.sheet-head h2{font-size:22px;font-weight:400;letter-spacing:.12em;text-transform:uppercase}
-.sheet-head .dev{font-family:var(--dev);font-size:13px;color:var(--muted);letter-spacing:.1em;margin-top:4px}
-.close{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--hair);border-radius:50%;
-  color:var(--muted);font-size:18px;line-height:1;flex:0 0 auto;transition:all .3s}
-.close:hover{color:var(--ink);border-color:var(--hair-strong)}
-.prose{font-size:15px;line-height:1.78;color:#D8CDB8;font-weight:300}
-.prose h3{font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);font-weight:500;margin:26px 0 10px}
-.prose h3:first-child{margin-top:0}
-.prose p{margin-bottom:12px}
-.prose em{color:var(--gold-bright);font-style:italic}
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-.field label{font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:var(--faint)}
-.field input{min-height:46px;background:rgba(var(--gold-rgb),.06);border:1px solid var(--hair);border-radius:2px;
-  padding:10px 12px;font-size:15px;color:var(--ink);width:100%}
-.field input::-webkit-calendar-picker-indicator{filter:invert(.8) sepia(.4) saturate(2);cursor:pointer}
-.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.place-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:10px}
-.place-list button{min-height:44px;border:1px solid var(--hair);border-radius:2px;font-size:11px;
-  letter-spacing:.16em;text-transform:uppercase;color:var(--ink);transition:all .25s}
-.place-list button:hover{color:var(--ink);border-color:var(--gold);background:rgba(var(--gold-rgb),.1)}
-.place-list button.sel{color:#14100A;background:var(--gold-bright);border-color:var(--gold-bright)}
-.sheet .row-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.sheet .row-actions button{flex:1 1 140px;min-height:48px;border:1px solid var(--gold);border-radius:2px;
-  font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-bright);background:rgba(var(--gold-rgb),.08);transition:all .3s}
-.sheet .row-actions button:hover{background:var(--gold);color:#0B0D14}
-.card-canvas{width:100%;border-radius:3px;display:block;background:#0A0C12;border:1px solid var(--hair)}
-.find-result{margin-top:16px}
-.find-note{font-size:12px;color:var(--muted);font-style:italic;margin-top:10px;line-height:1.6}
-.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:200;
-  padding:11px 20px;border-radius:2px;background:rgba(20,22,30,.97);border:1px solid var(--gold);
-  font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-bright);
-  opacity:0;transition:all .4s var(--ease);pointer-events:none;white-space:nowrap;max-width:92vw}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-
-/* ---------- mobile ---------- */
-@media (max-width:860px){
-  .controls{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media (max-width:720px){
-  body{font-size:16px}
-  .app{min-height:100dvh;padding-bottom:44px}
-  .dial-wrap{width:min(90vw,56vh,420px)}
-  .keys{justify-content:flex-start;padding:2px var(--pad) 8px;margin:0 calc(var(--pad) * -1);
-    scroll-snap-type:x proximity}
-  .key{flex:0 0 52px;min-height:clamp(70px,9.5vh,88px);scroll-snap-align:center}
-  .keys-hint{display:flex}
-  .details{grid-template-columns:1fr}
-  .meta-grid{font-size:12.5px}
-  .overlay-in h1{font-size:clamp(26px,8vw,36px)}
-}
-@media (max-width:400px){
-  :root{--pad:14px}
-  .brand b{font-size:10.5px;letter-spacing:.3em}
-  .chip{padding:0 10px;font-size:10px;letter-spacing:.14em}
-  .raga-stack .d{font-size:22px}
-  .raga-stack .u{font-size:17px}
-  .raga-stack .e{font-size:12.5px}
-}
-@media (max-height:700px) and (min-width:721px){
-  .dial-wrap{width:min(52vh,340px)}
-  .key{min-height:64px}
-}
-@media (prefers-reduced-motion:reduce){
-  .scene .layer{transition:none}
-  *{animation-duration:.001ms !important;transition-duration:.15s !important}
-}
-</style>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+
 <div class="stage" id="stage">
   <div class="scene" id="sceneA"></div>
   <div class="scene" id="sceneB"></div>
@@ -344,128 +34,220 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
   <header class="topbar">
     <div class="brand">
       <b>Raga Clock</b>
-      <span>राग घड़ी · راگ گھڑی</span>
+      <small>राग घड़ी · راگ گھڑی</small>
     </div>
     <div class="top-actions">
-      <button class="chip" id="placeBtn" aria-haspopup="dialog"><span class="dot"></span><span id="placeLabel">New York</span></button>
+      <button class="chip" id="placeBtn" aria-haspopup="dialog">
+        <span class="dot"></span><span id="placeLabel">New York</span>
+      </button>
       <button class="chip" id="aboutBtn" aria-haspopup="dialog">About</button>
     </div>
   </header>
 
-  <section class="hero" aria-label="Current raga">
-    <div class="dial-wrap" id="dialWrap">
-      <svg id="dial" viewBox="-160 -160 320 320" role="img" aria-labelledby="dialTitle">
-        <title id="dialTitle">Prahar clock: eight watches from sunrise, current time marked</title>
-      </svg>
-      <div class="dial-center">
-        <div class="prahar-tag" id="praharTag">Prahar I · Dawn</div>
-        <div class="raga-stack">
-          <div class="d" id="ragaDev">भैरव</div>
-          <div class="u" id="ragaUrd">بھیرو</div>
-          <div class="e" id="ragaEng">Bhairav</div>
+  <!-- ======== THE CHAKRA ======== -->
+  <section class="hero" aria-label="The raga of this moment">
+    <div class="panel clock-panel">
+      <div class="rail"></div>
+      <div class="clock-head"><span class="prahar-tag" id="praharTag">Prahar I · Dawn</span></div>
+      <div class="chakra-wrap" id="chakraWrap">
+        <svg id="chakra" viewBox="-198 -198 396 396" role="img" aria-labelledby="chakraTitle chakraDesc">
+          <title id="chakraTitle">Ashoka chakra, used as a 24-hour clock</title>
+          <desc id="chakraDesc">Twenty-four spokes, one per hour, inside a ring of the eight watches of the day counted from sunrise. A sun or moon marker shows the present moment.</desc>
+        </svg>
+        <div class="chakra-center">
+          <div class="stack">
+            <div class="dev" id="ragaDev">भैरव</div>
+            <div class="urd" id="ragaUrd">بھیرو</div>
+            <div class="eng" id="ragaEng">Bhairav</div>
+          </div>
+          <div class="raga-mood" id="ragaMood">Solemn, searching, first light</div>
+          <div class="raga-clock-line">
+            <span id="hourVal">05:30</span><span class="sep"></span>
+            <span class="place" id="hourPlace">New York</span>
+          </div>
         </div>
-        <div class="mood-line" id="ragaMood">Solemn, searching, first light</div>
-        <div class="hour-line" id="hourLine">05:30 · New York</div>
+      </div>
+
+      <div class="dial-foot">
+        <div class="vidya">
+          <span class="k">Muhurta</span>
+          <span class="v">
+            <span class="dv" id="muhDev">रुद्र</span>
+            <span class="uv" id="muhUrd">رودر</span>
+            <span class="ev" id="muhEng">Rudra</span>
+          </span>
+          <span class="sub" id="muhSub">1 of 30 · from sunrise</span>
+        </div>
+        <div class="now-wrap">
+          <button class="btn" id="nowBtn" hidden>Return to now</button>
+        </div>
+        <div class="vidya right">
+          <span class="k">Ghati</span>
+          <span class="v"><span class="ev" id="ghatiVal">12.0</span></span>
+          <span class="sub" id="ghatiSub">60 in a day · 24 min each</span>
+        </div>
+      </div>
+      <div class="rail"></div>
+    </div>
+  </section>
+
+  <!-- ======== KEYBOARD ======== -->
+  <section class="panel keys-panel" aria-label="Three-script keyboard">
+    <div class="rail"></div>
+    <div class="ph">
+      <h2>Swar</h2>
+      <span class="dev">स्वर · سُر</span>
+      <span class="rule"></span>
+    </div>
+    <div class="keys-body">
+      <div class="keys" id="keys"></div>
+      <div class="keys-hint"><span>The raga's notes glow. Tap to hear.</span></div>
+    </div>
+    <div class="rail"></div>
+  </section>
+
+  <!-- ======== CONTROLS ======== -->
+  <section class="panel controls-panel" aria-label="Sound controls">
+    <div class="rail"></div>
+    <div class="ph">
+      <h2>Sadhana</h2>
+      <span class="dev">साधना · سادھنا</span>
+      <span class="rule"></span>
+    </div>
+    <div class="controls">
+      <div class="ctl">
+        <span class="lbl" id="droneLbl">Tanpura</span>
+        <button class="btn on" id="droneBtn" aria-pressed="true" aria-labelledby="droneLbl"><span class="gl"></span>On</button>
+      </div>
+      <div class="ctl">
+        <label for="volRange">Volume</label>
+        <div class="range-row"><input type="range" id="volRange" min="0" max="100" value="70" aria-label="Volume"><span class="val" id="volVal">70</span></div>
+      </div>
+      <div class="ctl">
+        <span class="lbl" id="pakadLbl">Pakad</span>
+        <button class="btn" id="pakadBtn" aria-labelledby="pakadLbl">Play phrase</button>
+      </div>
+      <div class="ctl">
+        <span class="lbl" id="tablaLbl">Tabla</span>
+        <button class="btn" id="tablaBtn" aria-pressed="false" aria-labelledby="tablaLbl"><span class="gl"></span>Off</button>
+      </div>
+      <div class="ctl">
+        <label for="tempoRange">Tempo <span class="hint" id="tempoVal">96</span></label>
+        <div class="range-row"><input type="range" id="tempoRange" min="60" max="180" value="96" aria-label="Tabla tempo"><span class="val" id="beatVal">—</span></div>
+      </div>
+      <div class="ctl">
+        <span class="lbl">Teentaal</span>
+        <div class="beats" id="beats" aria-hidden="true"></div>
+      </div>
+      <div class="ctl">
+        <label for="tonicRange">Tonic <span class="hint">Sa</span></label>
+        <div class="range-row"><input type="range" id="tonicRange" min="0" max="11" value="1" aria-label="Tonic pitch"><span class="val" id="tonicVal">C♯</span></div>
+      </div>
+      <div class="ctl">
+        <span class="lbl">Sound</span>
+        <button class="btn" id="pauseBtn" aria-label="Silence all sound">Silence</button>
       </div>
     </div>
+    <div class="rail"></div>
   </section>
 
-  <section class="keys-shell" aria-label="Three-script keyboard">
-    <div class="keys" id="keys"></div>
-    <div class="keys-hint"><span>Sa → upper Sa · drag sideways</span></div>
-  </section>
-
-  <section class="controls" aria-label="Sound controls">
-    <div class="ctl">
-      <span class="lbl">Drone</span>
-      <button class="tbtn on" id="droneBtn" aria-pressed="true"><span class="gl"></span>Tanpura</button>
-    </div>
-    <div class="ctl">
-      <label for="volRange">Volume</label>
-      <div class="range-row"><input type="range" id="volRange" min="0" max="100" value="70" aria-label="Volume"><span class="val" id="volVal">70</span></div>
-    </div>
-    <div class="ctl">
-      <span class="lbl">Phrase</span>
-      <button class="tbtn" id="pakadBtn">Play pakad</button>
-    </div>
-    <div class="ctl">
-      <span class="lbl">Tabla</span>
-      <button class="tbtn" id="tablaBtn" aria-pressed="false"><span class="gl"></span>Teentaal</button>
-    </div>
-    <div class="ctl tempo-ctl">
-      <label for="tempoRange">Tempo · <span id="tempoVal">96</span> bpm</label>
-      <div class="range-row"><input type="range" id="tempoRange" min="60" max="180" value="96" aria-label="Tabla tempo"><span class="val" id="beatVal">Sam</span></div>
-    </div>
-    <div class="ctl beat-ctl">
-      <span class="lbl">Teentaal · 16</span>
-      <div class="beats" id="beats" aria-hidden="true"></div>
-    </div>
-    <div class="ctl">
-      <label for="tonicRange">Tonic (Sa)</label>
-      <div class="range-row"><input type="range" id="tonicRange" min="0" max="11" value="1" aria-label="Tonic pitch"><span class="val" id="tonicVal">C♯</span></div>
-    </div>
-    <div class="ctl time-ctl">
-      <span class="lbl">Time</span>
-      <button class="tbtn" id="nowBtn">Return to now</button>
-    </div>
-  </section>
-
+  <!-- ======== LOWER PANELS ======== -->
   <section class="details">
-    <div class="card" id="scaleCard">
-      <h3>Aroha · Avaroha</h3>
-      <div class="phrase-row"><span class="rl">Ascending</span><div id="arohaRow" style="display:flex;flex-wrap:wrap;gap:5px"></div></div>
-      <div class="phrase-row"><span class="rl">Descending</span><div id="avarohaRow" style="display:flex;flex-wrap:wrap;gap:5px"></div></div>
-      <div class="phrase-row"><span class="rl">Pakad</span><div id="pakadRow" style="display:flex;flex-wrap:wrap;gap:5px"></div></div>
+    <div class="panel wide" id="scalePanel">
+      <div class="ph">
+        <h3>Aroha · Avaroha</h3>
+        <span class="dev">आरोह · अवरोह</span>
+        <span class="rule"></span>
+      </div>
+      <div class="phrase-lines">
+        <div class="pline">
+          <div class="plabel"><b>Aroha</b><span class="dev">आरोह</span><span class="n">ascending</span></div>
+          <div class="pnotes" id="arohaRow"></div>
+        </div>
+        <div class="pline">
+          <div class="plabel"><b>Avaroha</b><span class="dev">अवरोह</span><span class="n">descending</span></div>
+          <div class="pnotes" id="avarohaRow"></div>
+        </div>
+        <div class="pline">
+          <div class="plabel"><b>Pakad</b><span class="dev">पकड़</span><span class="n">signature phrase</span></div>
+          <div class="pnotes" id="pakadRow"></div>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>The Raga</h3>
-      <dl class="meta-grid">
-        <dt>Thaat</dt><dd id="metaThaat">Bhairav</dd>
-        <dt>Vadi</dt><dd id="metaVadi">Ma</dd>
-        <dt>Samvadi</dt><dd id="metaSamvadi">Sa</dd>
-        <dt>Drone</dt><dd id="metaDrone">Ma–Sa</dd>
-        <dt>Prahar</dt><dd id="metaPrahar">I · Dawn</dd>
+    <div class="panel" id="factsPanel">
+      <div class="ph">
+        <h3>The Raga</h3>
+        <span class="dev">राग</span>
+        <span class="rule"></span>
+      </div>
+      <dl class="facts">
+        <div class="fact"><dt>Thaat</dt><dd id="metaThaat">Bhairav</dd></div>
+        <div class="fact"><dt>Prahar</dt><dd id="metaPrahar">I · Dawn</dd></div>
+        <div class="fact"><dt>Vadi</dt><dd id="metaVadi">धा · Dha</dd></div>
+        <div class="fact"><dt>Samvadi</dt><dd id="metaSamvadi">रे · Re</dd></div>
+        <div class="fact"><dt>Drone</dt><dd id="metaDrone">Pa–Sa</dd></div>
+        <div class="fact"><dt>Sunrise</dt><dd id="metaTime">05:25</dd></div>
       </dl>
     </div>
 
-    <div class="card season-card" id="seasonCard" hidden>
-      <h3>Season</h3>
-      <div class="s-name" id="seasonDev">बसंत</div>
-      <div class="s-urd" id="seasonUrd">بسنت</div>
-      <div class="s-eng" id="seasonEng">Basant</div>
-      <div class="s-why" id="seasonWhy">Spring ragas, sung from mid-February to April.</div>
-      <button class="share-btn" id="seasonBtn">Listen to this raga</button>
+    <div class="panel season-gold" id="seasonCard" hidden>
+      <div class="ph">
+        <h3>Season</h3>
+        <span class="dev">ऋतु</span>
+        <span class="rule"></span>
+      </div>
+      <div class="season-body">
+        <div class="stack">
+          <div class="dev" id="seasonDev">बसंत</div>
+          <div class="urd" id="seasonUrd">بسنت</div>
+          <div class="eng" id="seasonEng">Basant</div>
+        </div>
+        <div class="why" id="seasonWhy">Spring ragas, sung from mid-February to April.</div>
+        <button class="btn" id="seasonBtn">Listen to this raga</button>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>Find your raga</h3>
-      <p style="font-size:13px;color:var(--muted);line-height:1.6;font-style:italic;margin-bottom:10px">A birth time, a memory, an hour you love — see the raga that belongs to it.</p>
-      <button class="share-btn" id="shareBtn">Make a portrait card</button>
+    <div class="panel" id="findPanel">
+      <div class="ph">
+        <h3>Find your raga</h3>
+        <span class="dev">अपना राग</span>
+        <span class="rule"></span>
+      </div>
+      <div class="find-body">
+        <p>A birth time, a memory, an hour you love — see the raga that belongs to it.</p>
+        <button class="btn" id="shareBtn">Make a portrait card</button>
+      </div>
     </div>
   </section>
 
   <footer class="foot">
     <span>All scenes and sounds generated in code</span>
+    <span class="dev" id="footPlaceDev">न्यूयॉर्क</span>
     <span id="footPlace">New York · 40.71°N 74.01°W</span>
   </footer>
 </main>
 
+<!-- ======== BEGIN OVERLAY ======== -->
 <div class="overlay" id="overlay">
   <div class="overlay-in">
+    <div class="frame"></div>
+    <div class="rail"></div>
     <div class="eyebrow">Hindustani Classical · Eight Prahars</div>
     <h1>Raga Clock</h1>
     <div class="stack">
-      <div class="d">राग घड़ी</div>
-      <div class="u">راگ گھڑی</div>
-      <div class="e">Raga Clock</div>
+      <div class="dev">राग घड़ी</div>
+      <div class="urd">راگ گھڑی</div>
+      <div class="eng">Raga Clock</div>
     </div>
     <p>Every raga keeps an hour. This clock finds the one that belongs to now, and keeps a tanpura drone beneath it.</p>
-    <button class="begin" id="beginBtn">Begin listening</button>
-    <div class="overlay-note">Sound begins here at a gentle volume</div>
+    <button class="btn on begin" id="beginBtn">Begin listening</button>
+    <div class="overlay-note">Sound begins here, at a gentle volume</div>
+    <div class="rail" style="margin-top:18px"></div>
   </div>
 </div>
 
+<!-- ======== ABOUT ======== -->
 <div class="sheet" id="aboutSheet" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
   <div class="sheet-in">
     <div class="sheet-head">
@@ -476,23 +258,26 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
       <button class="close" data-close aria-label="Close">✕</button>
     </div>
     <div class="prose">
-      <h3>The prahar</h3>
-      <p>Hindustani music divides the day into eight watches of roughly three hours, counted from sunrise. Each <em>prahar</em> has ragas composed for its light, its temperature, and its mood. A morning raga sung at midnight is not wrong so much as out of place: the tradition treats time as part of the music's grammar.</p>
-      <p>This clock splits your actual sunrise-to-sunset into four day prahars and sunset-to-next-sunrise into four night prahars, so the watches stretch and shrink with the season. The dial's eight segments are drawn to those real proportions, not to equal slices of a clock face.</p>
+      <h3>The chakra</h3>
+      <p>The clock face is the Ashoka chakra of the Sarnath capital — twenty-four spokes, one for each hour. The Mauryan emperors set it on pillars and railings across North India in the third century BCE; here it is a clock, with the hours written in Devanagari numerals around the rim.</p>
+      <p>Outside the hours run the eight <em>prahars</em>, the watches of the Hindustani day, counted from sunrise rather than from midnight. This clock splits your real sunrise-to-sunset into four day watches and sunset-to-next-sunrise into four night watches, so they stretch in summer and shrink in winter. Each watch carries the ragas composed for its light.</p>
+      <h3>Muhurta and ghati</h3>
+      <p>Before the clock, the day was measured in <em>muhurtas</em>: thirty to a day and night, forty-eight minutes each, counted from sunrise. Each has a name — the first is Rudra, and the muhurta before sunrise is Brahma, the hour the tradition sets aside for practice. A <em>ghati</em> is twenty-four minutes, sixty to a day, the measure still used to time a concert.</p>
       <h3>Notes, thaats, komal and tivra</h3>
       <p>A raga is a set of notes with rules of movement. The notes come from a parent scale called a <em>thaat</em> — ten of them, codified by Vishnu Narayan Bhatkhande in the early twentieth century. Bilawal, the plainest, is the natural major scale.</p>
-      <p>Notes lower than the natural degree are <em>komal</em> (flat) and carry a line beneath them; a raised fourth is <em>tivra</em> Ma and carries a small tick above. The dot above the last key marks the upper Sa, the octave.</p>
+      <p>Notes lower than the natural degree are <em>komal</em> (flat) and carry a line beneath them; a raised fourth is <em>tivra</em> Ma and carries a small tick above. The dot above the last key marks the upper Sa, the octave. The mark is written in every script: <span class="dw">रे</span>, <span class="uw">رے</span>, Re with a line under it, is komal Re.</p>
       <h3>What you are hearing</h3>
-      <p>The tanpura is four plucked strings cycling slowly: a drone note, upper Sa twice, then lower Sa. Ragas that avoid Pa take Ma or Ni in its place. Every string here is synthesised — harmonics through a slowly moving filter, with a generated reverb tail — and crossfades when the raga changes.</p>
+      <p>The tanpura is four plucked strings cycling slowly: a drone note, upper Sa twice, then lower Sa. Ragas that avoid Pa take Ma or Ni in its place. Every string is synthesised — harmonics through a slowly moving filter, with a generated reverb tail — and crossfades when the raga changes.</p>
       <p>The pakad is the raga's signature phrase, played on a synthesised bansuri with breath and meend, sliding between notes where the phrase slides.</p>
-      <p>The tabla is teentaal, sixteen beats in four bars of four. Sam, the first beat, is the point of return; khali, the ninth, is marked by a lighter stroke. Both are counted in the bars below the dial.</p>
+      <p>The tabla is teentaal, sixteen beats in four bars of four. Sam, the first point of return, is the first beat; khali, the ninth, is marked by a lighter stroke.</p>
       <h3>Using it</h3>
-      <p>Drag the sun or moon around the dial to travel the day; the palette, the painting, the raga and the drone follow. Return to now when you are done. Change the city to move the sunrise — Lahore's dawn is not New York's.</p>
-      <p style="margin-top:22px;font-size:12.5px;color:var(--muted)">Scenes, instrument tones and typography are generated in code. Raga data follows the Bhatkhande tradition.</p>
+      <p>Turn the chakra to travel the day — grab it and spin, or tap a spoke to jump to that hour. Hover a raga name on the rim to read its mood. The palette, the painting, the raga and the drone follow. Return to now when you are done; change the city to move the sunrise, because Lahore's dawn is not New York's.</p>
+      <p style="margin-top:20px;font-size:14px;color:var(--dim)">Scenes, instrument tones and typography are generated in code. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
     </div>
   </div>
 </div>
 
+<!-- ======== PLACE ======== -->
 <div class="sheet" id="placeSheet" role="dialog" aria-modal="true" aria-labelledby="placeTitle">
   <div class="sheet-in">
     <div class="sheet-head">
@@ -502,19 +287,20 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
       </div>
       <button class="close" data-close aria-label="Close">✕</button>
     </div>
-    <div class="prose"><p style="font-size:13.5px">Sunrise sets the whole dial. Choose a city, use your location, or enter coordinates.</p></div>
+    <div class="prose"><p style="font-size:15px">Sunrise sets the whole clock. Choose a city, use your location, or enter coordinates.</p></div>
     <div class="place-list" id="placeList"></div>
     <div class="field-row" style="margin-top:16px">
       <div class="field"><label for="latIn">Latitude</label><input id="latIn" type="number" step="0.01" min="-89.9" max="89.9" inputmode="decimal" value="40.71"></div>
       <div class="field"><label for="lonIn">Longitude</label><input id="lonIn" type="number" step="0.01" min="-180" max="180" inputmode="decimal" value="-74.01"></div>
     </div>
     <div class="row-actions">
-      <button id="geoBtn">Use my location</button>
-      <button id="setCoordsBtn">Set coordinates</button>
+      <button class="btn" id="geoBtn">Use my location</button>
+      <button class="btn" id="setCoordsBtn">Set coordinates</button>
     </div>
   </div>
 </div>
 
+<!-- ======== SHARE CARD ======== -->
 <div class="sheet" id="shareSheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
   <div class="sheet-in">
     <div class="sheet-head">
@@ -529,13 +315,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
       <div class="field"><label for="timeIn">Time</label><input id="timeIn" type="time"></div>
     </div>
     <div class="row-actions" style="margin-top:4px">
-      <button id="computeBtn">Draw the card</button>
+      <button class="btn" id="computeBtn">Draw the card</button>
     </div>
     <div class="find-result" id="findResult" hidden>
-      <canvas class="card-canvas" id="cardCanvas" width="1080" height="1350"></canvas>
+      <canvas class="card-canvas" id="cardCanvas" width="1080" height="1440"></canvas>
       <div class="row-actions">
-        <button id="downloadBtn">Download image</button>
-        <button id="copyBtn">Copy image</button>
+        <button class="btn" id="downloadBtn">Download image</button>
+        <button class="btn" id="copyBtn">Copy image</button>
       </div>
       <p class="find-note" id="findNote"></p>
     </div>
@@ -544,2001 +330,11 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>
-/* ============================================================
-   RAGA CLOCK — all data, sound and drawing inline.
-   ============================================================ */
-(() => {
-'use strict';
-
-const $  = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
-const RAD = Math.PI / 180;
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const pad2 = n => (n < 10 ? '0' : '') + n;
-/* every instant inside the clock is held in one frame: the place's own wall
-   clock, stored in a Date whose UTC fields are that local time. That keeps the
-   NOAA equation, the watches and the displayed hour in step. */
-const hhmm = d => pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
-function placeNow(real){
-  if (!state.tz) return new Date(Date.UTC(real.getFullYear(), real.getMonth(), real.getDate(),
-                                         real.getHours(), real.getMinutes(), real.getSeconds()));
-  try {
-    const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: state.tz, year:'numeric',
-      month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
-    const o = {};
-    fmt.formatToParts(real).forEach(part => { o[part.type] = part.value; });
-    return new Date(Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second));
-  } catch (e){
-    return new Date(Date.UTC(real.getFullYear(), real.getMonth(), real.getDate(),
-                             real.getHours(), real.getMinutes(), real.getSeconds()));
-  }
-}
-
-/* ---------------- notes ---------------- */
-/* Bhatkhande marks: komal = line below, tivra = tick above, upper Sa = dot above */
-const NOTES = {
-  S : { dev:'सा', urd:'سا',  en:'Sa',  semi:0  },
-  r : { dev:'रे', urd:'رے',  en:'re',  semi:1,  mark:'flat'  },
-  R : { dev:'रे', urd:'رے',  en:'Re',  semi:2  },
-  g : { dev:'ग',  urd:'گ',   en:'ga',  semi:3,  mark:'flat'  },
-  G : { dev:'गा', urd:'گا',  en:'Ga',  semi:4  },
-  m : { dev:'मा', urd:'ما',  en:'Ma',  semi:5  },
-  M : { dev:'मा', urd:'ما',  en:'Ma',  semi:6,  mark:'sharp' },
-  P : { dev:'पा', urd:'پا',  en:'Pa',  semi:7  },
-  d : { dev:'ध',  urd:'دھ',  en:'dha', semi:8,  mark:'flat'  },
-  D : { dev:'धा', urd:'دھا', en:'Dha', semi:9  },
-  n : { dev:'नि', urd:'نی',  en:'ni',  semi:10, mark:'flat'  },
-  N : { dev:'नी', urd:'نی',  en:'Ni',  semi:11 },
-  S2: { dev:'सा', urd:'سا',  en:'Sa',  semi:12, mark:'dot'   }
-};
-/* tokens: note id, optional ' for an octave up, leading _ for an octave down,
-   leading ~ for a meend into the note (used by pakads only) */
-function parseTok(tok){
-  let t = tok, meend = false, oct = 0;
-  if (t.startsWith('~')){ meend = true; t = t.slice(1); }
-  if (t.startsWith('_')){ oct = -1; t = t.slice(1); }
-  while (t.endsWith("'")){ oct++; t = t.slice(0, -1); }
-  const id = t === "S'" ? 'S2' : t;
-  const def = NOTES[id] || NOTES.S;
-  return { id, def, oct, meend, semi: def.semi + oct * 12 };
-}
-const mod12 = n => ((n % 12) + 12) % 12;
-const seq = str => str.trim().split(/\s+/);
-
-/* ---------------- ragas ----------------
-   Aroha, avaroha, pakad, thaats, vadi and samvadi are taken from
-   standard Bhatkhande-tradition sources (Bor/Rao, The Raga Guide;
-   Bhatkhande, Hindustani Sangeet Paddhati; Tanarang raga pages).
-   note tokens: S r R g G m M P d D n N · _ = octave down · ' = octave up · ~ = meend */
-const RAGAS = {
-  bhairav:{ dev:'भैरव', urd:'بھیرو', en:'Bhairav', prahar:1, thaat:'Bhairav',
-    notes:['S','r','G','m','P','d','N'],
-    aroha:"S r G m P d N S'", avaroha:"S' N d P m G r S",
-    pakad:['G','m','d','d','P','G','m','~r','r','S'],
-    vadi:'d', samvadi:'r', drone:'P',
-    mood:'Solemn, searching, first light' },
-
-  ahir_bhairav:{ dev:'अहीर भैरव', urd:'احیر بھیرو', en:'Ahir Bhairav', prahar:1, thaat:'Bhairav',
-    notes:['S','r','G','m','P','D','n'],
-    aroha:"S r G m P D n S'", avaroha:"S' n D P m G r S",
-    pakad:['S','r','G','m','G','m','~r','_n','_D','_n','r','S'],
-    vadi:'m', samvadi:'S', drone:'P',
-    mood:'Noble, consoling, unhurried' },
-
-  todi:{ dev:'तोड़ी', urd:'تودی', en:'Todi', prahar:2, thaat:'Todi',
-    notes:['S','r','g','M','P','d','N'],
-    aroha:"S r g M d N S'", avaroha:"S' N d P M g r S",
-    pakad:['~r','g','~r','S','M','d','N',"S'"],
-    vadi:'d', samvadi:'g', drone:'P',
-    mood:'Yearning, austere, late morning' },
-
-  bilawal:{ dev:'बिलावल', urd:'بلاول', en:'Bilawal', prahar:2, thaat:'Bilawal',
-    notes:['S','R','G','m','P','D','N'],
-    aroha:"S R G m P D N S'", avaroha:"S' N D P m G R S",
-    pakad:['G','R','G','P','D','P','m','G','m','~R','S'],
-    vadi:'D', samvadi:'G', drone:'P',
-    mood:'Open, even, untroubled' },
-
-  brindavani_sarang:{ dev:'बृंदावनी सारंग', urd:'برنداونی سارنگ', en:'Brindavani Sarang', prahar:3, thaat:'Kafi',
-    notes:['S','R','m','P','N','n'],
-    aroha:"_N S R m P N S'", avaroha:"S' n P m R S",
-    pakad:['_N','S','R','m','~R','P','m','R','_N','S'],
-    vadi:'R', samvadi:'P', drone:'P',
-    mood:'Bright, open, high noon' },
-
-  bhimpalasi:{ dev:'भीमपलासी', urd:'بھیم پلاسی', en:'Bhimpalasi', prahar:3, thaat:'Kafi',
-    notes:['S','R','g','m','P','D','n'],
-    aroha:"_n S g m P n S'", avaroha:"S' n D P m g R S",
-    pakad:['_n','S','m','g','P','m','g','~R','S'],
-    vadi:'m', samvadi:'S', drone:'P',
-    mood:'Warm, grave, heavy with noon' },
-
-  multani:{ dev:'मुलतानी', urd:'ملتانی', en:'Multani', prahar:4, thaat:'Todi',
-    notes:['S','r','g','M','P','d','N'],
-    aroha:"_N S g M P N S'", avaroha:"S' N d P M g r S",
-    pakad:['_N','S','M','g','~M','P','M','g','M','g','~r','S'],
-    vadi:'P', samvadi:'S', drone:'P',
-    mood:'Dry heat, longing, late sun' },
-
-  puriya_dhanashri:{ dev:'पूरिया धनाश्री', urd:'پوریا دھناشری', en:'Puriya Dhanashri', prahar:4, thaat:'Purvi',
-    notes:['S','r','G','M','P','d','N'],
-    aroha:"_N r G M d N S'", avaroha:"S' N d P M G M r G r S",
-    pakad:['_N','r','G','M','r','G','P','M','d','P','M','G','M','~r','G'],
-    vadi:'P', samvadi:'r', drone:'P',
-    mood:'Golden, grave, sun going down' },
-
-  yaman:{ dev:'यमन', urd:'یمن', en:'Yaman', prahar:5, thaat:'Kalyan',
-    notes:['S','R','G','M','P','D','N'],
-    aroha:"S R G M P D N S'", avaroha:"S' N D P M G R S",
-    pakad:['_N','R','G','R','S','P','M','G','~R','S'],
-    vadi:'G', samvadi:'N', drone:'P',
-    mood:'Luminous, first lamps, evening' },
-
-  bhupali:{ dev:'भूपाली', urd:'بھوپالی', en:'Bhupali', prahar:5, thaat:'Kalyan',
-    notes:['S','R','G','P','D'],
-    aroha:"S R G P D S'", avaroha:"S' D P G R S",
-    pakad:['S','R','G','~R','S','_D','S','R','G'],
-    vadi:'G', samvadi:'D', drone:'P',
-    mood:'Cool, clear, after dusk' },
-
-  bihag:{ dev:'बिहाग', urd:'بہاگ', en:'Bihag', prahar:6, thaat:'Bilawal',
-    notes:['S','R','G','m','M','P','D','N'],
-    aroha:"_N S G m P N S'", avaroha:"S' N D P M P G m G R S",
-    pakad:['_N','S','G','m','P','m','P','G','~m','G','R','S'],
-    vadi:'G', samvadi:'N', drone:'P',
-    mood:'Romantic, lit from within' },
-
-  kedar:{ dev:'केदार', urd:'کیدار', en:'Kedar', prahar:6, thaat:'Kalyan',
-    notes:['S','R','G','m','M','P','D','N'],
-    aroha:"S m M P D N S'", avaroha:"S' N D P m P D P M R S",
-    pakad:['S','M','M','P','m','P','m','P','D','P','M','~R','S'],
-    vadi:'m', samvadi:'S', drone:'P',
-    mood:'Tender, lordly, deep night' },
-
-  desh:{ dev:'देश', urd:'دیش', en:'Desh', prahar:6, thaat:'Khamaj',
-    notes:['S','R','G','m','P','D','n','N'],
-    aroha:"_N S R m P N S'", avaroha:"S' n D P D m G R G N S",
-    pakad:['R','m','P','N',"S'",'R','n','D','P','m','G','~R'],
-    vadi:'R', samvadi:'P', drone:'P',
-    mood:'Festive, a song from home' },
-
-  malkauns:{ dev:'मालकौंस', urd:'مالکونس', en:'Malkauns', prahar:7, thaat:'Bhairavi',
-    notes:['S','g','m','d','n'],
-    aroha:"_n S g m d n S'", avaroha:"S' n d m g m g S",
-    pakad:['g','m','d','~m','g','m','g','S'],
-    vadi:'m', samvadi:'S', drone:'M',
-    mood:'Dark, vast, no Pa to light it' },
-
-  darbari_kanada:{ dev:'दरबारी कानड़ा', urd:'درباری کانڑا', en:'Darbari Kanada', prahar:7, thaat:'Asavari',
-    notes:['S','R','g','m','P','d','n'],
-    aroha:"S R g m P d n S'", avaroha:"S' n d n P m P g m g m R S",
-    pakad:['R','~g','m','P','m','g','m','~R','S'],
-    vadi:'R', samvadi:'P', drone:'P',
-    mood:'Slow, proud, courtly' },
-
-  sohini:{ dev:'सोहिनी', urd:'سوہنی', en:'Sohini', prahar:8, thaat:'Marwa',
-    notes:['S','r','G','M','D','N'],
-    aroha:"S G M D N S'", avaroha:"S' N D G M D G M G r S",
-    pakad:["S'",'N','D','G','M','D','G','M','G'],
-    vadi:'D', samvadi:'G', drone:'M',
-    mood:'Clear, waiting, before morning' },
-
-  lalit:{ dev:'ललित', urd:'للت', en:'Lalit', prahar:8, thaat:'Purvi',
-    notes:['S','r','G','m','M','d','N'],
-    aroha:"_N r G M d N S'", avaroha:"S' N d M d M m G M G r S",
-    pakad:['r','M','m','M','G','M','M','N','S'],
-    vadi:'m', samvadi:'S', drone:'M',
-    mood:'Delicate, almost dawn' },
-
-  basant:{ dev:'बसंत', urd:'بسنت', en:'Basant', prahar:2, seasonal:'spring', thaat:'Purvi',
-    notes:['S','r','G','M','P','d','N'],
-    aroha:"S G M d N S'", avaroha:"S' N d P M G r S",
-    pakad:['S','G','M','d','~N',"S'",'N','d','M','G','~r','S'],
-    vadi:'M', samvadi:'S', drone:'P',
-    mood:'Golden, playful, spring' },
-
-  bahar:{ dev:'बहार', urd:'بہار', en:'Bahar', prahar:3, seasonal:'spring', thaat:'Kafi',
-    notes:['S','R','G','m','P','D','n'],
-    aroha:"S R G m P D n S'", avaroha:"S' n P m P G m G R S",
-    pakad:['m','P','G','m','~G','R','S'],
-    vadi:'P', samvadi:'R', drone:'P',
-    mood:'Blossom, movement, joy' },
-
-  miyan_ki_malhar:{ dev:'मियाँ की मल्हार', urd:'میاں کی ملہار', en:'Miyan ki Malhar', prahar:4, seasonal:'monsoon', thaat:'Kafi',
-    notes:['S','R','g','m','P','D','n'],
-    aroha:"S R g m P D n S'", avaroha:"S' n D P m g m R S",
-    pakad:['S','R','P','~m','P','g','m','~R','S'],
-    vadi:'m', samvadi:'S', drone:'P',
-    mood:'Rain, relief, thunder far off' },
-
-  megh:{ dev:'मेघ', urd:'میگھ', en:'Megh', prahar:5, seasonal:'monsoon', thaat:'Kafi',
-    notes:['S','R','m','P','n'],
-    aroha:"S R m P n S'", avaroha:"S' n P m R S",
-    pakad:['R','m','P','~n','P','m','~R','S'],
-    vadi:'R', samvadi:'P', drone:'P',
-    mood:'Heavy cloud, monsoon, dark water' }
-};
-
-const PRAHAR_RAGAS = {
-  1:['bhairav','ahir_bhairav'],
-  2:['todi','bilawal'],
-  3:['brindavani_sarang','bhimpalasi'],
-  4:['multani','puriya_dhanashri'],
-  5:['yaman','bhupali'],
-  6:['bihag','kedar','desh'],
-  7:['malkauns','darbari_kanada'],
-  8:['sohini','lalit']
-};
-const PRAHAR_RIM = { 1:'Bhairav', 2:'Todi', 3:'Sarang', 4:'Multāni', 5:'Yamān', 6:'Bihāg', 7:'Malkauns', 8:'Sohini' };
-const PRAHAR_ROMAN = ['I','II','III','IV','V','VI','VII','VIII'];
-const PRAHAR_NAME = ['Dawn','Morning','Midday','Afternoon','Evening','Night','Late night','Before dawn'];
-
-/* ---------------- cities ---------------- */
-const CITIES = [
-  { name:'New York', lat: 40.71, lon:  -74.01, tz:'America/New_York' },
-  { name:'Delhi',    lat: 28.61, lon:   77.21, tz:'Asia/Kolkata' },
-  { name:'Mumbai',   lat: 19.08, lon:   72.88, tz:'Asia/Kolkata' },
-  { name:'Kolkata',  lat: 22.57, lon:   88.36, tz:'Asia/Kolkata' },
-  { name:'Lahore',   lat: 31.55, lon:   74.34, tz:'Asia/Karachi' },
-  { name:'Karachi',  lat: 24.86, lon:   67.01, tz:'Asia/Karachi' },
-  { name:'Dhaka',    lat: 23.81, lon:   90.41, tz:'Asia/Dhaka' },
-  { name:'London',   lat: 51.51, lon:   -0.13, tz:'Europe/London' }
-];
-
-/* ---------------- palettes, one per prahar ----------------
-   A sky at the top     B sky at the horizon (the one luminous band, always)
-   C ground and water   D mid-ground (hills, roofs — sits between B and E)
-   E silhouette         F gold leaf
-   The rule every hour keeps: B is bright, C and E are dark, so the horizon
-   reads and the type has something to sit on. */
-const PALETTES = {
-  /* I dawn — rose under, saffron at the horizon, the sky still dark above */
-  1:{ A:'#3A1C3F', B:'#F0AC79', C:'#2A1222', D:'#552A3C', E:'#120710', F:'#F7D79B' },
-  /* II morning — cream and leaf green, high and pale */
-  2:{ A:'#C6D2B4', B:'#F7F2DA', C:'#415134', D:'#6E8055', E:'#16200F', F:'#B98B33' },
-  /* III midday — flat ochre, bleached and bright */
-  3:{ A:'#C98F2A', B:'#FBE6A0', C:'#4C360E', D:'#7A5A18', E:'#1F1604', F:'#FFF4D2' },
-  /* IV late afternoon — amber into burnt orange, already losing light */
-  4:{ A:'#6B1C08', B:'#F0984A', C:'#2B0F04', D:'#4A1B07', E:'#120401', F:'#F9CE83' },
-  /* V dusk — indigo with a vermilion edge */
-  5:{ A:'#131A46', B:'#D9502A', C:'#16112C', D:'#2C1E46', E:'#07040E', F:'#F0B45E' },
-  /* VI night — deep lapis */
-  6:{ A:'#060D28', B:'#2E4A80', C:'#070E22', D:'#111C3A', E:'#02030A', F:'#DEC77F' },
-  /* VII late night — near-black lapis, gold linework */
-  7:{ A:'#010207', B:'#0C1222', C:'#020308', D:'#060A14', E:'#000000', F:'#CFA85A' },
-  /* VIII before dawn — lapis lifting to a rose edge */
-  8:{ A:'#060B1C', B:'#77465C', C:'#080C1B', D:'#171D34', E:'#020309', F:'#DDBB7E' }
-};
-
-function hex2rgb(h){
-  const n = parseInt(h.slice(1), 16);
-  return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ];
-}
-function mixRGB(a, b, t){
-  const A = hex2rgb(a), B = hex2rgb(b);
-  return [ A[0] + (B[0]-A[0])*t, A[1] + (B[1]-A[1])*t, A[2] + (B[2]-A[2])*t ].map(Math.round);
-}
-function rgbStr(c){ return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
-function lum(c){
-  const f = v => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); };
-  return 0.2126*f(c[0]) + 0.7152*f(c[1]) + 0.0722*f(c[2]);
-}
-/* each watch holds its own colour and hands over quickly at the boundary,
-   so midday stays ochre instead of drifting through mud on the way */
-function paletteAt(fraction){
-  const f = clamp(fraction, 0, 0.999999);
-  const p = f * 8;
-  const i = Math.floor(p) % 8;
-  const w = p - Math.floor(p);
-  const t = clamp((w - 0.72) / 0.28, 0, 1);
-  const e = t * t * (3 - 2 * t);
-  const a = PALETTES[i + 1], b = PALETTES[((i + 1) % 8) + 1];
-  const out = { raw: {} };
-  ['A','B','C','D','E','F'].forEach(k => {
-    out.raw[k] = mixRGB(a[k], b[k], e);
-    out[k] = rgbStr(out.raw[k]);
-  });
-  out.L = lum(mixRGB(a.D, b.D, e)) * 0.55 + lum(mixRGB(a.B, b.B, e)) * 0.45;
-  return out;
-}
-
-/* ---------------- state ---------------- */
-const state = {
-  lat: 40.71, lon: -74.01, place: 'New York', custom: false, tz: 'America/New_York',
-  tonic: 1,                 // semitones above C  → C#
-  volume: 0.7,
-  scrub: null,              // Date when travelling; null = live
-  frac: 0,
-  cycle: null,
-  raga: null,
-  prahar: 1,
-  pinned: null,             // season raga pinned
-  started: false
-};
-
-const TONICS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-
-/* ---------------- solar ---------------- */
-/* minutes the selected place's clock runs ahead of UTC, at a given instant */
-function tzOffsetMin(real){
-  const tz = state.tz;
-  if (!tz) return -(real.getTimezoneOffset());
-  try {
-    const fmt = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year:'numeric',
-      month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
-    const o = {};
-    fmt.formatToParts(real).forEach(part => { o[part.type] = part.value; });
-    const asIfUTC = Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second);
-    return Math.round((asIfUTC - real.getTime()) / 60000);
-  } catch (e){
-    return -(real.getTimezoneOffset());
-  }
-}
-
-function sunTimes(ref){
-  const y = ref.getUTCFullYear(), mo = ref.getUTCMonth(), d0 = ref.getUTCDate();
-  const dayStart = Date.UTC(y, mo, d0);
-  const doy = Math.round((dayStart - Date.UTC(y, 0, 1)) / 864e5) + 1;
-  const g = (2 * Math.PI / 365) * (doy - 1 + 0.5);
-  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
-            - 0.014615 * Math.cos(2*g) - 0.040849 * Math.sin(2*g));
-  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
-            - 0.006758 * Math.cos(2*g) + 0.000907 * Math.sin(2*g)
-            - 0.002697 * Math.cos(3*g) + 0.00148 * Math.sin(3*g);
-  const cosH = Math.cos(90.833 * RAD) / (Math.cos(state.lat * RAD) * Math.cos(decl))
-             - Math.tan(state.lat * RAD) * Math.tan(decl);
-  let rise, set;
-  if (cosH < -1 || cosH > 1) { rise = 6 * 60; set = 18 * 60; }
-  else {
-    const ha = Math.acos(cosH) / RAD;
-    const noon = 720 - 4 * state.lon - eq;
-    rise = noon - 4 * ha;
-    set  = noon + 4 * ha;
-  }
-  const base = Date.UTC(y, mo, d0);
-  const off = tzOffsetMin(new Date(base + (rise + set) * 30000));  // place clock − UTC
-  return { sunrise: new Date(base + (rise + off) * 60000),
-           sunset:  new Date(base + (set  + off) * 60000) };
-}
-
-/* the dial spans sunrise → next sunrise */
-function cycleAt(ref){
-  const t = sunTimes(ref);
-  const prev = sunTimes(new Date(ref.getTime() - 864e5));
-  const next = sunTimes(new Date(ref.getTime() + 864e5));
-  /* before sunrise we are still inside yesterday's sunrise-to-sunrise cycle,
-     so yesterday's sunset is the one the night prahars are measured from */
-  if (ref < t.sunrise)
-    return { start: prev.sunrise, end: t.sunrise, sunrise: prev.sunrise, sunset: prev.sunset };
-  return { start: t.sunrise, end: next.sunrise, sunrise: t.sunrise, sunset: t.sunset };
-}
-function fracOf(date, cyc){
-  return clamp((date - cyc.start) / (cyc.end - cyc.start), 0, 1);
-}
-
-/* ---------------- season ---------------- */
-function seasonAt(d){
-  const m = d.getUTCMonth(), day = d.getUTCDate();
-  const spring  = (m === 1 && day >= 15) || m === 2 || m === 3;
-  const monsoon = m >= 5 && m <= 8;
-  if (spring)  return { key:'basant', label:'Spring', why:'Spring ragas, sung from mid-February to April.' };
-  if (monsoon) return { key:'miyan_ki_malhar', label:'Monsoon', why:'Monsoon ragas, for the weeks of rain.' };
-  return null;
-}
-
-/* ============================================================
-   AUDIO
-   ============================================================ */
-const Audio = (() => {
-  let ctx = null, master = null, wet = null, dryIn = null;
-  let droneBus = null, drone = null, droneGain = 0.0;
-  let timer = null;
-  let nextPluck = 0, stringIdx = 0;
-  let tablaOn = false, tablaTimer = null, beat = 0;
-  let tempo = 96;
-  const STRING_PERIOD = 1.35;
-
-  function noiseBuf(seconds, decay){
-    const len = Math.floor(ctx.sampleRate * seconds);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++){
-      const t = i / len;
-      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay);
-    }
-    return buf;
-  }
-
-  function makeReverb(){
-    const conv = ctx.createConvolver();
-    const len = Math.floor(ctx.sampleRate * 3.2);
-    const buf = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let c = 0; c < 2; c++){
-      const d = buf.getChannelData(c);
-      for (let i = 0; i < len; i++){
-        const t = i / len;
-        // sparse early reflections + smooth tail
-        const env = Math.pow(1 - t, 2.6);
-        d[i] = (Math.random() * 2 - 1) * env * (0.5 + 0.5 * Math.sin(t * 40 + c));
-      }
-    }
-    conv.buffer = buf;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2600;
-    const g = ctx.createGain(); g.gain.value = 0.42;
-    conv.connect(lp); lp.connect(g);
-    return { node: conv, out: g };
-  }
-
-  function init(){
-    if (ctx) return ctx;
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    master = ctx.createGain();
-    master.gain.value = state.volume * 0.55;
-    master.connect(ctx.destination);
-
-    const rev = makeReverb();
-    rev.out.connect(master);
-    wet = ctx.createGain(); wet.gain.value = 0.5;
-    wet.connect(rev.node);
-
-    dryIn = ctx.createGain(); dryIn.gain.value = 1;
-    dryIn.connect(master);
-
-    droneBus = ctx.createGain();
-    droneBus.gain.value = 0.0;
-    droneBus.connect(dryIn);
-    droneBus.connect(wet);
-
-    return ctx;
-  }
-
-  function resume(){
-    if (!ctx) init();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
-  }
-
-  function freqOf(semi, extraOct){
-    const f = 440 * Math.pow(2, (state.tonic + semi + (extraOct || 0) * 12 - 9) / 12);
-    return f;
-  }
-
-  /* ---------- tanpura ---------- */
-  /* one plucked string: additive partials + jawari buzz through a moving lowpass */
-  function pluck(freq, when, gainAmt){
-    const t0 = when;
-    const out = ctx.createGain();
-    out.gain.value = 0;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(freq * 14, t0);
-    lp.frequency.exponentialRampToValueAtTime(freq * 3.2, t0 + 3.4);
-    lp.Q.value = 0.9;
-
-    const buzz = ctx.createGain();
-    buzz.gain.value = 0.16;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass'; bp.frequency.value = freq * 2.02; bp.Q.value = 1.6;
-
-    const partials = [1, 2, 3, 4, 5, 6, 8, 10];
-    const amps     = [1, .55, .42, .26, .19, .13, .08, .05];
-    const decays   = [4.6, 3.9, 3.2, 2.6, 2.1, 1.7, 1.3, 1.0];
-
-    partials.forEach((mult, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'sine';
-      const detune = 1 + (i === 1 ? 0.0009 : i === 2 ? -0.0012 : 0) + (Math.random() - 0.5) * 0.0006;
-      o.frequency.setValueAtTime(freq * mult * detune, t0);
-      g.gain.setValueAtTime(0, t0);
-      g.gain.linearRampToValueAtTime(amps[i] * gainAmt, t0 + 0.012 + i * 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + decays[i]);
-      o.connect(g);
-      // shimmer: a few upper partials feed the jawari band
-      if (i >= 4) g.connect(buzz);
-      g.connect(lp);
-      o.start(t0);
-      o.stop(t0 + decays[i] + 0.1);
-    });
-
-    buzz.connect(bp); bp.connect(lp);
-    lp.connect(out);
-    out.gain.setValueAtTime(0, t0);
-    out.gain.linearRampToValueAtTime(0.34, t0 + 0.55);      // slow attack
-    out.gain.setValueAtTime(0.34, t0 + 1.1);
-    out.gain.exponentialRampToValueAtTime(0.0015, t0 + 4.9);
-    out.connect(droneBus);
-
-    setTimeout(() => { try { out.disconnect(); lp.disconnect(); bp.disconnect(); buzz.disconnect(); } catch(e){} }, 5400);
-  }
-
-  function droneStrings(){
-    const r = RAGAS[state.raga];
-    const low = r.drone === 'M' ? 5 : r.drone === 'N' ? 10 : 7;  // Pa, Ma or Ni under Sa
-    return [low, 12, 12, 0];     // drone note, upper Sa, upper Sa, Sa
-  }
-
-  function schedule(){
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    if (nextPluck < now) nextPluck = now + 0.08;
-    while (nextPluck < now + 1.2){
-      const str = droneStrings()[stringIdx % 4];
-      pluck(freqOf(str), nextPluck, stringIdx % 4 === 0 ? 1 : 0.72);
-      stringIdx++;
-      nextPluck += STRING_PERIOD * (0.97 + Math.random() * 0.06);
-    }
-  }
-
-  function startDrone(){
-    init(); resume();
-    if (!ctx) return;
-    const target = 0.16;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(target, ctx.currentTime + 1.6);
-    droneGain = target;
-    if (!timer){
-      nextPluck = 0;
-      stringIdx = 0;
-      schedule();
-      timer = setInterval(schedule, 500);
-    }
-  }
-
-  function stopDrone(){
-    if (!ctx || !droneBus) return;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
-    if (timer){ clearInterval(timer); timer = null; }
-  }
-
-  /* crossfade on raga change: duck, restart the cycle */
-  function retuneDrone(){
-    if (!ctx || !timer) return;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
-    droneBus.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 2.6);
-    if (timer){ clearInterval(timer); timer = null; }
-    setTimeout(() => {
-      if (!ctx) return;
-      if (droneGain > 0){ nextPluck = 0; stringIdx = 0; schedule(); timer = setInterval(schedule, 500); }
-    }, 820);
-  }
-
-  function setVolume(v){
-    state.volume = v;
-    if (master) master.gain.setTargetAtTime(v * 0.55, ctx.currentTime, 0.05);
-  }
-
-  /* ---------- plucked key tone (karplus) ---------- */
-  function karplus(freq, when, dur, amp){
-    const n = Math.max(2, Math.round(ctx.sampleRate / freq));
-    const buf = ctx.createBuffer(1, ctx.sampleRate * (dur + 0.4), ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    const ring = new Float32Array(n);
-    for (let i = 0; i < n; i++) ring[i] = Math.random() * 2 - 1;
-    let idx = 0, prev = 0;
-    const damp = 0.996;
-    for (let i = 0; i < d.length; i++){
-      const cur = ring[idx];
-      const nxt = ring[(idx + 1) % n];
-      const out = (cur + nxt) * 0.5 * damp;
-      ring[idx] = out;
-      d[i] = (cur + prev * 0.35) * 0.6;
-      prev = cur;
-      idx = (idx + 1) % n;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = freq * 7;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(amp, when + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-    src.connect(lp); lp.connect(g); g.connect(dryIn); g.connect(wet);
-    src.start(when);
-    src.stop(when + dur + 0.3);
-  }
-
-  function playKey(semi){
-    init(); resume();
-    if (!ctx) return;
-    const f = freqOf(semi);
-    karplus(f, ctx.currentTime + 0.01, 1.5, 0.5);
-    karplus(f * 2, ctx.currentTime + 0.01, 0.7, 0.10);
-  }
-
-  /* ---------- bansuri ---------- */
-  function fluteNote(freq, when, dur, glideFrom){
-    const o = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    const g = ctx.createGain();
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = freq * 3.4; lp.Q.value = 0.6;
-
-    o.type = 'sine'; o2.type = 'triangle';
-    const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = 5.1;
-    const vibG = ctx.createGain(); vibG.gain.value = freq * 0.006;
-    vib.connect(vibG); vibG.connect(o.frequency); vibG.connect(o2.frequency);
-
-    o.frequency.setValueAtTime(glideFrom || freq, when);
-    if (glideFrom) o.frequency.exponentialRampToValueAtTime(freq, when + Math.min(0.22, dur * 0.5));
-    o2.frequency.setValueAtTime((glideFrom || freq) * 2.002, when);
-    if (glideFrom) o2.frequency.exponentialRampToValueAtTime(freq * 2.002, when + Math.min(0.22, dur * 0.5));
-
-    const g2 = ctx.createGain(); g2.gain.value = 0.16;
-
-    // breath
-    const br = ctx.createBufferSource();
-    br.buffer = noiseBuf(Math.min(2.2, dur + 0.3), 0.15);
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.value = freq * 2.4; bp.Q.value = 0.8;
-    const bg = ctx.createGain(); bg.gain.value = 0.055;
-
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(0.30, when + 0.055);
-    g.gain.linearRampToValueAtTime(0.26, when + Math.max(0.07, dur - 0.1));
-    g.gain.exponentialRampToValueAtTime(0.0008, when + dur);
-
-    o.connect(lp); o2.connect(g2); g2.connect(lp);
-    lp.connect(g);
-    br.connect(bp); bp.connect(bg); bg.connect(g);
-    g.connect(dryIn); g.connect(wet);
-
-    [o, o2, vib].forEach(n => { n.start(when); n.stop(when + dur + 0.1); });
-    br.start(when); br.stop(when + dur + 0.1);
-  }
-
-  function playPakad(){
-    init(); resume();
-    if (!ctx) return [];
-    const r = RAGAS[state.raga];
-    const toks = r.pakad;
-    let t = ctx.currentTime + 0.12;
-    let prevF = null;
-    const times = [];
-    const beatLen = 0.46;
-    toks.forEach(tok => {
-      const meend = tok.startsWith('~');
-      const p = parseTok(meend ? tok.slice(1) : tok);
-      const f = freqOf(p.semi);
-      const dur = beatLen * (meend ? 1.06 : 0.94);
-      fluteNote(f, t, dur, meend ? prevF : null);
-      times.push({ t, semi: p.semi });
-      prevF = f;
-      t += beatLen;
-    });
-    return times;
-  }
-
-  /* ---------- tabla ---------- */
-  function dayan(when, freqScale){
-    const f = freqOf(0) * 2 * (freqScale || 1);
-    const o = ctx.createOscillator(); o.type = 'sine';
-    o.frequency.setValueAtTime(f * 1.004, when);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(0.20, when + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0008, when + 0.36);
-    const o2 = ctx.createOscillator(); o2.type = 'sine';
-    o2.frequency.setValueAtTime(f * 2.02, when);
-    const g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.06, when);
-    g2.gain.exponentialRampToValueAtTime(0.0005, when + 0.18);
-    o.connect(g); o2.connect(g2); g.connect(dryIn); g.connect(wet); g2.connect(dryIn);
-    o.start(when); o.stop(when + 0.4);
-    o2.start(when); o2.stop(when + 0.22);
-    // rim shot
-    const n = ctx.createBufferSource();
-    n.buffer = noiseBuf(0.05, 3);
-    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2400;
-    const ng = ctx.createGain(); ng.gain.value = 0.14;
-    n.connect(hp); hp.connect(ng); ng.connect(dryIn);
-    n.start(when); n.stop(when + 0.06);
-  }
-  function bayan(when, open){
-    const o = ctx.createOscillator(); o.type = 'sine';
-    const start = freqOf(0) * 0.42;
-    o.frequency.setValueAtTime(start * (open ? 1.25 : 1), when);
-    o.frequency.exponentialRampToValueAtTime(start * 0.62, when + (open ? 0.26 : 0.14));
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, when);
-    g.gain.linearRampToValueAtTime(open ? 0.30 : 0.20, when + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0008, when + (open ? 0.55 : 0.24));
-    o.connect(g); g.connect(dryIn); g.connect(wet);
-    o.start(when); o.stop(when + 0.6);
-  }
-  /* teentaal 16:  Dha Dhin Dhin Dha | Dha Dhin Dhin Dha | Dha Tin Tin Ta | Ta Dhin Dhin Dha */
-  const THEKA = [
-    ['dha'],['dhin'],['dhin'],['dha'],
-    ['dha'],['dhin'],['dhin'],['dha'],
-    ['dha'],['tin'],['tin'],['ta'],
-    ['ta'],['dhin'],['dhin'],['dha']
-  ];
-  function stroke(name, when){
-    if (name === 'dha'){ bayan(when, true); dayan(when, 1); }
-    else if (name === 'dhin'){ bayan(when, false); dayan(when, 1); }
-    else if (name === 'tin'){ dayan(when, 1.5); }
-    else if (name === 'ta'){ dayan(when, 1.5); }
-    else { dayan(when, 1); }
-  }
-
-  function beatLoop(){
-    if (!ctx || !tablaOn) return;
-    const spb = 60 / tempo;
-    const now = ctx.currentTime;
-    if (!beatLoop._next || beatLoop._next < now) beatLoop._next = now + 0.06;
-    while (beatLoop._next < now + 0.25){
-      const b = beat;
-      stroke(THEKA[b][0], beatLoop._next);
-      const cb = b, at = beatLoop._next;
-      setTimeout(() => onBeat(cb), Math.max(0, (at - ctx.currentTime) * 1000));
-      beat = (beat + 1) % 16;
-      beatLoop._next += spb;
-    }
-    tablaTimer = setTimeout(beatLoop, 90);
-  }
-  let onBeat = () => {};
-
-  function startTabla(cb){
-    init(); resume();
-    if (cb) onBeat = cb;
-    if (tablaOn) return;
-    tablaOn = true;
-    beat = 0;
-    beatLoop._next = 0;
-    beatLoop();
-  }
-  function stopTabla(){
-    tablaOn = false;
-    if (tablaTimer){ clearTimeout(tablaTimer); tablaTimer = null; }
-  }
-  function setTempo(b){ tempo = b; }
-
-  function suspend(){ if (ctx && ctx.state === 'running') ctx.suspend(); }
-  function wake(){ if (ctx && ctx.state === 'suspended') ctx.resume(); }
-
-  return { init, resume, startDrone, stopDrone, retuneDrone, setVolume,
-           playKey, playPakad, startTabla, stopTabla, setTempo, suspend, wake,
-           get ctx(){ return ctx; }, freqOf };
-})();
-
-/* ============================================================
-   SCENES — ragamala panels, one per prahar.
-   Painted with CSS variables (--cA … --cF) so the palette blends
-   live without rebuilding; the gradient ids are per-slot so the
-   outgoing and incoming scenes can share the DOM while crossfading.
-   ============================================================ */
-const W = 1000, H = 1000;
-
-function svgOpen(slot){
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="sky${slot}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" style="stop-color:var(--cA)"/><stop offset="1" style="stop-color:var(--cB)"/>
-    </linearGradient>
-    <linearGradient id="wtr${slot}" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" style="stop-color:var(--cB)" stop-opacity=".92"/>
-      <stop offset="1" style="stop-color:var(--cC)"/>
-    </linearGradient>
-    <radialGradient id="halo${slot}">
-      <stop offset="0" style="stop-color:var(--cF)" stop-opacity=".7"/>
-      <stop offset="50%" style="stop-color:var(--cF)" stop-opacity=".14"/>
-      <stop offset="100%" style="stop-color:var(--cF)" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="lamp${slot}">
-      <stop offset="0" style="stop-color:var(--cF)" stop-opacity=".95"/>
-      <stop offset="42%" style="stop-color:var(--cF)" stop-opacity=".32"/>
-      <stop offset="100%" style="stop-color:var(--cF)" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect width="${W}" height="${H}" fill="var(--cC)"/>
-  <g transform="translate(0,-104)">`;
-}
-/* every scene closes with this, matching the wrapper in svgOpen */
-const SVG_CLOSE = `</g></svg>`;
-/* the horizon sits here so the sky fills the halo behind the dial
-   and the ground fills the strip the keyboard occupies */
-const HZ = 690;
-
-/* --- reusable pieces --- */
-function hills(y, amp, count, fill, op){
-  let d = `M -40 ${H} L -40 ${y}`;
-  for (let i = 0; i <= count; i++){
-    const x = -40 + (W + 80) * (i / count);
-    const yy = y - Math.sin(i * 1.7 + y * 0.01) * amp - (i % 2 ? amp * 0.4 : 0);
-    d += ` Q ${(x - (W / count) / 2).toFixed(0)} ${(yy - amp * 0.7).toFixed(0)} ${x.toFixed(0)} ${yy.toFixed(0)}`;
-  }
-  d += ` L ${W + 40} ${H} Z`;
-  return `<path d="${d}" fill="${fill}" opacity="${op}"/>`;
-}
-function cypress(x, y, h, w, fill, op){
-  return `<path d="M ${x} ${y} C ${x - w} ${y - h * .35} ${x - w * .8} ${y - h * .8} ${x} ${y - h}
-    C ${x + w * .8} ${y - h * .8} ${x + w} ${y - h * .35} ${x} ${y} Z" fill="${fill}" opacity="${op}"/>`;
-}
-function cloud(x, y, s, fill, op){
-  return `<g opacity="${op}" fill="${fill}">
-    <ellipse cx="${x}" cy="${y}" rx="${90 * s}" ry="${20 * s}"/>
-    <ellipse cx="${x - 40 * s}" cy="${y - 10 * s}" rx="${52 * s}" ry="${16 * s}"/>
-    <ellipse cx="${x + 46 * s}" cy="${y - 7 * s}" rx="${44 * s}" ry="${13 * s}"/>
-    <ellipse cx="${x + 8 * s}" cy="${y - 18 * s}" rx="${34 * s}" ry="${12 * s}"/>
-  </g>`;
-}
-function starField(seed, n, fill){
-  let s = '', r = seed;
-  const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
-  for (let i = 0; i < n; i++){
-    const x = rnd() * W, y = rnd() * H * 0.52, rad = rnd() * 1.5 + 0.35;
-    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(2)}" fill="${fill}" opacity="${(0.2 + rnd() * 0.55).toFixed(2)}"/>`;
-  }
-  return s;
-}
-function pavilion(x, y, w, h, op, gold){
-  return `<g opacity="${op || 1}">
-    <path d="M ${x} ${y} L ${x + w} ${y} L ${x + w - 14} ${y - h * .16} L ${x + 14} ${y - h * .16} Z" fill="var(--cD)"/>
-    <path d="M ${x - 12} ${y - h * .16} L ${x + w + 12} ${y - h * .16} L ${x + w} ${y - h * .24} L ${x} ${y - h * .24} Z" fill="var(--cE)"/>
-    <path d="M ${x + w * .06} ${y - h * .24} Q ${x + w * .5} ${y - h * .95} ${x + w * .94} ${y - h * .24} Z" fill="var(--cD)"/>
-    <path d="M ${x + w * .06} ${y - h * .24} Q ${x + w * .5} ${y - h * .95} ${x + w * .94} ${y - h * .24}" fill="none" stroke="${gold}" stroke-width="1.6" opacity=".45"/>
-    <line x1="${x + w * .5}" y1="${y - h * .93}" x2="${x + w * .5}" y2="${y - h * 1.02}" stroke="${gold}" stroke-width="2" opacity=".55"/>
-    <line x1="${x + 6}" y1="${y - h * .16}" x2="${x + 6}" y2="${y + h * .12}" stroke="${gold}" stroke-width="1" opacity=".25"/>
-    <line x1="${x + w - 6}" y1="${y - h * .16}" x2="${x + w - 6}" y2="${y + h * .12}" stroke="${gold}" stroke-width="1" opacity=".25"/>
-    ${[0.26, 0.5, 0.74].map(f => `<rect x="${(x + w * f - 12).toFixed(0)}" y="${(y - h * .11).toFixed(0)}" width="24" height="${(h * .34).toFixed(0)}" fill="var(--cE)" opacity=".5"/>`).join('')}
-  </g>`;
-}
-function figure(x, y, s, fill, sitting){
-  if (sitting){
-    return `<g opacity=".9" fill="${fill}">
-      <ellipse cx="${x}" cy="${y - 24 * s}" rx="${17 * s}" ry="${15 * s}"/>
-      <path d="M ${x - 17 * s} ${y - 24 * s} Q ${x - 31 * s} ${y - 5 * s} ${x - 23 * s} ${y} L ${x + 23 * s} ${y} Q ${x + 31 * s} ${y - 5 * s} ${x + 17 * s} ${y - 24 * s} Z"/>
-      <circle cx="${x}" cy="${y - 47 * s}" r="${7.5 * s}"/>
-    </g>`;
-  }
-  return `<g opacity=".9" fill="${fill}">
-    <path d="M ${x - 5 * s} ${y} L ${x - 4 * s} ${y - 32 * s} L ${x + 4 * s} ${y - 32 * s} L ${x + 6 * s} ${y} Z"/>
-    <path d="M ${x - 12 * s} ${y - 32 * s} Q ${x} ${y - 63 * s} ${x + 12 * s} ${y - 32 * s} Z"/>
-    <circle cx="${x}" cy="${y - 67 * s}" r="${6.2 * s}"/>
-  </g>`;
-}
-const GOLD = 'var(--cF)';
-
-/* Composition rule for every panel: the dial sits in the middle, so the
-   central column stays empty sky; subjects live in the left and right thirds,
-   painted as near-black silhouettes against luminous ground. */
-
-/* ---------- I · dawn — a pavilion and still water ---------- */
-function scene1(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  <circle cx="250" cy="300" r="320" fill="url(#halo${slot})"/>
-  <circle cx="250" cy="300" r="34" fill="${GOLD}" opacity=".85"/>
-  <g class="layer" data-depth=".10">
-    ${cloud(690, 250, .7, GOLD, .13)}${cloud(880, 330, .5, GOLD, .09)}
-  </g>
-  <g class="layer" data-depth=".16">${hills(660, 22, 3, 'var(--cD)', .6)}</g>
-  <rect y="690" width="${W}" height="310" fill="url(#wtr${slot})"/>
-  <g class="layer" data-depth=".30">
-    ${pavilion(20, 700, 250, 260, 1, GOLD)}
-    ${cypress(300, 720, 220, 20, 'var(--cE)', .9)}
-    ${[0,1,2].map(i=>`<rect x="${40+i*62}" y="706" width="${46-i*8}" height="8" fill="${GOLD}" opacity="${.2-i*.05}"/>`).join('')}
-  </g>
-  <g class="layer" data-depth=".46">
-    ${cypress(760, 726, 300, 26, 'var(--cE)', .95)}
-    ${cypress(828, 730, 232, 21, 'var(--cE)', .88)}
-    ${figure(700, 738, 1.15, 'var(--cE)', false)}
-    ${[0,1,2,3].map(i=>`<ellipse cx="${252+i*118}" cy="${760+i*52}" rx="${86-i*13}" ry="3" fill="${GOLD}" opacity="${.17-i*.035}"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- II · morning — a garden, a deer at the edge ---------- */
-function scene2(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  <circle cx="820" cy="270" r="300" fill="url(#halo${slot})" opacity=".7"/>
-  <circle cx="820" cy="270" r="30" fill="${GOLD}" opacity=".5"/>
-  <g class="layer" data-depth=".12">${hills(670, 16, 3, 'var(--cD)', .42)}</g>
-  <rect y="700" width="${W}" height="300" fill="var(--cD)" opacity=".92"/>
-  <g class="layer" data-depth=".26">
-    ${[0,1].map(i=>{const x=90+i*120;return `<g><rect x="${x}" y="520" width="10" height="190" fill="var(--cE)" opacity=".8"/>
-      <ellipse cx="${x+5}" cy="496" rx="82" ry="58" fill="var(--cE)" opacity=".82"/>
-      <ellipse cx="${x-50}" cy="524" rx="48" ry="36" fill="var(--cE)" opacity=".7"/></g>`;}).join('')}
-    ${[0,1].map(i=>{const x=800+i*120;return `<g><rect x="${x}" y="540" width="9" height="170" fill="var(--cE)" opacity=".72"/>
-      <ellipse cx="${x+4}" cy="516" rx="70" ry="50" fill="var(--cE)" opacity=".74"/></g>`;}).join('')}
-  </g>
-  <g class="layer" data-depth=".42">
-    <path d="M 0 730 Q 500 700 1000 736 L 1000 1000 L 0 1000 Z" fill="var(--cE)" opacity=".55"/>
-    <g fill="var(--cE)">
-      <ellipse cx="255" cy="742" rx="46" ry="22"/>
-      <path d="M 217 736 L 203 690 L 215 688 L 229 732 Z"/>
-      <ellipse cx="202" cy="686" rx="13" ry="8"/>
-      <path d="M 197 679 L 185 651 M 187 653 L 176 648 M 187 653 L 191 640" stroke="var(--cE)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-      <path d="M 212 677 L 221 648 M 219 650 L 230 645 M 219 650 L 217 637" stroke="var(--cE)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-      <path d="M 231 758 L 229 800 M 247 760 L 249 802 M 273 758 L 273 800 M 289 755 L 292 796" stroke="var(--cE)" stroke-width="4.5" stroke-linecap="round"/>
-    </g>
-    ${figure(760, 762, 1.2, 'var(--cE)', true)}
-    ${[0,1,2].map(i=>`<ellipse cx="${330+i*200}" cy="${812+i*40}" rx="${74-i*12}" ry="2.6" fill="${GOLD}" opacity="${.13-i*.03}"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- III · midday — a roof in hard light ---------- */
-function scene3(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  <circle cx="500" cy="150" r="230" fill="url(#halo${slot})" opacity=".8"/>
-  <g class="layer" data-depth=".12">
-    <rect y="700" width="${W}" height="300" fill="var(--cD)"/>
-    <rect y="664" width="${W}" height="40" fill="var(--cE)" opacity=".6"/>
-  </g>
-  <g class="layer" data-depth=".28">
-    ${pavilion(60, 700, 300, 300, 1, GOLD)}
-    ${pavilion(650, 700, 300, 300, 1, GOLD)}
-    <path d="M 60 700 L 360 700 L 480 1000 L 120 1000 Z" fill="var(--cE)" opacity=".30"/>
-    <path d="M 650 700 L 950 700 L 900 1000 L 560 1000 Z" fill="var(--cE)" opacity=".30"/>
-  </g>
-  <g class="layer" data-depth=".44">
-    ${figure(392, 800, 1.5, 'var(--cE)', true)}
-    ${[0,1,2,3].map(i=>`<path d="M 0 ${760+i*40} Q 250 ${752+i*40} 500 ${760+i*40} T 1000 ${760+i*40}" stroke="${GOLD}" stroke-width="1" fill="none" opacity=".10"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- IV · afternoon — a peacock, gathering cloud ---------- */
-function scene4(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  <g class="layer" data-depth=".08">
-    ${cloud(250, 150, 1.5, 'var(--cE)', .40)}
-    ${cloud(760, 110, 1.9, 'var(--cE)', .34)}
-    ${cloud(880, 250, 1.2, 'var(--cE)', .26)}
-    ${cloud(140, 300, 1.1, 'var(--cE)', .22)}
-  </g>
-  <g class="layer" data-depth=".18">${hills(680, 26, 4, 'var(--cD)', .62)}</g>
-  <rect y="704" width="${W}" height="296" fill="var(--cD)" opacity=".95"/>
-  <g class="layer" data-depth=".34">
-    ${Array.from({length:5},(_,i)=>`<rect x="${24+i*40}" y="700" width="18" height="72" fill="var(--cE)" opacity=".8"/>`).join('')}
-    <rect x="0" y="686" width="240" height="14" fill="var(--cE)" opacity=".9"/>
-    ${Array.from({length:5},(_,i)=>`<rect x="${756+i*40}" y="700" width="18" height="72" fill="var(--cE)" opacity=".8"/>`).join('')}
-    <rect x="756" y="686" width="244" height="14" fill="var(--cE)" opacity=".9"/>
-  </g>
-  <g class="layer" data-depth=".52">
-    <g transform="translate(180 840)">
-      ${Array.from({length:7},(_,i)=>{const a=-140+i*20;return `<g transform="rotate(${a})">
-        <ellipse cx="-104" cy="0" rx="58" ry="15" fill="var(--cE)" opacity=".9"/>
-        <circle cx="-158" cy="0" r="9" fill="${GOLD}" opacity=".5"/></g>`;}).join('')}
-      <ellipse cx="0" cy="0" rx="44" ry="30" fill="var(--cE)"/>
-      <path d="M 30 -14 Q 52 -62 46 -88 Q 40 -64 24 -18 Z" fill="var(--cE)"/>
-      <circle cx="46" cy="-88" r="13" fill="var(--cE)"/>
-      <path d="M 53 -95 L 68 -100" stroke="${GOLD}" stroke-width="2.2" stroke-linecap="round"/>
-      <path d="M -2 26 L -4 54 M 16 28 L 18 56" stroke="var(--cE)" stroke-width="4" stroke-linecap="round"/>
-    </g>
-    ${figure(806, 812, 1.25, 'var(--cE)', true)}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- V · dusk — lamps lit on a balcony ---------- */
-function scene5(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  <circle cx="500" cy="640" r="340" fill="url(#halo${slot})" opacity=".5"/>
-  <g class="layer" data-depth=".10">${hills(672, 16, 3, 'var(--cD)', .6)}</g>
-  <rect y="716" width="${W}" height="284" fill="var(--cD)"/>
-  <g class="layer" data-depth=".26">
-    <rect x="0" y="700" width="${W}" height="18" fill="var(--cE)" opacity=".92"/>
-    ${Array.from({length:6},(_,i)=>`<rect x="${30+i*72}" y="718" width="22" height="66" fill="var(--cE)" opacity=".8"/>`).join('')}
-    ${Array.from({length:6},(_,i)=>`<rect x="${880+i*72}" y="718" width="22" height="66" fill="var(--cE)" opacity=".8"/>`).join('')}
-  </g>
-  <g class="layer" data-depth=".42">
-    ${[0,1,2].map(i=>{const x=70+i*90,y=430+(i%2)*34;return `<g>
-      <line x1="${x}" y1="0" x2="${x}" y2="${y-20}" stroke="var(--cE)" stroke-width="1.4" opacity=".6"/>
-      <circle cx="${x}" cy="${y}" r="62" fill="url(#lamp${slot})" opacity=".95"/>
-      <path d="M ${x-14} ${y-20} L ${x+14} ${y-20} L ${x+10} ${y+14} L ${x-10} ${y+14} Z" fill="${GOLD}" opacity=".95"/>
-    </g>`;}).join('')}
-    ${[0,1,2].map(i=>{const x=800+i*90,y=470+(i%2)*34;return `<g>
-      <line x1="${x}" y1="0" x2="${x}" y2="${y-20}" stroke="var(--cE)" stroke-width="1.4" opacity=".6"/>
-      <circle cx="${x}" cy="${y}" r="62" fill="url(#lamp${slot})" opacity=".95"/>
-      <path d="M ${x-14} ${y-20} L ${x+14} ${y-20} L ${x+10} ${y+14} L ${x-10} ${y+14} Z" fill="${GOLD}" opacity=".95"/>
-    </g>`;}).join('')}
-    ${figure(884, 760, 1.3, 'var(--cE)', false)}
-    ${[0,1,2].map(i=>`<ellipse cx="${260+i*240}" cy="${840+i*24}" rx="${64-i*10}" ry="2.4" fill="${GOLD}" opacity="${.12-i*.03}"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- VI · night — crescent, cypress, lotus pool ---------- */
-function scene6(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  ${starField(77, 90, GOLD)}
-  <circle cx="500" cy="330" r="330" fill="url(#halo${slot})" opacity=".55"/>
-  <path d="M 500 250 A 86 86 0 1 0 500 422 A 68 68 0 1 1 500 250 Z" fill="${GOLD}" opacity=".8"/>
-  <g class="layer" data-depth=".14">
-    ${hills(690, 20, 3, 'var(--cD)', .7)}
-    ${cypress(70, 726, 330, 28, 'var(--cE)', 1)}
-    ${cypress(144, 726, 250, 22, 'var(--cE)', .92)}
-    ${cypress(852, 726, 300, 26, 'var(--cE)', 1)}
-    ${cypress(922, 726, 236, 21, 'var(--cE)', .9)}
-  </g>
-  <rect y="706" width="${W}" height="294" fill="url(#wtr${slot})"/>
-  <g class="layer" data-depth=".36">
-    ${Array.from({length:9},(_,i)=>`<ellipse cx="${500+(i%3-1)*22}" cy="${740+i*30}" rx="${44-i*3}" ry="2.6" fill="${GOLD}" opacity="${(.2-i*.019).toFixed(3)}"/>`).join('')}
-    ${[0,1,2].map(i=>{const x=150+i*80,y=790+(i%2)*56;return `<g>
-      <ellipse cx="${x}" cy="${y+12}" rx="30" ry="6" fill="var(--cE)" opacity=".8"/>
-      <path d="M ${x} ${y+10} Q ${x-24} ${y-8} ${x-7} ${y-22} Q ${x} ${y-5} ${x} ${y+10} Z" fill="var(--cE)"/>
-      <path d="M ${x} ${y+10} Q ${x+24} ${y-8} ${x+7} ${y-22} Q ${x} ${y-5} ${x} ${y+10} Z" fill="var(--cE)"/>
-      <path d="M ${x} ${y+8} Q ${x-10} ${y-15} ${x} ${y-27} Q ${x+10} ${y-15} ${x} ${y+8} Z" fill="${GOLD}" opacity=".35"/>
-    </g>`;}).join('')}
-    ${[0,1,2].map(i=>{const x=800+i*80,y=810+(i%2)*52;return `<g>
-      <ellipse cx="${x}" cy="${y+12}" rx="30" ry="6" fill="var(--cE)" opacity=".8"/>
-      <path d="M ${x} ${y+10} Q ${x-24} ${y-8} ${x-7} ${y-22} Q ${x} ${y-5} ${x} ${y+10} Z" fill="var(--cE)"/>
-      <path d="M ${x} ${y+10} Q ${x+24} ${y-8} ${x+7} ${y-22} Q ${x} ${y-5} ${x} ${y+10} Z" fill="var(--cE)"/>
-      <path d="M ${x} ${y+8} Q ${x-10} ${y-15} ${x} ${y-27} Q ${x+10} ${y-15} ${x} ${y+8} Z" fill="${GOLD}" opacity=".35"/>
-    </g>`;}).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- VII · late night — stars over a sleeping courtyard ---------- */
-function scene7(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  ${starField(311, 170, GOLD)}
-  <circle cx="500" cy="360" r="360" fill="url(#halo${slot})" opacity=".12"/>
-  <g class="layer" data-depth=".12">
-    <rect y="712" width="${W}" height="288" fill="var(--cD)"/>
-    <rect y="686" width="${W}" height="30" fill="var(--cE)" opacity=".55"/>
-  </g>
-  <g class="layer" data-depth=".26">
-    ${Array.from({length:3},(_,i)=>{const x=40+i*92;return `<path d="M ${x} 800 L ${x} 740 Q ${x+38} 682 ${x+76} 740 L ${x+76} 800 Z" fill="var(--cE)" opacity=".8"/>`;}).join('')}
-    ${Array.from({length:3},(_,i)=>{const x=760+i*92;return `<path d="M ${x} 800 L ${x} 740 Q ${x+38} 682 ${x+76} 740 L ${x+76} 800 Z" fill="var(--cE)" opacity=".8"/>`;}).join('')}
-  </g>
-  <g class="layer" data-depth=".42">
-    ${figure(884, 792, 1.35, 'var(--cE)', true)}
-    ${cypress(220, 726, 210, 20, 'var(--cE)', .9)}
-    ${[0,1,2].map(i=>`<ellipse cx="${180+i*220}" cy="${880+i*18}" rx="${50-i*8}" ry="2.2" fill="${GOLD}" opacity=".07"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-/* ---------- VIII · before dawn — a figure at a doorway ---------- */
-function scene8(slot){ return svgOpen(slot) + `
-  <rect width="${W}" height="${H}" fill="url(#sky${slot})"/>
-  ${starField(53, 60, GOLD)}
-  <circle cx="770" cy="330" r="300" fill="url(#halo${slot})" opacity=".55"/>
-  <g class="layer" data-depth=".14">${hills(700, 16, 3, 'var(--cD)', .5)}</g>
-  <g class="layer" data-depth=".30">
-    <rect x="20" y="500" width="330" height="500" fill="var(--cD)"/>
-    <rect x="0" y="474" width="366" height="30" fill="var(--cE)" opacity=".7"/>
-    <path d="M 130 1000 L 130 706 Q 186 630 242 706 L 242 1000 Z" fill="var(--cE)"/>
-    <path d="M 130 1000 L 130 706 Q 186 630 242 706 L 242 1000" fill="none" stroke="${GOLD}" stroke-width="1.8" opacity=".38"/>
-    <rect x="142" y="716" width="88" height="284" fill="${GOLD}" opacity=".10"/>
-    ${figure(186, 880, 1.3, 'var(--cE)', false)}
-    <circle cx="326" cy="690" r="46" fill="url(#lamp${slot})" opacity=".8"/>
-    <path d="M 318 676 L 334 676 L 331 694 L 321 694 Z" fill="${GOLD}" opacity=".9"/>
-  </g>
-  <g class="layer" data-depth=".50">
-    ${cypress(700, 742, 290, 26, 'var(--cE)', .95)}
-    ${cypress(768, 742, 220, 20, 'var(--cE)', .88)}
-    ${cypress(920, 746, 250, 22, 'var(--cE)', .9)}
-    ${[0,1,2].map(i=>`<ellipse cx="${700+i*110}" cy="${820+i*40}" rx="${58-i*10}" ry="2.4" fill="${GOLD}" opacity=".09"/>`).join('')}
-  </g>
-${SVG_CLOSE}`; }
-
-const SCENES = { 1:scene1, 2:scene2, 3:scene3, 4:scene4, 5:scene5, 6:scene6, 7:scene7, 8:scene8 };
-
-/* ============================================================
-   RENDERING
-   ============================================================ */
-let raf = null, shownScene = 0, parallaxX = 0, parallaxY = 0, dialSig = '';
-const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-/* note label with bhatkhande marks, stacked Devanagari / Nastaliq / Latin */
-function noteChipHTML(tok, small){
-  const meend = tok.startsWith('~');
-  const p = parseTok(meend ? tok.slice(1) : tok);
-  const d = p.def;
-  const mk = txt => d.mark === 'flat' ? `<span class="mk-flat">${txt}</span>`
-              : d.mark === 'sharp' ? `<span class="mk-sharp">${txt}</span>`
-              : d.mark === 'dot' ? `<span class="mk-dot">${txt}</span>` : txt;
-  const eng = d.en.charAt(0).toUpperCase() + d.en.slice(1);
-  return `<span class="note-chip" data-semi="${p.semi}" title="${eng}${p.oct ? ' (upper octave)' : ''}">
-    <span class="dev">${mk(d.dev)}</span>
-    <span class="urd">${mk(d.urd)}</span>
-    <span class="eng">${mk(eng)}${p.oct ? '′' : ''}</span></span>`;
-}
-function noteSeqHTML(str){
-  return seq(str).map(t => noteChipHTML(t, true)).join('');
-}
-
-/* ---------- palette ---------- */
-/* one ink system for every hour: warm light type, gold linework.
-   The scrim does the accessibility work; only the gold warms up on bright hours. */
-function applyPalette(t){
-  const p = paletteAt(t);
-  const r = document.documentElement.style;
-  ['A','B','C','D','E','F'].forEach(k => r.setProperty('--c' + k, p[k]));
-  r.setProperty('--bg-top', p.A);
-  r.setProperty('--bg-bot', p.C);
-  r.setProperty('--glow', p.B);
-  r.setProperty('--rim', p.F.replace('rgb', 'rgba').replace(')', ',.18)'));
-  const meta = document.querySelector('meta[name=theme-color]');
-  if (meta) meta.setAttribute('content', toHex(p.A));
-  return p;
-}function toHex(rgbStr){
-  const m = rgbStr.match(/\d+/g);
-  if (!m) return '#0B0D14';
-  const h = n => ('0' + parseInt(n, 10).toString(16)).slice(-2);
-  return '#' + h(m[0]) + h(m[1]) + h(m[2]);
-}
-
-/* ---------- scene crossfade ---------- */
-function renderScene(prahar){
-  if (shownScene === prahar) { updateParallax(); return; }
-  const a = $('#sceneA'), b = $('#sceneB');
-  const incoming = a.classList.contains('on') ? b : a;
-  const outgoing = incoming === a ? b : a;
-  const slot = incoming === a ? 'A' : 'B';
-  incoming.innerHTML = SCENES[prahar](slot);
-  requestAnimationFrame(() => {
-    incoming.classList.add('on');
-    outgoing.classList.remove('on');
-  });
-  shownScene = prahar;
-  updateParallax();
-}
-
-function updateParallax(){
-  if (reduceMQ.matches) return;
-  $$('.scene.on .layer').forEach(el => {
-    const d = parseFloat(el.dataset.depth || '.3');
-    el.style.transform = `translate3d(${(-parallaxX * d * 30).toFixed(2)}px,${(-parallaxY * d * 20).toFixed(2)}px,0)`;
-  });
-}
-
-/* ---------- particles ---------- */
-const Particle = {
-  cv: null, cx: null, mode: 0, dpr: 1, w: 0, h: 0, items: [], last: 0, running: false,
-  setup(mode, color){
-    this.cv = $('#particles');
-    this.cx = this.cv.getContext('2d');
-    this.resize();
-    if (this.mode !== mode || this.items.length === 0) this.spawn(mode);
-    this.mode = mode;
-    this.color = color;
-    if (!this.running) { this.running = true; this.last = performance.now(); }
-  },
-  resize(){
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.w = window.innerWidth; this.h = window.innerHeight;
-    this.cv.width = this.w * this.dpr; this.cv.height = this.h * this.dpr;
-    this.cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-  },
-  spawn(mode){
-    const n = mode === 0 ? 0 : mode === 1 ? 26 : mode === 2 ? 40 : mode === 3 ? 18 : 34;
-    this.items = [];
-    for (let i = 0; i < n; i++){
-      this.items.push({
-        x: Math.random() * this.w, y: Math.random() * this.h,
-        r: 0.6 + Math.random() * (mode === 2 ? 2.4 : 1.6),
-        vx: (Math.random() - 0.5) * (mode === 4 ? 14 : 5),
-        vy: (Math.random() - 0.5) * (mode === 4 ? 6 : 6),
-        a: 0.15 + Math.random() * 0.5,
-        ph: Math.random() * Math.PI * 2
-      });
-    }
-  },
-  tick(t){
-    if (!this.running || !this.cx) return;
-    const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)) || 0;
-    this.last = t;
-    this.cx.clearRect(0, 0, this.w, this.h);
-    const m = this.mode;
-    if (m > 0){
-      for (const p of this.items){
-        if (m === 2){ p.vy = -3 + Math.sin(t / 2600 + p.ph) * 2; p.vx = (Math.random() - 0.5) * 2; }
-        if (m === 3){ p.vy = 0.6; p.vx = Math.sin(t / 3400 + p.ph) * 3; }
-        if (m === 4){ p.vy = 0.2 + Math.sin(t / 4000 + p.ph) * 0.8; p.vx = Math.sin(t / 5200 + p.ph) * 2; }
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y > this.h + 10) { p.y = -10; p.x = Math.random() * this.w; }
-        if (p.y < -10) { p.y = this.h + 10; p.x = Math.random() * this.w; }
-        if (p.x > this.w + 10) p.x = -10;
-        if (p.x < -10) p.x = this.w + 10;
-        const tw = m === 2 ? 0.55 + Math.sin(t / 700 + p.ph) * 0.45 : 1;
-        this.cx.globalAlpha = p.a * tw;
-        this.cx.fillStyle = this.color;
-        this.cx.beginPath();
-        this.cx.arc(p.x, p.y, p.r, 0, 6.2832);
-        this.cx.fill();
-        if (m === 2){                       // firefly bloom
-          this.cx.globalAlpha = p.a * 0.16 * tw;
-          this.cx.beginPath();
-          this.cx.arc(p.x, p.y, p.r * 5, 0, 6.2832);
-          this.cx.fill();
-        }
-      }
-    }
-    this.cx.globalAlpha = 1;
-  },
-  stop(){ this.running = false; }
-};
-
-/* ---------- dial ---------- */
-function polar(cx, cy, r, a){ return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-
-function buildDial(){
-  const svg = $('#dial');
-  let t = '';
-  /* concentric astrolabe rings */
-  t += `<circle class="ring" r="150"/>`;
-  t += `<circle class="ring-faint" r="149" stroke-opacity=".12"/>`;
-  t += `<circle class="ring-hair" r="118"/>`;
-  t += `<circle class="ring-hair" r="96"/>`;
-  t += `<circle class="ring-faint" r="64" stroke-opacity=".07"/>`;
-  /* 72 ticks between the outer rim and the watch band */
-  for (let i = 0; i < 72; i++){
-    const ang = (i / 72) * Math.PI * 2 - Math.PI / 2;
-    const major = i % 9 === 0;
-    const r1 = 150 - (major ? 9 : 5), r2 = 150;
-    const [x1, y1] = polar(0, 0, r1, ang), [x2, y2] = polar(0, 0, r2, ang);
-    t += `<line class="${major ? 'tick-major' : 'tick'}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke-width="${major ? 1 : .45}"/>`;
-  }
-  t += `<g id="segGroup"></g><g id="ragaLabels"></g><g id="tickLabels"></g>`;
-  t += `<g id="handleG">
-      <line id="handLine" x1="0" y1="0" x2="0" y2="0" stroke="#E4C176" stroke-width=".6" opacity=".38"/>
-      <g id="handle" class="handle">
-        <circle r="16" fill="transparent"/>
-        <circle r="9.5" fill="none" stroke="#E4C176" stroke-width=".7" opacity=".45"/>
-        <circle r="7" fill="rgba(10,11,16,.62)"/>
-        <g id="handleGlyph"></g>
-      </g></g>`;
-  const titleEl = svg.querySelector('title');
-  svg.innerHTML = (titleEl ? titleEl.outerHTML : '') + t;
-}
-
-function dialTick(frac, prahar, isDay, b){
-  const O = 150, I = 118;
-  const sig = b.map(v => v.toFixed(4)).join(',');
-  if (sig !== dialSig){
-    dialSig = sig;
-    let segs = '', rims = '', ticks = '';
-    for (let i = 0; i < 8; i++){
-      const a0 = b[i] * Math.PI * 2 - Math.PI / 2;
-      const a1 = b[i + 1] * Math.PI * 2 - Math.PI / 2;
-      const [x0, y0] = polar(0, 0, O, a0), [x1, y1] = polar(0, 0, O, a1);
-      const [xi1, yi1] = polar(0, 0, I, a1), [xi0, yi0] = polar(0, 0, I, a0);
-      const large = (a1 - a0) > Math.PI ? 1 : 0;
-      const d = `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${O} ${O} 0 ${large} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} ` +
-                `L ${xi1.toFixed(2)} ${yi1.toFixed(2)} A ${I} ${I} 0 ${large} 0 ${xi0.toFixed(2)} ${yi0.toFixed(2)} Z`;
-      segs += `<path class="seg" data-prahar="${i + 1}" d="${d}"/>`;
-      // spoke at each boundary
-      const [sx0, sy0] = polar(0, 0, I, a0), [sx1, sy1] = polar(0, 0, O + 3, a0);
-      rims += `<line class="spoke" x1="${sx0.toFixed(2)}" y1="${sy0.toFixed(2)}" x2="${sx1.toFixed(2)}" y2="${sy1.toFixed(2)}" stroke-width=".7"/>`;
-
-      const mid = (b[i] + b[i + 1]) / 2 * Math.PI * 2 - Math.PI / 2;
-      // watch number, in the band
-      const [lx, ly] = polar(0, 0, (O + I) / 2, mid);
-      ticks += `<text class="ticklabel" data-i="${i}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" dominant-baseline="middle">${PRAHAR_ROMAN[i]}</text>`;
-      // raga name, curved along the inside of the band
-      const [qx, qy] = polar(0, 0, I - 7, mid);
-      let deg = mid * 180 / Math.PI + 90;
-      if (deg > 90 && deg < 270) deg += 180;
-      rims += `<text class="ragalabel" data-i="${i}" x="${qx.toFixed(1)}" y="${qy.toFixed(1)}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${deg.toFixed(1)} ${qx.toFixed(1)} ${qy.toFixed(1)})">${PRAHAR_RIM[i + 1]}</text>`;
-    }
-    $('#segGroup').innerHTML = segs;
-    $('#ragaLabels').innerHTML = rims;
-    $('#tickLabels').innerHTML = ticks;
-    $$('#segGroup .seg').forEach(seg => {
-      seg.addEventListener('pointerdown', e => {
-        e.stopPropagation();
-        const p = +seg.dataset.prahar;
-        scrubTo((b[p - 1] + b[p]) / 2);
-      });
-    });
-  }
-
-  const idx = prahar - 1;
-  $$('#segGroup .seg').forEach((seg, i) => {
-    seg.classList.toggle('now', i === idx);
-    seg.classList.toggle('day', i < 4);
-    seg.classList.toggle('night', i >= 4);
-  });
-  $$('#tickLabels .ticklabel').forEach((t, i) => t.classList.toggle('now', i === idx));
-  $$('#ragaLabels .ragalabel').forEach((t, i) => t.classList.toggle('now', i === idx));
-
-  const ang = frac * Math.PI * 2 - Math.PI / 2;
-  const [hx, hy] = polar(0, 0, O, ang);
-  const [gx, gy] = polar(0, 0, 96, ang);
-  const hl = $('#handLine');
-  hl.setAttribute('x2', gx.toFixed(2));
-  hl.setAttribute('y2', gy.toFixed(2));
-  $('#handle').setAttribute('transform', `translate(${hx.toFixed(2)} ${hy.toFixed(2)})`);
-  const glyph = $('#handleGlyph');
-  const want = isDay ? 'day' : 'night';
-  if (glyph.dataset.k !== want){
-    glyph.dataset.k = want;
-    glyph.innerHTML = isDay
-      ? '<circle r="4.2" fill="#F3D494"/><circle r="2.6" fill="#0B0D14" opacity=".0"/>'
-      : '<path d="M 1.6 -4.4 A 4.6 4.6 0 1 0 1.6 4.4 A 3.7 3.7 0 1 1 1.6 -4.4 Z" fill="#F3D494"/>';
-  }
-}
-
-/* ---------- keyboard ---------- */
-const KEY_TOKENS = ['S','r','R','g','G','m','M','P','d','D','n','N',"S'"];
-
-function markWrap(def, txt){
-  return def.mark === 'flat'  ? `<span class="mk-flat">${txt}</span>`
-       : def.mark === 'sharp' ? `<span class="mk-sharp">${txt}</span>`
-       : def.mark === 'dot'   ? `<span class="mk-dot">${txt}</span>` : txt;
-}
-
-function buildKeys(){
-  const box = $('#keys');
-  box.innerHTML = KEY_TOKENS.map(tok => {
-    const p = parseTok(tok);
-    const d = p.def;
-    const eng = d.en.charAt(0).toUpperCase() + d.en.slice(1);
-    const tag = p.oct ? eng + ' (upper octave)' : eng;
-    return `<button class="key" data-semi="${p.semi}" data-note="${p.id}" aria-label="${tag}">
-      <span class="n dev">${markWrap(d, d.dev)}</span>
-      <span class="n urd">${markWrap(d, d.urd)}</span>
-      <span class="n eng">${markWrap(d, eng)}${p.oct ? '′' : ''}</span>
-    </button>`;
-  }).join('');
-  $$('.key', box).forEach(k => {
-    k.addEventListener('click', () => {
-      Audio.playKey(+k.dataset.semi);
-      flashKey(+k.dataset.semi);
-    });
-  });
-}
-
-function flashKey(semi){
-  $$(`.key[data-semi="${semi}"]`).forEach(k => {
-    k.classList.add('sounding');
-    setTimeout(() => k.classList.remove('sounding'), 420);
-  });
-  $$(`.note-chip[data-semi="${semi}"]`).forEach(c => {
-    c.classList.add('sounding');
-    setTimeout(() => c.classList.remove('sounding'), 420);
-  });
-}
-
-function markKeysForRaga(r){
-  const used = new Set(r.notes.map(n => NOTES[n].semi));
-  const vadi = NOTES[r.vadi].semi, samvadi = NOTES[r.samvadi].semi;
-  $$('.key').forEach(k => {
-    const semi = +k.dataset.semi;
-    const inUse = used.has(semi % 12);
-    k.classList.toggle('used', inUse);
-    k.classList.toggle('vadi', inUse && semi % 12 === vadi);
-    k.classList.toggle('samvadi', inUse && semi % 12 === samvadi && semi % 12 !== vadi);
-    k.setAttribute('aria-pressed', inUse ? 'true' : 'false');
-  });
-}
-
-/* ---------- raga presentation ---------- */
-let lastRaga = null;
-function presentRaga(key){
-  const r = RAGAS[key];
-  $('#ragaDev').textContent = r.dev;
-  $('#ragaUrd').textContent = r.urd;
-  $('#ragaEng').textContent = r.en;
-  $('#ragaMood').textContent = r.mood;
-  $('#arohaRow').innerHTML = noteSeqHTML(r.aroha);
-  $('#avarohaRow').innerHTML = noteSeqHTML(r.avaroha);
-  $('#pakadRow').innerHTML = r.pakad.map(t => noteChipHTML(t, true)).join('');
-  $('#metaThaat').textContent = r.thaat;
-  $('#metaVadi').textContent = NOTES[r.vadi].dev + ' · ' + cap(NOTES[r.vadi].en);
-  $('#metaSamvadi').textContent = NOTES[r.samvadi].dev + ' · ' + cap(NOTES[r.samvadi].en);
-  $('#metaDrone').textContent = droneLabel(r);
-  markKeysForRaga(r);
-  lastRaga = key;
-}
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function droneLabel(r){
-  const low = r.drone === 'M' ? 'Ma' : r.drone === 'N' ? 'Ni' : 'Pa';
-  return low + '–Sa';
-}
-
-/* ---------- the frame ---------- */
-/* ---------- ambient particles ---------- */
-function particleModeFor(prahar, reduce){
-  if (reduce) return 0;
-  return ({ 1:3, 2:4, 3:1, 4:4, 5:3, 6:2, 7:2, 8:3 })[prahar] || 0;
-}
-
-/* the eight watches, as fractions of the sunrise-to-sunrise cycle */
-function cycleBounds(cyc){
-  const de = clamp((cyc.sunset - cyc.start) / (cyc.end - cyc.start), 0.12, 0.88);
-  return { de, b: [0, de * .25, de * .5, de * .75, de,
-                   de + (1 - de) * .25, de + (1 - de) * .5, de + (1 - de) * .75, 1] };
-}
-function praharAt(frac, b){
-  for (let i = 0; i < 8; i++) if (frac < b[i + 1]) return i + 1;
-  return 8;
-}
-/* the pin changes which raga is shown, so the watch label follows the raga */
-function praharTagText(){
-  const r = RAGAS[state.raga];
-  const i = (r ? r.prahar : 1) - 1;
-  return (state.pinned ? 'Pinned · ' : '') + 'Prahar ' + PRAHAR_ROMAN[i] + ' · ' + PRAHAR_NAME[i];
-}
-
-let lastText = '', lastDayKey = '', paletteKey = '';
-function frame(){
-  if (document.hidden){ raf = null; return; }
-  const t = performance.now();
-
-  const live = placeNow(new Date());
-  const now = state.scrub === null ? live : state.scrub;
-  const dayKey = now.getUTCFullYear() + '-' + now.getUTCMonth() + '-' + now.getUTCDate();
-  if (dayKey !== lastDayKey){ lastDayKey = dayKey; lastText = ''; }
-  const cyc = cycleAt(now);
-  const frac = fracOf(now, cyc);
-  const { b } = cycleBounds(cyc);
-  state.cycle = cyc;
-  state.frac = frac;
-
-  const prahar = praharAt(frac, b);
-  const isDay = frac < b[4];
-  const i = prahar - 1;
-
-  /* palette, continuous through the eight watches */
-  const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
-  const pT = (i + within) / 8;
-  const pKey = pT.toFixed(3);
-  let p = null;
-  if (pKey !== paletteKey){ paletteKey = pKey; p = applyPalette(pT); }
-  else p = paletteAt(pT);
-
-  /* raga: the seasonal pin wins until the hour changes */
-  const key = state.pinned || PRAHAR_RAGAS[prahar][0];
-  if (key !== state.raga){
-    const first = state.raga === null;
-    state.raga = key;
-    presentRaga(key);
-    if (state.started && !first) Audio.retuneDrone();
-  }
-
-  if (shownScene !== prahar) renderScene(prahar);
-  const pm = particleModeFor(prahar, reduceMQ.matches);
-  if (Particle.mode !== pm || !Particle.cv) Particle.setup(pm, p.F);
-  else Particle.color = p.F;
-  if (pm > 0){ Particle.running = true; Particle.tick(t); }
-
-  dialTick(frac, prahar, isDay, b);
-
-  const txt = hhmm(now) + '|' + prahar + '|' + (state.scrub ? 's' : 'l') + '|' + state.place;
-  if (txt !== lastText){
-    lastText = txt;
-    $('#hourLine').textContent = hhmm(now) + ' · ' + (state.scrub ? 'travelling' : state.place);
-    $('#praharTag').textContent = praharTagText();
-    $('#metaPrahar').textContent = PRAHAR_ROMAN[i] + ' · ' + PRAHAR_NAME[i];
-    updateSeason(now);
-  }
-
-  raf = requestAnimationFrame(frame);
-}
-
-let seasonShown = null;
-function updateSeason(d){
-  const s = seasonAt(d);
-  const card = $('#seasonCard');
-  if (!s){ card.hidden = true; seasonShown = null; return; }
-  card.hidden = false;
-  if (seasonShown === s.key) return;
-  seasonShown = s.key;
-  const r = RAGAS[s.key];
-  $('#seasonDev').textContent = r.dev;
-  $('#seasonUrd').textContent = r.urd;
-  $('#seasonEng').textContent = r.en;
-  $('#seasonWhy').textContent = s.why;
-  $('#seasonBtn').textContent = state.pinned === s.key ? 'Back to the hour' : 'Listen to this raga';
-}
-function toggleSeason(){
-  const s = seasonAt(state.scrub || new Date());
-  if (!s) return;
-  state.pinned = state.pinned === s.key ? null : s.key;
-  seasonShown = null;
-  updateSeason(state.scrub || new Date());
-  lastText = '';
-}
-
-/* ---------- scrubbing ---------- */
-function angleToFrac(clientX, clientY){
-  const svg = $('#dial');
-  const box = svg.getBoundingClientRect();
-  const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
-  let a = Math.atan2(clientY - cy, clientX - cx) + Math.PI / 2;
-  if (a < 0) a += Math.PI * 2;
-  return clamp(a / (Math.PI * 2), 0, 0.9999);
-}
-function scrubTo(frac){
-  const base = state.cycle || cycleAt(new Date());
-  state.scrub = new Date(base.start.getTime() + frac * (base.end - base.start));
-  state.pinned = null;
-  lastText = '';
-  lastRaga = null;
-}
-function returnNow(){
-  state.scrub = null;
-  state.pinned = null;
-  lastText = '';
-  updateSeason(new Date());
-}
-
-let dragging = false;
-function bindScrub(){
-  const wrap = $('#dialWrap');
-  const down = e => {
-    dragging = true;
-    wrap.setPointerCapture && wrap.setPointerCapture(e.pointerId);
-    scrubTo(angleToFrac(e.clientX, e.clientY));
-    e.preventDefault();
-  };
-  const move = e => {
-    if (!dragging) return;
-    scrubTo(angleToFrac(e.clientX, e.clientY));
-  };
-  const up = () => { dragging = false; };
-  wrap.addEventListener('pointerdown', down);
-  wrap.addEventListener('pointermove', move);
-  wrap.addEventListener('pointerup', up);
-  wrap.addEventListener('pointercancel', up);
-  // keyboard: arrow keys nudge time
-  wrap.tabIndex = 0;
-  wrap.addEventListener('keydown', e => {
-    const step = 1 / 96;
-    const cur = state.frac == null ? 0 : state.frac;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ scrubTo(clamp(cur + step, 0, .999)); e.preventDefault(); }
-    if (e.key === 'ArrowLeft'  || e.key === 'ArrowDown'){ scrubTo(clamp(cur - step, 0, .999)); e.preventDefault(); }
-    if (e.key === 'Escape'){ returnNow(); }
-  });
-}
-
-/* ---------- parallax ---------- */
-function bindParallax(){
-  const onMove = (x, y) => {
-    parallaxX = (x / window.innerWidth) * 2 - 1;
-    parallaxY = (y / window.innerHeight) * 2 - 1;
-    updateParallax();
-  };
-  window.addEventListener('mousemove', e => { if (!reduceMQ.matches) onMove(e.clientX, e.clientY); }, { passive: true });
-  window.addEventListener('deviceorientation', e => {
-    if (reduceMQ.matches || e.gamma == null) return;
-    parallaxX = clamp(e.gamma / 45, -1, 1);
-    parallaxY = clamp((e.beta - 45) / 45, -1, 1);
-    updateParallax();
-  }, { passive: true });
-}
-
-/* ---------- sound wiring ---------- */
-function setDrone(on){
-  const b = $('#droneBtn');
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  if (!state.started) return;
-  on ? Audio.startDrone() : Audio.stopDrone();
-}
-function setTabla(on){
-  const b = $('#tablaBtn');
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  if (!state.started) return;
-  if (on) Audio.startTabla(beatHit); else Audio.stopTabla();
-}
-function beatHit(b){
-  $$('#beats .beat').forEach((el, i) => el.classList.toggle('hit', i === b));
-  const label = b === 0 ? 'Sam' : b === 8 ? 'Khali' : pad2(b + 1);
-  $('#beatVal').textContent = label;
-}
-
-/* ---------- toast ---------- */
-let toastT = null;
-function toast(msg){
-  const t = $('#toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove('show'), 2400);
-}
-
-/* ---------- persistence ---------- */
-function save(){
-  try {
-    localStorage.setItem('ragaClock', JSON.stringify({
-      lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
-      tonic: state.tonic, volume: state.volume
-    }));
-  } catch (e) {}
-}
-function load(){
-  try {
-    const raw = localStorage.getItem('ragaClock');
-    if (!raw) return;
-    const o = JSON.parse(raw);
-    if (typeof o.lat === 'number' && typeof o.lon === 'number'){
-      state.lat = o.lat; state.lon = o.lon;
-      state.place = o.place || 'Custom';
-      state.custom = !!o.custom;
-      state.tz = o.tz || null;
-    }
-    if (typeof o.tonic === 'number') state.tonic = o.tonic;
-    if (typeof o.volume === 'number') state.volume = o.volume;
-  } catch (e) {}
-}
-
-/* ---------- place ---------- */
-function buildPlaces(){
-  const list = $('#placeList');
-  list.innerHTML = CITIES.map(c =>
-    `<button data-name="${c.name}" data-lat="${c.lat}" data-lon="${c.lon}" data-tz="${c.tz}">${c.name}</button>`
-  ).join('');
-  $$('button', list).forEach(b => {
-    b.addEventListener('click', () => {
-      state.lat = +b.dataset.lat; state.lon = +b.dataset.lon;
-      state.tz = b.dataset.tz || null;
-      state.place = b.dataset.name; state.custom = false;
-      applyPlace(); closeAll();
-    });
-  });
-}
-function applyPlace(){
-  $('#placeLabel').textContent = state.place;
-  $('#latIn').value = state.lat;
-  $('#lonIn').value = state.lon;
-  const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
-  $('#footPlace').textContent = `${state.place} · ${Math.abs(state.lat).toFixed(2)}°${ns} ${Math.abs(state.lon).toFixed(2)}°${ew}`;
-  $$('#placeList button').forEach(b => b.classList.toggle('sel', b.dataset.name === state.place));
-  dialSig = ''; lastText = ''; seasonShown = null; paletteKey = '';
-  save();
-}
-
-/* ---------- sheets ---------- */
-function openSheet(id){
-  const s = $('#' + id);
-  s.classList.add('open');
-  document.body.style.overflow = 'hidden';
-  const f = s.querySelector('button, input');
-  if (f) setTimeout(() => f.focus({ preventScroll: true }), 60);
-}
-function closeAll(){
-  $$('.sheet.open').forEach(s => s.classList.remove('open'));
-  document.body.style.overflow = '';
-}
-function bindSheets(){
-  $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
-  $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); } });
-  $('#aboutBtn').addEventListener('click', () => openSheet('aboutSheet'));
-  $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
-  $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
-}
-
-/* ---------- share card ---------- */
-const CARD_W = 1080, CARD_H = 1350;
-let cardBlobURL = null, cardBlob = null;
-
-function prepareShare(){
-  const d = state.scrub || placeNow(new Date());
-  $('#dateIn').value = d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
-  $('#timeIn').value = pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
-  if ($('#findResult').hidden){
-    $('#findResult').hidden = false;
-    drawCard(d);
-  }
-}
-
-function drawCard(date){
-  const cv = $('#cardCanvas');
-  const c = cv.getContext('2d');
-  const cyc = cycleAt(date);
-  const frac = fracOf(date, cyc);
-  const { b } = cycleBounds(cyc);
-  const prahar = praharAt(frac, b);
-  const key = state.pinned || PRAHAR_RAGAS[prahar][0];
-  const r = RAGAS[key];
-  const i = prahar - 1;
-  const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
-  const p = paletteAt((i + within) / 8);
-  const rgb = s => s.match(/\d+/g).map(Number);
-
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, CARD_W, CARD_H);
-
-  // sky
-  const grad = c.createLinearGradient(0, 0, 0, CARD_H);
-  grad.addColorStop(0, p.A);
-  grad.addColorStop(0.62, p.B);
-  grad.addColorStop(1, p.C);
-  c.fillStyle = grad;
-  c.fillRect(0, 0, CARD_W, CARD_H);
-
-  // sun / moon arc
-  const isDay = frac < b[4];
-  const ang = frac * Math.PI * 2 - Math.PI / 2;
-  const sx = CARD_W / 2 + Math.cos(ang) * 300, sy = CARD_H * 0.42 + Math.sin(ang) * 250;
-  const glow = c.createRadialGradient(sx, sy, 0, sx, sy, 280);
-  glow.addColorStop(0, p.F.replace('rgb', 'rgba').replace(')', ',0.75)'));
-  glow.addColorStop(0.5, p.F.replace('rgb', 'rgba').replace(')', ',0.14)'));
-  glow.addColorStop(1, p.F.replace('rgb', 'rgba').replace(')', ',0)'));
-  c.fillStyle = glow;
-  c.beginPath(); c.arc(sx, sy, 280, 0, 6.2832); c.fill();
-  c.fillStyle = p.F;
-  c.beginPath(); c.arc(sx, sy, isDay ? 34 : 30, 0, 6.2832); c.fill();
-  if (!isDay){
-    c.globalCompositeOperation = 'destination-out';
-    c.beginPath(); c.arc(sx + 12, sy - 8, 26, 0, 6.2832); c.fill();
-    c.globalCompositeOperation = 'source-over';
-  }
-
-  // horizon hills
-  for (let l = 0; l < 3; l++){
-    c.beginPath();
-    c.moveTo(0, CARD_H);
-    const base = CARD_H * (0.56 + l * 0.07);
-    c.lineTo(0, base);
-    for (let x = 0; x <= CARD_W; x += 45){
-      const y = base - Math.sin(x / 180 + l * 2) * (34 - l * 8) - Math.cos(x / 90) * 8;
-      c.lineTo(x, y);
-    }
-    c.lineTo(CARD_W, CARD_H);
-    c.closePath();
-    c.fillStyle = l === 2 ? p.D : p.C;
-    c.globalAlpha = 0.55 + l * 0.18;
-    c.fill();
-  }
-  c.globalAlpha = 1;
-
-  // cypress silhouettes
-  c.fillStyle = p.E;
-  const cyps = [[140, 0.62, 130], [215, 0.6, 96], [930, 0.63, 118], [1000, 0.6, 88]];
-  cyps.forEach(([x, base, h]) => {
-    c.beginPath();
-    c.moveTo(x, CARD_H * base + 180);
-    c.quadraticCurveTo(x - 26, CARD_H * base, x, CARD_H * base - h);
-    c.quadraticCurveTo(x + 26, CARD_H * base, x, CARD_H * base + 180);
-    c.fill();
-  });
-
-  // border
-  c.strokeStyle = p.F.replace('rgb', 'rgba').replace(')', ',0.55)');
-  c.lineWidth = 2;
-  c.strokeRect(40, 40, CARD_W - 80, CARD_H - 80);
-  c.lineWidth = 1;
-  c.strokeStyle = p.F.replace('rgb', 'rgba').replace(')', ',0.28)');
-  c.strokeRect(54, 54, CARD_W - 108, CARD_H - 108);
-
-  // text — flip to dark ink on bright hours, same rule as the page
-  c.textAlign = 'center';
-  const bright = p.L > 0.34;
-  const ink  = bright ? '#241B0C' : '#F6EEDC';
-  const gold = bright ? '#7A5715' : '#E4C176';
-
-  c.fillStyle = gold;
-  c.font = '500 26px "Cormorant Garamond", Georgia, serif';
-  spaced(c, 'PRAHAR ' + PRAHAR_ROMAN[i] + ' · ' + PRAHAR_NAME[i].toUpperCase(), CARD_W / 2, 200, 9);
-
-  // raga name, three scripts
-  let y = 900;
-  c.fillStyle = ink;
-  c.font = '400 96px "Tiro Devanagari Hindi", serif';
-  c.fillText(r.dev, CARD_W / 2, y);
-  y += 92;
-  c.font = '400 62px "Noto Nastaliq Urdu", serif';
-  c.fillText(r.urd, CARD_W / 2, y + 26);
-  y += 96;
-  c.fillStyle = gold;
-  c.font = '500 52px "Cormorant Garamond", Georgia, serif';
-  spaced(c, r.en.toUpperCase(), CARD_W / 2, y, 6);
-
-  y += 56;
-  c.fillStyle = ink;
-  c.globalAlpha = .8;
-  c.font = 'italic 300 30px "Cormorant Garamond", Georgia, serif';
-  c.fillText(r.mood, CARD_W / 2, y);
-  c.globalAlpha = 1;
-
-  // aroha row, small stacked notes
-  const toks = seq(r.aroha).slice(0, 8);
-  const n = toks.length;
-  const step = Math.min(72, (CARD_W - 320) / n);
-  const x0 = CARD_W / 2 - (n - 1) * step / 2;
-  y += 66;
-  toks.forEach((tk, k) => {
-    const pk = parseTok(tk.replace('~', ''));
-    const d = pk.def;
-    const x = x0 + k * step;
-    c.fillStyle = gold;
-    c.font = '400 30px "Tiro Devanagari Hindi", serif';
-    c.fillText(d.dev, x, y);
-    c.fillStyle = ink;
-    c.globalAlpha = .72;
-    c.font = '400 24px "Noto Nastaliq Urdu", serif';
-    c.fillText(d.urd, x, y + 34);
-    c.globalAlpha = .55;
-    c.font = '300 17px "Cormorant Garamond", Georgia, serif';
-    spaced(c, d.en.toUpperCase(), x, y + 62, 2);
-    c.globalAlpha = 1;
-  });
-
-  // footer
-  c.fillStyle = gold;
-  c.globalAlpha = .85;
-  c.font = '500 24px "Cormorant Garamond", Georgia, serif';
-  spaced(c, hhmm(date) + ' · ' + state.place.toUpperCase(), CARD_W / 2, CARD_H - 150, 6);
-  c.globalAlpha = .6;
-  c.font = '400 20px "Cormorant Garamond", Georgia, serif';
-  const dd = date.getUTCDate() + ' ' + ['January','February','March','April','May','June','July','August','September','October','November','December'][date.getUTCMonth()] + ' ' + date.getUTCFullYear();
-  spaced(c, dd.toUpperCase(), CARD_W / 2, CARD_H - 114, 4);
-  c.globalAlpha = .45;
-  c.font = '400 22px "Cormorant Garamond", Georgia, serif';
-  spaced(c, 'RAGA CLOCK', CARD_W / 2, CARD_H - 72, 12);
-  c.globalAlpha = 1;
-
-  cv.toBlob(b => {
-    cardBlob = b;
-    if (cardBlobURL) URL.revokeObjectURL(cardBlobURL);
-    cardBlobURL = b ? URL.createObjectURL(b) : null;
-  }, 'image/png');
-}
-function spaced(c, text, x, y, ls){
-  const chars = Array.from(text);
-  const widths = chars.map(ch => c.measureText(ch).width);
-  const total = widths.reduce((a, b) => a + b, 0) + ls * (chars.length - 1);
-  let cx = x - total / 2;
-  const align = c.textAlign;
-  c.textAlign = 'left';
-  chars.forEach((ch, i) => { c.fillText(ch, cx, y); cx += widths[i] + ls; });
-  c.textAlign = align;
-}
-
-function computeShare(){
-  const dv = $('#dateIn').value, tv = $('#timeIn').value;
-  if (!dv || !tv){ toast('Choose a date and time'); return; }
-  const parts = dv.split('-').map(Number), tp = tv.split(':').map(Number);
-  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], tp[0], tp[1] || 0, 0, 0));
-  if (isNaN(d.getTime())){ toast('That date looks wrong'); return; }
-  $('#findResult').hidden = false;
-  drawCard(d);
-  const cyc = cycleAt(d);
-  const frac = fracOf(d, cyc);
-  const { b } = cycleBounds(cyc);
-  const pr = praharAt(frac, b);
-  $('#findNote').textContent = `${hhmm(d)} on that day in ${state.place} fell in Prahar ${PRAHAR_ROMAN[pr - 1]}, ${PRAHAR_NAME[pr - 1].toLowerCase()}. Sunrise was ${hhmm(cyc.sunrise)}, sunset ${hhmm(cyc.sunset)}.`;
-  setTimeout(() => { const r = $('#findResult'); r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 120);
-}
-
-function downloadCard(){
-  if (!cardBlob){ toast('Card is still drawing'); return; }
-  const a = document.createElement('a');
-  a.href = cardBlobURL;
-  a.download = 'raga-clock-' + Date.now() + '.png';
-  document.body.appendChild(a); a.click(); a.remove();
-  toast('Saved');
-}
-async function copyCard(){
-  if (!cardBlob){ toast('Card is still drawing'); return; }
-  try {
-    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('no clipboard');
-    await navigator.clipboard.write([ new ClipboardItem({ 'image/png': cardBlob }) ]);
-    toast('Copied');
-  } catch (e){
-    $('#findNote').textContent = 'Copying is blocked in this browser — long-press the image above to save it to your photos.';
-    toast('Long-press to save');
-  }
-}
-
-/* ---------- init ---------- */
-function initTonic(){
-  const t = $('#tonicRange');
-  t.value = state.tonic;
-  $('#tonicVal').textContent = TONICS[state.tonic];
-  t.addEventListener('input', () => {
-    state.tonic = +t.value;
-    $('#tonicVal').textContent = TONICS[state.tonic];
-    save();
-    if (state.started) Audio.retuneDrone();
-  });
-}
-function initVolume(){
-  const v = $('#volRange');
-  v.value = Math.round(state.volume * 100);
-  $('#volVal').textContent = v.value;
-  v.addEventListener('input', () => {
-    $('#volVal').textContent = v.value;
-    Audio.setVolume(v.value / 100);
-    save();
-  });
-}
-function initTempo(){
-  const t = $('#tempoRange');
-  $('#tempoVal').textContent = t.value;
-  t.addEventListener('input', () => {
-    $('#tempoVal').textContent = t.value;
-    Audio.setTempo(+t.value);
-  });
-}
-function buildBeats(){
-  const box = $('#beats');
-  box.innerHTML = Array.from({ length: 16 }, (_, i) =>
-    `<span class="beat${i === 0 ? ' sam' : i === 8 ? ' khali' : ''}"></span>`).join('');
-}
-
-function boot(){
-  load();
-  buildDial();
-  buildKeys();
-  buildBeats();
-  buildPlaces();
-  applyPlace();
-  initTonic(); initVolume(); initTempo();
-  bindSheets(); bindScrub(); bindParallax();
-
-  $('#beginBtn').addEventListener('click', () => {
-    const ov = $('#overlay');
-    ov.classList.add('gone');
-    state.started = true;
-    Audio.init();
-    Audio.resume();
-    Audio.setVolume(state.volume);
-    if ($('#droneBtn').classList.contains('on')) Audio.startDrone();
-    if ($('#tablaBtn').classList.contains('on')) Audio.startTabla(beatHit);
-  });
-
-  $('#droneBtn').addEventListener('click', () => setDrone(!$('#droneBtn').classList.contains('on')));
-  $('#tablaBtn').addEventListener('click', () => setTabla(!$('#tablaBtn').classList.contains('on')));
-  $('#pakadBtn').addEventListener('click', () => {
-    if (!state.started){ $('#beginBtn').click(); return; }
-    const times = Audio.playPakad();
-    if (!times.length) return;
-    times.forEach(ev => {
-      const delay = Math.max(0, (ev.t - Audio.ctx.currentTime) * 1000);
-      setTimeout(() => flashKey(ev.semi), delay);
-    });
-  });
-
-  $('#nowBtn').addEventListener('click', returnNow);
-  $('#seasonBtn').addEventListener('click', toggleSeason);
-
-  $('#geoBtn').addEventListener('click', () => {
-    if (!navigator.geolocation){ toast('No location in this browser'); return; }
-    navigator.geolocation.getCurrentPosition(pos => {
-      state.lat = +pos.coords.latitude.toFixed(4);
-      state.lon = +pos.coords.longitude.toFixed(4);
-      state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
-      state.place = 'My location'; state.custom = true;
-      applyPlace(); closeAll(); toast('Sunrise set for your location');
-    }, () => toast('Location permission refused'), { timeout: 10000 });
-  });
-  $('#setCoordsBtn').addEventListener('click', () => {
-    const la = parseFloat($('#latIn').value), lo = parseFloat($('#lonIn').value);
-    if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180){ toast('Check those coordinates'); return; }
-    state.lat = la; state.lon = lo;
-    state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
-    state.place = Math.abs(la).toFixed(1) + '°, ' + Math.abs(lo).toFixed(1) + '°';
-    state.custom = true;
-    applyPlace(); closeAll();
-  });
-
-  $('#computeBtn').addEventListener('click', computeShare);
-  $('#downloadBtn').addEventListener('click', downloadCard);
-  $('#copyBtn').addEventListener('click', copyCard);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden){
-      Particle.stop();
-      if (raf){ cancelAnimationFrame(raf); raf = null; }
-      Audio.suspend();
-    } else {
-      Audio.wake();
-      if (!raf) raf = requestAnimationFrame(frame);
-    }
-  });
-
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastText = ''; });
-
-  raf = requestAnimationFrame(frame);
-}
-
-if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-else boot();
-
-})();
-</script>
+<script src="js/data.js?v=9"></script>
+<script src="js/solar.js?v=9"></script>
+<script src="js/audio.js?v=9"></script>
+<script src="js/scene.js?v=9"></script>
+<script src="js/chakra.js?v=9"></script>
+<script src="js/app.js?v=9"></script>
 </body>
 </html>

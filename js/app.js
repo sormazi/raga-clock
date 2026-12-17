@@ -1,0 +1,976 @@
+/* ============================================================
+   RAGA CLOCK — the clock itself
+   Ties the chakra, the palette, the scenes, the sound and the controls
+   together, and runs one frame loop that pauses when the tab is hidden.
+   ============================================================ */
+window.RC = window.RC || {};
+(function (RC) {
+'use strict';
+
+const { NOTES, RAGAS, RIM, PRAHAR_RAGAS, PRAHAR_NAME, CITIES, TONICS, clamp,
+        state, Audio } = RC;
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const pad2 = RC.pad2;
+const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+const svg = $('#chakra');
+
+/* ---------------- note labels ----------------
+   Devanagari, then Nastaliq, then Latin, with the Bhatkhande marks in all three. */
+function markWrap(def, txt){
+  return def.mark === 'flat'  ? '<span class="mk-flat">' + txt + '</span>'
+       : def.mark === 'sharp' ? '<span class="mk-sharp">' + txt + '</span>'
+       : def.mark === 'dot'   ? '<span class="mk-dot">' + txt + '</span>' : txt;
+}
+function noteChipHTML(tok){
+  const meend = tok.startsWith('~');
+  const p = RC.parseTok(meend ? tok.slice(1) : tok);
+  const d = p.def;
+  const oct = p.oct > 0 ? ' (upper octave)' : p.oct < 0 ? ' (lower octave)' : '';
+  return '<span class="note-chip" data-semi="' + p.semi + '" title="' + cap(d.label) + oct + '">' +
+    '<span class="dev">' + markWrap(d, d.dev) + '</span>' +
+    '<span class="urd">' + markWrap(d, d.urd) + '</span>' +
+    '<span class="eng">' + markWrap(d, d.en) + '</span></span>';
+}
+function noteSeqHTML(str){
+  return RC.seq(str).map((tk, i) => (i ? '<span class="psep" aria-hidden="true">·</span>' : '') +
+                                     noteChipHTML(tk)).join('');
+}
+
+/* ---------------- palette ---------------- */
+let paletteKey = '';
+function applyPalette(t){
+  const p = RC.paletteAt(t);
+  const c = RC.chromeAt(t);
+  const r = document.documentElement.style;
+  ['A','B','C','D','E','F'].forEach(k => r.setProperty('--c' + k, p[k]));
+  ['panel','panel2','field','gold','gold2','accent','ink','dim'].forEach(k => {
+    r.setProperty('--' + k, c[k]);
+    r.setProperty('--' + k + 'RGB', c[k + 'RGB']);
+  });
+  /* the gold linework is drawn from --gold / --gold2, which every SVG reads */
+  const meta = document.querySelector('meta[name=theme-color]');
+  if (meta) meta.setAttribute('content', toHex(c.panel2));
+  return p;
+}
+function toHex(rgbStr){
+  const m = rgbStr.match(/\d+/g);
+  if (!m) return '#121536';
+  const h = n => ('0' + parseInt(n, 10).toString(16)).slice(-2);
+  return '#' + h(m[0]) + h(m[1]) + h(m[2]);
+}
+
+/* ---------------- particles ---------------- */
+const Particle = {
+  cv: null, cx: null, mode: 0, dpr: 1, w: 0, h: 0, items: [], last: 0, running: false, color: '#fff',
+  setup(mode, color){
+    this.cv = $('#particles');
+    if (!this.cx) this.cx = this.cv.getContext('2d');
+    this.resize();
+    if (this.mode !== mode || this.items.length === 0) this.spawn(mode);
+    this.mode = mode;
+    this.color = color;
+    if (!this.running) { this.running = true; this.last = performance.now(); }
+  },
+  resize(){
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.w = window.innerWidth; this.h = window.innerHeight;
+    this.cv.width = this.w * this.dpr; this.cv.height = this.h * this.dpr;
+    this.cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  },
+  spawn(mode){
+    const n = mode === 0 ? 0 : mode === 1 ? 26 : mode === 2 ? 40 : mode === 3 ? 18 : 34;
+    this.items = [];
+    for (let i = 0; i < n; i++){
+      this.items.push({
+        x: Math.random() * this.w, y: Math.random() * this.h,
+        r: 0.6 + Math.random() * (mode === 2 ? 2.4 : 1.6),
+        vx: (Math.random() - 0.5) * (mode === 4 ? 14 : 5),
+        vy: (Math.random() - 0.5) * (mode === 4 ? 6 : 6),
+        a: 0.15 + Math.random() * 0.5,
+        ph: Math.random() * Math.PI * 2
+      });
+    }
+  },
+  tick(t){
+    if (!this.running || !this.cx) return;
+    const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)) || 0;
+    this.last = t;
+    this.cx.clearRect(0, 0, this.w, this.h);
+    const m = this.mode;
+    if (m > 0){
+      for (const p of this.items){
+        if (m === 2){ p.vy = -3 + Math.sin(t / 2600 + p.ph) * 2; p.vx = (Math.random() - 0.5) * 2; }
+        if (m === 3){ p.vy = 0.6; p.vx = Math.sin(t / 3400 + p.ph) * 3; }
+        if (m === 4){ p.vy = 0.2 + Math.sin(t / 4000 + p.ph) * 0.8; p.vx = Math.sin(t / 5200 + p.ph) * 2; }
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.y > this.h + 10) { p.y = -10; p.x = Math.random() * this.w; }
+        if (p.y < -10) { p.y = this.h + 10; p.x = Math.random() * this.w; }
+        if (p.x > this.w + 10) p.x = -10;
+        if (p.x < -10) p.x = this.w + 10;
+        const tw = m === 2 ? 0.55 + Math.sin(t / 700 + p.ph) * 0.45 : 1;
+        this.cx.globalAlpha = p.a * tw;
+        this.cx.fillStyle = this.color;
+        this.cx.beginPath();
+        this.cx.arc(p.x, p.y, p.r, 0, 6.2832);
+        this.cx.fill();
+        if (m === 2){
+          this.cx.globalAlpha = p.a * 0.16 * tw;
+          this.cx.beginPath();
+          this.cx.arc(p.x, p.y, p.r * 5, 0, 6.2832);
+          this.cx.fill();
+        }
+      }
+    }
+    this.cx.globalAlpha = 1;
+  },
+  stop(){ this.running = false; }
+};
+function particleModeFor(prahar, reduce){
+  if (reduce) return 0;
+  return ({ 1:3, 2:4, 3:1, 4:4, 5:3, 6:2, 7:2, 8:3 })[prahar] || 0;
+}
+
+/* ---------------- keyboard ---------------- */
+const KEY_TOKENS = ['S','r','R','g','G','m','M','P','d','D','n','N',"S'"];
+function buildKeys(){
+  const box = $('#keys');
+  box.innerHTML = KEY_TOKENS.map(tok => {
+    const p = RC.parseTok(tok);
+    const d = p.def;
+    return '<button class="key" data-semi="' + p.semi + '" data-note="' + p.id + '" ' +
+      'aria-label="' + cap(d.label) + '">' +
+      '<span class="n dev">' + markWrap(d, d.dev) + '</span>' +
+      '<span class="n urd">' + markWrap(d, d.urd) + '</span>' +
+      '<span class="n eng">' + markWrap(d, d.en) + '</span></button>';
+  }).join('');
+  $$('.key', box).forEach(k => {
+    k.addEventListener('click', () => {
+      Audio.playKey(+k.dataset.semi);
+      flashKey(+k.dataset.semi);
+    });
+  });
+}
+function flashKey(semi){
+  $$('.key[data-semi="' + semi + '"]').forEach(k => {
+    k.classList.add('sounding');
+    setTimeout(() => k.classList.remove('sounding'), 460);
+  });
+  $$('.note-chip[data-semi="' + semi + '"]').forEach(c => {
+    c.classList.add('sounding');
+    setTimeout(() => c.classList.remove('sounding'), 460);
+  });
+}
+/* ------------- fitting the inscription to the nave -------------
+   The nave is a circle, so the inscription's corners are what constrain it:
+   a block of w × h centred on the nave fits when sqrt(w² + h²) / 2 is inside
+   the nave's radius less its gold rings. Measure once, scale once. */
+function fitNave(){
+  const wrap = $('#chakraWrap'), centre = document.querySelector('.chakra-center');
+  if (!wrap || !centre) return;
+  centre.style.transform = 'none';
+  const wrapW = wrap.getBoundingClientRect().width;
+  if (!wrapW) return;
+  const naveR = wrapW * (RC.Chakra.G.hub / 198) * 0.86;   // inside the inner gold ring
+  const w = centre.scrollWidth, h = centre.scrollHeight;
+  if (!w || !h) return;
+  const half = Math.hypot(w / 2, h / 2);
+  const k = Math.min(1, naveR / half);
+  centre.style.transform = 'scale(' + k.toFixed(3) + ')';
+}
+
+function markKeysForRaga(r){
+  const used = new Set(r.notes.map(n => NOTES[n].semi));
+  const vadi = NOTES[r.vadi].semi;
+  $$('.key').forEach(k => {
+    const semi = +k.dataset.semi;
+    const inUse = used.has(semi % 12);
+    k.classList.toggle('used', inUse);
+    k.classList.toggle('vadi', inUse && semi % 12 === vadi);
+    k.classList.toggle('avoid', !inUse);
+    k.setAttribute('aria-pressed', inUse ? 'true' : 'false');
+  });
+}
+
+/* ---------------- raga presentation ---------------- */
+let lastRaga = null;
+function presentRaga(key){
+  const r = RAGAS[key];
+  $('#ragaDev').textContent = r.dev;
+  $('#ragaUrd').textContent = r.urd;
+  $('#ragaEng').textContent = r.en;
+  $('#ragaMood').textContent = r.mood;
+  $('#arohaRow').innerHTML = noteSeqHTML(r.aroha);
+  $('#avarohaRow').innerHTML = noteSeqHTML(r.avaroha);
+  $('#pakadRow').innerHTML = r.pakad.map(t => noteChipHTML(t)).join('');
+  $('#metaThaat').textContent = r.thaat;
+  $('#metaVadi').innerHTML = '<span class="dev">' + NOTES[r.vadi].dev + '</span> · ' + cap(NOTES[r.vadi].en);
+  $('#metaSamvadi').innerHTML = '<span class="dev">' + NOTES[r.samvadi].dev + '</span> · ' + cap(NOTES[r.samvadi].en);
+  $('#metaDrone').textContent = droneLabel(r) + (r.drone === 'M' ? ' (no Pa)' : r.drone === 'N' ? ' (no Pa)' : '');
+  markKeysForRaga(r);
+  fitNave();
+  lastRaga = key;
+}
+function droneLabel(r){
+  const low = r.drone === 'M' ? 'Ma' : r.drone === 'N' ? 'Ni' : 'Pa';
+  return low + '–Sa';
+}
+/* the name shown in the nave: a preview from the rim, a pinned raga, or the hour's */
+function shownRagaKey(){
+  return state.preview || state.pinned || PRAHAR_RAGAS[state.prahar][0];
+}
+function praharTagText(){
+  if (state.preview) return 'Preview · Prahar ' + roman(state.previewPrahar || 1);
+  const r = RAGAS[state.raga];
+  const i = (r ? r.prahar : 1) - 1;
+  return (state.pinned ? 'Pinned · ' : '') + 'Prahar ' + roman(i + 1) + ' · ' + PRAHAR_NAME[i];
+}
+const ROMAN = ['I','II','III','IV','V','VI','VII','VIII'];
+const roman = n => ROMAN[clamp(n, 1, 8) - 1];
+
+/* ---------------- season ---------------- */
+let seasonShown = null;
+function updateSeason(d){
+  const s = RC.seasonAt(d);
+  const card = $('#seasonCard');
+  if (!s){ card.hidden = true; seasonShown = null; return; }
+  card.hidden = false;
+  if (seasonShown === s.key) return;
+  seasonShown = s.key;
+  const r = RAGAS[s.key];
+  $('#seasonDev').textContent = r.dev;
+  $('#seasonUrd').textContent = r.urd;
+  $('#seasonEng').textContent = r.en;
+  $('#seasonWhy').textContent = s.why;
+  $('#seasonBtn').textContent = state.pinned === s.key ? 'Back to the hour' : 'Listen to this raga';
+}
+function toggleSeason(){
+  const s = RC.seasonAt(state.scrub || RC.placeNow(new Date()));
+  if (!s) return;
+  state.pinned = state.pinned === s.key ? null : s.key;
+  seasonShown = null;
+  updateSeason(state.scrub || RC.placeNow(new Date()));
+  lastText = '';
+}
+
+/* ---------------- the frame ---------------- */
+let raf = null, lastText = '', lastDayKey = '';
+function frame(){
+  if (document.hidden){ raf = null; return; }
+  const t = performance.now();
+
+  const live = RC.placeNow(new Date());
+  const now = state.scrub === null ? live : state.scrub;
+  const dayKey = now.getUTCFullYear() + '-' + now.getUTCMonth() + '-' + now.getUTCDate();
+  if (dayKey !== lastDayKey){ lastDayKey = dayKey; lastText = ''; }
+  const cyc = RC.cycleAt(now);
+  const frac = RC.cycleFrac(now, cyc);   // where we stand on the face
+  const { b } = RC.cycleBounds(cyc);
+  state.cycle = cyc;
+  state.frac = frac;
+  faceFrac = frac;
+
+  const prahar = RC.praharAt(frac, b);
+  const isDay = frac < b[4];
+  state.prahar = prahar;
+  const i = prahar - 1;
+
+  /* palette, continuous through the eight watches */
+  const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
+  const pT = (i + within) / 8;
+  const pKey = pT.toFixed(3);
+  let p;
+  if (pKey !== paletteKey){ paletteKey = pKey; p = applyPalette(pT); }
+  else p = RC.paletteAt(pT);
+
+  /* the scene follows the watch */
+  if (!RC.sceneShown() || RC.sceneShown() !== prahar) RC.renderScene(prahar);
+  const pm = particleModeFor(prahar, reduceMQ.matches);
+  if (Particle.mode !== pm || !Particle.cv) Particle.setup(pm, p.F);
+  else Particle.color = p.F;
+  if (pm > 0){ Particle.running = true; Particle.tick(t); }
+
+  /* the chakra */
+  RC.Chakra.rim(svg, cyc, b);
+  RC.Chakra.tick(svg, now, prahar, isDay);
+
+  /* the nave */
+  const key = shownRagaKey();
+  if (key !== state.raga){
+    const first = state.raga === null;
+    state.raga = key;
+    presentRaga(key);
+    if (state.started && !first && !state.preview) Audio.retuneDrone();
+    lastText = '';
+  }
+
+  const txt = RC.hhmm(now) + '|' + prahar + '|' + (state.scrub ? 's' : 'l') + '|' +
+              state.place + '|' + key;
+  if (txt !== lastText){
+    lastText = txt;
+    $('#hourVal').textContent = RC.hhmm(now);
+    $('#hourPlace').textContent = state.scrub ? 'travelling' : state.place;
+    $('#praharTag').textContent = praharTagText();
+    $('#metaPrahar').textContent = roman(RAGAS[key].prahar) + ' · ' + PRAHAR_NAME[RAGAS[key].prahar - 1];
+    $('#metaTime').textContent = RC.hhmm(cyc.sunrise);
+    updateAncient(now, cyc);
+    updateSeason(now);
+    const travelling = state.scrub !== null;
+    $('#nowBtn').hidden = !travelling;
+    document.querySelector('.dial-foot').classList.toggle('has-now', travelling);
+  }
+
+  raf = requestAnimationFrame(frame);
+}
+
+/* muhurta and ghati in the strip under the dial */
+function updateAncient(now, cyc){
+  const m = RC.muhurtaAt(now, cyc);
+  $('#muhDev').textContent = m.name.dev;
+  $('#muhUrd').textContent = m.name.urd;
+  $('#muhEng').textContent = m.name.en;
+  $('#muhSub').textContent = (m.idx + 1) + ' of 30 · ' + Math.round(m.within * 48) + ' min in';
+  const g = m.ghati;
+  const gh = Math.floor(g), gv = (g - gh) * 60;
+  $('#ghatiVal').textContent = gh + ' ghati ' + pad2(Math.floor(gv)) + ' pala';
+  $('#ghatiSub').textContent = 'from sunrise · 24 min each';
+}
+
+/* ---------------- scrubbing: grab, spin, momentum ----------------
+   `state.frac` is the position on the face, measured from sunrise (0) to the
+   next sunrise (1), which is exactly what the marker and the prahar arcs use.
+   Scrubbing sets a date inside the same sunrise-to-sunrise cycle. */
+let dragging = false, lastAngle = 0, lastMoveT = 0, spinV = 0, rafSpin = 0;
+let faceFrac = 0;
+
+function dayCycle(){
+  /* the cycle for the moment being shown, so a scrub does not drift */
+  return state.cycle || RC.cycleAt(state.scrub || RC.placeNow(new Date()));
+}
+function scrubToFrac(f){
+  const cyc = dayCycle();
+  state.scrub = new Date(cyc.start.getTime() + clamp(f, 0, 0.99999) * (cyc.end - cyc.start));
+  state.pinned = null;
+  lastText = '';
+  lastRaga = null;
+}
+/* a spoke, or a point on the face, gives an hour of the clock; turn it into a
+   place in the sunrise-to-sunrise cycle the clock is showing */
+function scrubToHour(h){
+  const cyc = dayCycle();
+  const riseH = cyc.start.getUTCHours() + cyc.start.getUTCMinutes() / 60;
+  let offset = h - riseH;
+  if (offset < 0) offset += 24;
+  scrubToFrac(offset / 24);
+}
+function returnNow(){
+  state.scrub = null;
+  state.pinned = null;
+  state.preview = null;
+  lastText = '';
+  lastRaga = null;
+  updateSeason(RC.placeNow(new Date()));
+}
+
+function pointerAngle(clientX, clientY){
+  const box = svg.getBoundingClientRect();
+  const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+  return Math.atan2(clientY - cy, clientX - cx);
+}
+
+function bindScrub(){
+  const wrap = $('#chakraWrap');
+  wrap.tabIndex = 0;
+  wrap.setAttribute('role', 'slider');
+  wrap.setAttribute('aria-label', 'Turn the chakra to travel through the day');
+  wrap.setAttribute('aria-valuemin', '0');
+  wrap.setAttribute('aria-valuemax', '24');
+
+  const down = e => {
+    if (e.target.closest && e.target.closest('.rgl')) return;
+    const box = svg.getBoundingClientRect();
+    const r = Math.hypot(e.clientX - (box.left + box.width / 2), e.clientY - (box.top + box.height / 2));
+    dragging = true;
+    wrap.classList.add('grabbing');
+    wrap.setPointerCapture && wrap.setPointerCapture(e.pointerId);
+    const a = pointerAngle(e.clientX, e.clientY);
+    /* grabbing anywhere outside the nave takes the marker there at once */
+    if (r > box.width * 0.34) scrubToFrac(faceFracFromAngle(a));
+    lastAngle = a; lastMoveT = performance.now(); spinV = 0;
+    e.preventDefault();
+  };
+  const move = e => {
+    if (!dragging) return;
+    const a = pointerAngle(e.clientX, e.clientY);
+    let d = a - lastAngle;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    const dt = Math.max(8, performance.now() - lastMoveT);
+    spinV = (d / (Math.PI * 2)) / (dt / 1000);        // turns per second
+    lastAngle = a; lastMoveT = performance.now();
+    scrubToFrac(faceFrac + d / (Math.PI * 2));
+  };
+  const up = () => {
+    if (!dragging) return;
+    dragging = false;
+    wrap.classList.remove('grabbing');
+    const v = clamp(spinV, -3, 3);
+    if (Math.abs(v) > 0.25) coast(v);
+    spinV = 0;
+  };
+  wrap.addEventListener('pointerdown', down);
+  wrap.addEventListener('pointermove', move);
+  wrap.addEventListener('pointerup', up);
+  wrap.addEventListener('pointercancel', up);
+  wrap.addEventListener('pointerleave', up);
+  wrap.addEventListener('keydown', e => {
+    const step = 1 / 48;                              // half an hour of the face
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp'){ scrubToFrac(faceFrac + step); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown'){ scrubToFrac(faceFrac - step); e.preventDefault(); }
+    else if (e.key === 'Escape'){ returnNow(); }
+  });
+}
+
+/* the face's top is midnight and it runs clockwise, so a pointer at angle a
+   marks the hour whose spoke it lies on */
+function faceFracFromAngle(a){
+  let h = (((a + Math.PI / 2) / (Math.PI * 2)) % 1 + 1) % 1 * 24;
+  const cyc = dayCycle();
+  const riseH = cyc.start.getUTCHours() + cyc.start.getUTCMinutes() / 60;
+  let offset = h - riseH;
+  if (offset < 0) offset += 24;
+  return offset / 24;
+}
+
+/* momentum: ease the wheel to rest, and let the nave turn with it */
+function coast(v0){
+  let v = v0;
+  let prev = performance.now();
+  const step = now => {
+    const dt = Math.min(64, now - prev) / 1000;
+    prev = now;
+    if (!dragging){
+      scrubToFrac(faceFrac + v * dt);
+      v *= Math.pow(0.05, dt);
+      RC.Chakra.spin(svg, v * 30);
+      if (Math.abs(v) > 0.01) { rafSpin = requestAnimationFrame(step); }
+      else { RC.Chakra.spin(svg, 0); rafSpin = 0; }
+    }
+  };
+  if (rafSpin) cancelAnimationFrame(rafSpin);
+  rafSpin = requestAnimationFrame(step);
+}
+
+/* hovering a raga on the rim previews its name and mood in the nave;
+   a click or a tap travels to the middle of that watch */
+function bindRim(){
+  svg.addEventListener('pointerover', e => {
+    const g = e.target.closest && e.target.closest('.rgl');
+    if (!g || state.preview === g.dataset.raga) return;
+    state.preview = g.dataset.raga;
+    state.previewPrahar = +g.dataset.i + 1;
+    $$('#praharLabels .rgl').forEach(el => el.classList.toggle('hot', el === g));
+    presentRaga(state.preview);
+    lastText = '';
+  });
+  svg.addEventListener('pointerout', e => {
+    const g = e.target.closest && e.target.closest('.rgl');
+    if (!g) return;
+    state.preview = null;
+    $$('#praharLabels .rgl').forEach(el => el.classList.remove('hot'));
+    lastText = ''; lastRaga = null;
+  });
+  const goToWatch = i => {
+    const { b } = RC.cycleBounds(dayCycle());
+    scrubToFrac((b[i] + b[i + 1]) / 2);
+  };
+  svg.addEventListener('click', e => {
+    const g = e.target.closest && e.target.closest('.rgl');
+    if (g) { goToWatch(+g.dataset.i); return; }
+    const hit = e.target.closest && e.target.closest('.hour-hit');
+    if (hit) { scrubToHour(+hit.dataset.hour); }
+  });
+  svg.addEventListener('keydown', e => {
+    const g = e.target.closest && e.target.closest('.rgl');
+    if (!g) return;
+    if (e.key === 'Enter' || e.key === ' '){ goToWatch(+g.dataset.i); e.preventDefault(); }
+  });
+}
+
+/* ---------------- parallax ---------------- */
+function bindParallax(){
+  const onMove = (x, y) => {
+    if (reduceMQ.matches) return;
+    RC.setParallax((x / window.innerWidth) * 2 - 1, (y / window.innerHeight) * 2 - 1);
+  };
+  window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY), { passive: true });
+  window.addEventListener('deviceorientation', e => {
+    if (reduceMQ.matches || e.gamma == null) return;
+    RC.setParallax(clamp(e.gamma / 45, -1, 1), clamp((e.beta - 45) / 45, -1, 1));
+  }, { passive: true });
+}
+
+/* ---------------- sound wiring ---------------- */
+function setDrone(on){
+  const b = $('#droneBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.lastChild.nodeValue = on ? 'On' : 'Off';
+  if (!state.started) return;
+  on ? Audio.startDrone() : Audio.stopDrone();
+}
+function setTabla(on){
+  const b = $('#tablaBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.lastChild.nodeValue = on ? 'On' : 'Off';
+  if (!state.started) return;
+  if (on) Audio.startTabla(beatHit); else Audio.stopTabla();
+}
+function beatHit(b){
+  $$('#beats .beat').forEach((el, i) => el.classList.toggle('hit', i === b));
+  const label = b === 0 ? 'Sam' : b === 8 ? 'Khali' : pad2(b + 1);
+  $('#beatVal').textContent = label;
+}
+
+/* ---------------- toast ---------------- */
+let toastT = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------------- persistence ---------------- */
+function save(){
+  try {
+    localStorage.setItem('ragaClock', JSON.stringify({
+      lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
+      tonic: state.tonic, volume: state.volume
+    }));
+  } catch (e) {}
+}
+function load(){
+  try {
+    const raw = localStorage.getItem('ragaClock');
+    if (!raw) return;
+    const o = JSON.parse(raw);
+    if (typeof o.lat === 'number' && typeof o.lon === 'number'){
+      state.lat = o.lat; state.lon = o.lon;
+      state.place = o.place || 'Custom';
+      state.custom = !!o.custom;
+      state.tz = o.tz || null;
+    }
+    if (typeof o.tonic === 'number') state.tonic = o.tonic;
+    if (typeof o.volume === 'number') state.volume = o.volume;
+  } catch (e) {}
+}
+
+/* ---------------- place ---------------- */
+function buildPlaces(){
+  const list = $('#placeList');
+  list.innerHTML = CITIES.map(c =>
+    '<button data-name="' + c.name + '" data-lat="' + c.lat + '" data-lon="' + c.lon +
+    '" data-tz="' + c.tz + '">' + c.name + '</button>'
+  ).join('');
+  $$('button', list).forEach(b => {
+    b.addEventListener('click', () => {
+      state.lat = +b.dataset.lat; state.lon = +b.dataset.lon;
+      state.tz = b.dataset.tz || null;
+      state.place = b.dataset.name; state.custom = false;
+      applyPlace(); closeAll();
+    });
+  });
+}
+function applyPlace(){
+  $('#placeLabel').textContent = state.place;
+  $('#latIn').value = state.lat;
+  $('#lonIn').value = state.lon;
+  const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
+  $('#footPlace').textContent = state.place + ' · ' + Math.abs(state.lat).toFixed(2) + '°' + ns +
+                                ' ' + Math.abs(state.lon).toFixed(2) + '°' + ew;
+  $$('#placeList button').forEach(b => b.classList.toggle('sel', b.dataset.name === state.place));
+  lastText = ''; seasonShown = null; paletteKey = '';
+  save();
+}
+
+/* ---------------- sheets ---------------- */
+function openSheet(id){
+  const s = $('#' + id);
+  s.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  const f = s.querySelector('button, input');
+  if (f) setTimeout(() => f.focus({ preventScroll: true }), 60);
+}
+function closeAll(){
+  $$('.sheet.open').forEach(s => s.classList.remove('open'));
+  document.body.style.overflow = '';
+}
+function bindSheets(){
+  $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
+  $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+  $('#aboutBtn').addEventListener('click', () => openSheet('aboutSheet'));
+  $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
+  $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
+}
+
+/* ---------------- share card ---------------- */
+const CARD_W = 1080, CARD_H = 1440;
+let cardBlobURL = null, cardBlob = null;
+
+function prepareShare(){
+  const d = state.scrub || RC.placeNow(new Date());
+  $('#dateIn').value = d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  $('#timeIn').value = pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
+  if ($('#findResult').hidden){
+    $('#findResult').hidden = false;
+    drawCard(d);
+  }
+}
+
+function drawCard(date){
+  const cv = $('#cardCanvas');
+  const c = cv.getContext('2d');
+  const cyc = RC.cycleAt(date);
+  const frac = RC.fracOf(date, cyc);
+  const { b } = RC.cycleBounds(cyc);
+  const prahar = RC.praharAt(frac, b);
+  const key = state.pinned || PRAHAR_RAGAS[prahar][0];
+  const r = RAGAS[key];
+  const i = prahar - 1;
+  const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
+  const p = RC.paletteAt((i + within) / 8);
+  const chrome = RC.chromeAt((i + within) / 8);
+  const rgba = (s, a) => s.replace('rgb', 'rgba').replace(')', ',' + a + ')');
+
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, CARD_W, CARD_H);
+
+  const grad = c.createLinearGradient(0, 0, 0, CARD_H);
+  grad.addColorStop(0, p.A);
+  grad.addColorStop(0.62, p.B);
+  grad.addColorStop(1, p.C);
+  c.fillStyle = grad;
+  c.fillRect(0, 0, CARD_W, CARD_H);
+
+  const isDay = frac < b[4];
+  const ang = frac * Math.PI * 2 - Math.PI / 2;
+  const sx = CARD_W / 2 + Math.cos(ang) * 300, sy = CARD_H * 0.42 + Math.sin(ang) * 250;
+  const glow = c.createRadialGradient(sx, sy, 0, sx, sy, 280);
+  glow.addColorStop(0, rgba(p.F, 0.75));
+  glow.addColorStop(0.5, rgba(p.F, 0.14));
+  glow.addColorStop(1, rgba(p.F, 0));
+  c.fillStyle = glow;
+  c.beginPath(); c.arc(sx, sy, 280, 0, 6.2832); c.fill();
+  c.fillStyle = p.F;
+  c.beginPath(); c.arc(sx, sy, isDay ? 34 : 30, 0, 6.2832); c.fill();
+  if (!isDay){
+    c.globalCompositeOperation = 'destination-out';
+    c.beginPath(); c.arc(sx + 12, sy - 8, 26, 0, 6.2832); c.fill();
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  for (let l = 0; l < 3; l++){
+    c.beginPath();
+    c.moveTo(0, CARD_H);
+    const base = CARD_H * (0.56 + l * 0.07);
+    c.lineTo(0, base);
+    for (let x = 0; x <= CARD_W; x += 45){
+      const y = base - Math.sin(x / 180 + l * 2) * (34 - l * 8) - Math.cos(x / 90) * 8;
+      c.lineTo(x, y);
+    }
+    c.lineTo(CARD_W, CARD_H);
+    c.closePath();
+    c.fillStyle = l === 2 ? p.D : p.C;
+    c.globalAlpha = 0.55 + l * 0.18;
+    c.fill();
+  }
+  c.globalAlpha = 1;
+
+  c.fillStyle = p.E;
+  const cyps = [[140, 0.62, 130], [215, 0.6, 96], [930, 0.63, 118], [1000, 0.6, 88]];
+  cyps.forEach(([x, base, h]) => {
+    c.beginPath();
+    c.moveTo(x, CARD_H * base + 180);
+    c.quadraticCurveTo(x - 26, CARD_H * base, x, CARD_H * base - h);
+    c.quadraticCurveTo(x + 26, CARD_H * base, x, CARD_H * base + 180);
+    c.fill();
+  });
+
+  /* the frame: two rules and a bead course, as in the page */
+  c.strokeStyle = rgba(chrome.gold, 0.75); c.lineWidth = 3;
+  c.strokeRect(40, 40, CARD_W - 80, CARD_H - 80);
+  c.lineWidth = 1;
+  c.strokeStyle = rgba(chrome.gold, 0.4);
+  c.strokeRect(54, 54, CARD_W - 108, CARD_H - 108);
+  c.fillStyle = rgba(chrome.gold2, 0.55);
+  for (let k = 0; k < 60; k++){
+    const x = 54 + (CARD_W - 108) * (k / 59);
+    c.beginPath(); c.arc(x, 54, k % 5 === 0 ? 4 : 2.2, 0, 6.2832); c.fill();
+    c.beginPath(); c.arc(x, CARD_H - 54, k % 5 === 0 ? 4 : 2.2, 0, 6.2832); c.fill();
+  }
+
+  c.textAlign = 'center';
+  const ink = '#FCF3E2', gold = chrome.gold2, dim = '#DCCBB6';
+
+  c.fillStyle = gold;
+  c.font = '600 30px "Cormorant Garamond", Georgia, serif';
+  spaced(c, 'PRAHAR ' + roman(prahar) + ' · ' + PRAHAR_NAME[i].toUpperCase(), CARD_W / 2, 190, 8);
+
+  let y = 740;
+  c.fillStyle = ink;
+  c.font = '400 96px "Tiro Devanagari Hindi", serif';
+  c.fillText(r.dev, CARD_W / 2, y);
+  c.font = '400 62px "Noto Nastaliq Urdu", serif';
+  c.fillText(r.urd, CARD_W / 2, y + 102);
+  y += 250;
+  c.fillStyle = gold;
+  c.font = '500 52px "Cormorant Garamond", Georgia, serif';
+  spaced(c, r.en.toUpperCase(), CARD_W / 2, y, 6);
+
+  y += 56;
+  c.fillStyle = dim;
+  c.font = 'italic 300 30px "Cormorant Garamond", Georgia, serif';
+  c.fillText(r.mood, CARD_W / 2, y);
+
+  /* the aroha, stacked as on the page */
+  const toks = RC.seq(r.aroha).slice(0, 8);
+  const n = toks.length;
+  const step = Math.min(88, (CARD_W - 280) / n);
+  const x0 = CARD_W / 2 - (n - 1) * step / 2;
+  y += 78;
+  toks.forEach((tk, k) => {
+    const pk = RC.parseTok(tk.replace('~', ''));
+    const d = pk.def;
+    const x = x0 + k * step;
+    c.fillStyle = gold;
+    c.font = '400 30px "Tiro Devanagari Hindi", serif';
+    c.fillText(d.dev, x, y);
+    c.fillStyle = ink;
+    c.globalAlpha = .8;
+    c.font = '400 26px "Noto Nastaliq Urdu", serif';
+    c.fillText(d.urd, x, y + 38);
+    c.globalAlpha = .72;
+    c.font = '300 19px "Cormorant Garamond", Georgia, serif';
+    spaced(c, d.en.toUpperCase(), x, y + 68, 2);
+    c.globalAlpha = 1;
+    if (d.mark === 'flat'){
+      const w = c.measureText(d.en).width;
+      c.strokeStyle = gold; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x - w / 2 - 2, y + 74); c.lineTo(x + w / 2 + 2, y + 74); c.stroke();
+    }
+    if (d.mark === 'sharp'){
+      c.strokeStyle = gold; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x, y + 44); c.lineTo(x, y + 52); c.stroke();
+    }
+  });
+
+  c.fillStyle = gold;
+  c.globalAlpha = .9;
+  c.fillStyle = gold;
+  c.globalAlpha = .95;
+  c.font = '600 24px "Cormorant Garamond", Georgia, serif';
+  spaced(c, RC.hhmm(date) + ' · ' + state.place.toUpperCase(), CARD_W / 2, 1262, 6);
+  c.globalAlpha = .8;
+  c.font = '400 21px "Cormorant Garamond", Georgia, serif';
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dd = date.getUTCDate() + ' ' + months[date.getUTCMonth()] + ' ' + date.getUTCFullYear();
+  spaced(c, dd.toUpperCase(), CARD_W / 2, 1310, 4);
+  c.globalAlpha = .55;
+  c.font = '400 22px "Cormorant Garamond", Georgia, serif';
+  spaced(c, 'RAGA CLOCK', CARD_W / 2, 1360, 12);
+  c.globalAlpha = 1;
+
+  cv.toBlob(b => {
+    cardBlob = b;
+    if (cardBlobURL) URL.revokeObjectURL(cardBlobURL);
+    cardBlobURL = b ? URL.createObjectURL(b) : null;
+  }, 'image/png');
+}
+function spaced(c, text, x, y, ls){
+  const chars = Array.from(text);
+  const widths = chars.map(ch => c.measureText(ch).width);
+  const total = widths.reduce((a, b) => a + b, 0) + ls * (chars.length - 1);
+  let cx = x - total / 2;
+  const align = c.textAlign;
+  c.textAlign = 'left';
+  chars.forEach((ch, i) => { c.fillText(ch, cx, y); cx += widths[i] + ls; });
+  c.textAlign = align;
+}
+
+function computeShare(){
+  const dv = $('#dateIn').value, tv = $('#timeIn').value;
+  if (!dv || !tv){ toast('Choose a date and time'); return; }
+  const parts = dv.split('-').map(Number), tp = tv.split(':').map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], tp[0], tp[1] || 0, 0, 0));
+  if (isNaN(d.getTime())){ toast('That date looks wrong'); return; }
+  $('#findResult').hidden = false;
+  drawCard(d);
+  const cyc = RC.cycleAt(d);
+  const frac = RC.fracOf(d, cyc);
+  const { b } = RC.cycleBounds(cyc);
+  const pr = RC.praharAt(frac, b);
+  $('#findNote').textContent = RC.hhmm(d) + ' on that day in ' + state.place + ' fell in Prahar ' +
+    roman(pr) + ', ' + PRAHAR_NAME[pr - 1].toLowerCase() + '. Sunrise was ' + RC.hhmm(cyc.sunrise) +
+    ', sunset ' + RC.hhmm(cyc.sunset) + '.';
+  setTimeout(() => { const r = $('#findResult'); r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 120);
+}
+
+function downloadCard(){
+  if (!cardBlob){ toast('Card is still drawing'); return; }
+  const a = document.createElement('a');
+  a.href = cardBlobURL;
+  a.download = 'raga-clock-' + Date.now() + '.png';
+  document.body.appendChild(a); a.click(); a.remove();
+  toast('Saved');
+}
+async function copyCard(){
+  if (!cardBlob){ toast('Card is still drawing'); return; }
+  try {
+    if (!navigator.clipboard || !window.ClipboardItem) throw new Error('no clipboard');
+    await navigator.clipboard.write([ new ClipboardItem({ 'image/png': cardBlob }) ]);
+    toast('Copied');
+  } catch (e){
+    $('#findNote').textContent = 'Copying is blocked in this browser — long-press the image above to save it to your photos.';
+    toast('Long-press to save');
+  }
+}
+
+/* ---------------- controls ---------------- */
+function initTonic(){
+  const t = $('#tonicRange');
+  t.value = state.tonic;
+  $('#tonicVal').textContent = TONICS[state.tonic];
+  t.addEventListener('input', () => {
+    state.tonic = +t.value;
+    $('#tonicVal').textContent = TONICS[state.tonic];
+    save();
+    if (state.started) Audio.retuneDrone();
+  });
+}
+function initVolume(){
+  const v = $('#volRange');
+  v.value = Math.round(state.volume * 100);
+  $('#volVal').textContent = v.value;
+  v.addEventListener('input', () => {
+    $('#volVal').textContent = v.value;
+    Audio.setVolume(v.value / 100);
+    save();
+  });
+}
+function initTempo(){
+  const t = $('#tempoRange');
+  $('#tempoVal').textContent = t.value;
+  t.addEventListener('input', () => {
+    $('#tempoVal').textContent = t.value;
+    Audio.setTempo(+t.value);
+  });
+}
+function buildBeats(){
+  const box = $('#beats');
+  box.innerHTML = Array.from({ length: 16 }, (_, i) =>
+    '<span class="beat' + (i === 0 ? ' sam' : i === 8 ? ' khali' : '') + '"></span>').join('');
+}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  load();
+  RC.Chakra.build(svg);
+  buildKeys();
+  buildBeats();
+  buildPlaces();
+  applyPlace();
+  initTonic(); initVolume(); initTempo();
+  bindSheets(); bindScrub(); bindRim(); bindParallax();
+
+  $('#beginBtn').addEventListener('click', () => {
+    $('#overlay').classList.add('gone');
+    state.started = true;
+    Audio.init();
+    Audio.resume();
+    Audio.setVolume(state.volume);
+    if ($('#droneBtn').classList.contains('on')) Audio.startDrone();
+    if ($('#tablaBtn').classList.contains('on')) Audio.startTabla(beatHit);
+  });
+
+  /* some browsers keep the context suspended until a gesture; any touch wakes it */
+  document.addEventListener('pointerdown', () => { if (state.started) Audio.resume(); }, { passive: true });
+
+  $('#droneBtn').addEventListener('click', () => setDrone(!$('#droneBtn').classList.contains('on')));
+  $('#tablaBtn').addEventListener('click', () => setTabla(!$('#tablaBtn').classList.contains('on')));
+  $('#pakadBtn').addEventListener('click', () => {
+    if (!state.started){ $('#beginBtn').click(); return; }
+    const times = Audio.playPakad();
+    if (!times.length) return;
+    times.forEach(ev => {
+      const delay = Math.max(0, (ev.t - Audio.ctx.currentTime) * 1000);
+      setTimeout(() => flashKey(ev.semi), delay);
+    });
+  });
+  $('#pauseBtn').addEventListener('click', () => {
+    const btn = $('#pauseBtn');
+    const nowMuted = btn.getAttribute('aria-pressed') !== 'true';
+    btn.setAttribute('aria-pressed', nowMuted ? 'true' : 'false');
+    btn.classList.toggle('on', nowMuted);
+    if (nowMuted){ if (state.started) Audio.stopDrone(); setTabla(false); Audio.suspend(); }
+    else { Audio.wake(); if ($('#droneBtn').classList.contains('on') && state.started) Audio.startDrone(); }
+  });
+
+  $('#nowBtn').addEventListener('click', returnNow);
+  $('#seasonBtn').addEventListener('click', toggleSeason);
+
+  $('#geoBtn').addEventListener('click', () => {
+    if (!navigator.geolocation){ toast('No location in this browser'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+      state.lat = +pos.coords.latitude.toFixed(4);
+      state.lon = +pos.coords.longitude.toFixed(4);
+      state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
+      state.place = 'My location'; state.custom = true;
+      applyPlace(); closeAll(); toast('Sunrise set for your location');
+    }, () => toast('Location permission refused'), { timeout: 10000 });
+  });
+  $('#setCoordsBtn').addEventListener('click', () => {
+    const la = parseFloat($('#latIn').value), lo = parseFloat($('#lonIn').value);
+    if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180){ toast('Check those coordinates'); return; }
+    state.lat = la; state.lon = lo;
+    state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
+    state.place = Math.abs(la).toFixed(1) + '°, ' + Math.abs(lo).toFixed(1) + '°';
+    state.custom = true;
+    applyPlace(); closeAll();
+  });
+
+  $('#computeBtn').addEventListener('click', computeShare);
+  $('#downloadBtn').addEventListener('click', downloadCard);
+  $('#copyBtn').addEventListener('click', copyCard);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden){
+      Particle.stop();
+      if (raf){ cancelAnimationFrame(raf); raf = null; }
+      if (rafSpin){ cancelAnimationFrame(rafSpin); rafSpin = 0; }
+      Audio.suspend();
+    } else {
+      Audio.wake();
+      if (!raf) raf = requestAnimationFrame(frame);
+    }
+  });
+
+  window.addEventListener('resize', () => { lastRaga = null; }, { passive: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    lastText = '';
+    lastRaga = null;
+    /* the rim is measured against the real fonts, so redraw it once they land */
+    RC.Chakra.remeasure(svg);
+  });
+
+  raf = requestAnimationFrame(frame);
+}
+
+RC.app = { presentRaga, applyPalette };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+else boot();
+})(window.RC);
