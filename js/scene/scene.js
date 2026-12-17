@@ -6,18 +6,19 @@
    ============================================================ */
 import * as THREE from 'three';
 import { buildCity } from './city.js';
+import { buildSky } from './sky.js';
 
 const host = document.getElementById('stage');
 
 /* camera: fixed, elevated about 35 degrees, looking across the city to the river */
 export const VIEW = {
-  fov: 34,
+  fov: 38,
   near: 0.5,
   far: 900,
-  pos: new THREE.Vector3(-6.5, 27, 62),
-  look: new THREE.Vector3(-17, 3.4, -9),
-  drift: 0.55,          // metres the camera breathes from its rest
-  pointer: 1.6           // metres it leans with the pointer
+  pos: new THREE.Vector3(18, 34, 100),
+  look: new THREE.Vector3(-26, 2, -8),
+  drift: 0.7,            // metres the camera breathes from its rest
+  pointer: 1.8            // metres it leans with the pointer
 };
 
 const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -127,4 +128,4 @@ export function moveCamera(camera){
 }
 
 /* the scene is built as soon as this module (and its builders) have loaded */
-initWorld([buildCity]);
+initWorld([buildSky, buildCity]);

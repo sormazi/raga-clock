@@ -175,7 +175,7 @@ export function buildCity(ctx){
     const T = 0.7, Hh = W.h;
     const segs = [
       [W.x0, W.z0, W.x1, W.z0], [W.x1, W.z0, W.x1, W.z1], [W.x0, W.z1, W.x1, W.z1],
-      [W.x0, W.z1, W.x0, P.ghatPath.z1], [W.x0, P.ghatPath.z0, W.x0, W.z0]
+      [W.x0, P.ghat.z0, W.x0, W.z0], [W.x0, W.z1, W.x0, P.ghat.z1]
     ];
     const posts = [];
     segs.forEach(s => {
@@ -213,8 +213,8 @@ export function buildCity(ctx){
     /* square gate towers: corners, the west gate and the east gate */
     const towers = [
       [W.x0, W.z0], [W.x1, W.z0], [W.x0, W.z1], [W.x1, W.z1],
-      [W.x0, P.ghatPath.z1 + 3.2], [W.x0, P.ghatPath.z0 - 3.2], [W.x1, 34],
-      [(W.x0 + W.x1) / 2, W.z0], [W.x0, -34], [W.x0, 62]
+      [W.x0, P.ghat.z0 - 3.4], [W.x0, P.ghat.z1 + 3.4], [W.x1, 34],
+      [(W.x0 + W.x1) / 2, W.z0], [(W.x0 + W.x1) / 2, W.z1], [W.x1, -34]
     ];
     const tw = 4.6, th = 8.4;
     const towerMat = new THREE.MeshLambertMaterial({ map: mats.brick.map, color: '#c9a06a' });
@@ -390,6 +390,7 @@ export function buildCity(ctx){
     mesh.instanceMatrix.needsUpdate = true;
     group.add(mesh);
     ctx.lampWindow = wm;
+    (ctx.lampMats || (ctx.lampMats = [])).push(wm);
   }
 
   if (finials.length){
@@ -400,7 +401,7 @@ export function buildCity(ctx){
   }
 
   /* ---------- the bazaar street: cloth awnings and stalls ---------- */
-  bazaar(group, G, mats, gy, phone);
+  bazaar(group, G, mats, gy, phone, ctx);
   /* ---------- the plaza and the Mauryan pillar ---------- */
   plaza(group, G, mats, gy, phone);
   /* ---------- the torana gateway at the river steps ---------- */
@@ -410,20 +411,6 @@ export function buildCity(ctx){
   /* ---------- trees ---------- */
   trees(group, G, mats, gy, phone);
 
-  ctx.onTick.push(c => {
-    /* the lamp windows answer the hour: dim by day, lit and warm by dusk */
-    if (ctx.lampWindow && c.cyc){
-      const n = c.cyc;
-      const isDay = c.isDay;
-      const night = isDay ? 0 : 1;
-      const t = c.frac;
-      /* dusk and dawn windows glow too, at the edges of the day */
-      const glow = Math.max(night, isDay ? 0 : 0);
-      const col = new THREE.Color().setRGB(0.16 + 0.9 * glow, 0.10 + 0.62 * glow, 0.04 + 0.30 * glow);
-      if (t >= 0 && t < 0) col.setRGB(0, 0, 0);
-      ctx.lampWindow.color.copy(col);
-    }
-  });
 }
 
 /* is (x,z) beside one of the streets, facing it: for balconies and windows */
@@ -437,7 +424,7 @@ function nearStreet(x, z, pad, sx, sz){
 }
 
 /* ---------------- the bazaar ---------------- */
-function bazaar(group, G, mats, gy, phone){
+function bazaar(group, G, mats, gy, phone, ctx){
   const P = PLAN, B = P.bazaar;
   const row = [];
   const z0 = B.z0 + 4, z1 = B.z1 - 4;
@@ -495,7 +482,9 @@ function bazaar(group, G, mats, gy, phone){
     }
   }
   const lp = inst(G.lampPost, mats.timber, lampPosts.length, false, false);
-  const lh = inst(G.lampHead, new THREE.MeshBasicMaterial({ color: '#ffcf7a' }), lampPosts.length, false, false);
+  const lampMat = new THREE.MeshBasicMaterial({ color: '#ffcf7a' });
+  (g0 => { if (g0) g0.push(lampMat); })(ctx.lampMats || (ctx.lampMats = []));
+  const lh = inst(G.lampHead, lampMat, lampPosts.length, false, false);
   lampPosts.forEach((p, i) => {
     put(lp, i, p[0], gy, p[1], 1, 3.5, 1);
     put(lh, i, p[0], gy + 3.75, p[1], 1, 1, 1);
