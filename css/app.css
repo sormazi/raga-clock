@@ -163,10 +163,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-v
 .clock-panel .rail{position:relative;z-index:1;margin:0 10px}
 .chakra-wrap{position:relative;width:min(100% - 28px,58vh,560px);aspect-ratio:1;
   margin:clamp(10px,2vh,20px) auto clamp(8px,1.4vh,16px);display:grid;place-items:center;
-  touch-action:none;cursor:grab;outline-offset:6px}
+  touch-action:pan-y;cursor:grab;outline-offset:6px}
 .chakra-wrap.grabbing{cursor:grabbing}
 #chakra{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;
-  touch-action:none;-webkit-user-select:none;user-select:none}
+  touch-action:pan-y;-webkit-user-select:none;user-select:none}
 #chakra text{-webkit-user-select:none;user-select:none}
 
 /* strokes: gold leaf over stone, with a dark pass underneath for carving */
@@ -850,3 +850,8 @@ body.city-view{overflow:hidden;touch-action:none}
 @media (prefers-reduced-motion:reduce){
   .app > *:not(.scene-window), body.city-view .app > *:not(.scene-window){transition:none}
 }
+
+/* the dial has caught a touch: a soft gold ring says so */
+.chakra-wrap.held:after{content:'';position:absolute;inset:-1.5%;border-radius:50%;pointer-events:none;
+  box-shadow:0 0 0 3px rgba(var(--goldRGB),.55), 0 0 34px rgba(var(--goldRGB),.35);animation:heldIn .25s ease-out}
+@keyframes heldIn{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
