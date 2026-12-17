@@ -895,6 +895,7 @@ function boot(){
 }
 
 RC.app = { presentRaga, applyPalette };
+RC.showShrineCard = () => openSheet('shrineSheet');
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 })(window.RC);

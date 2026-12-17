@@ -27,6 +27,7 @@ export const PLAN = {
   shrine: { x0: -44, x1: -25, z0: 27, z1: 47 },
   plaza: { x: 38, z: 34, r: 12 },
   torana: { x: -42, z: 12, half: 6.4 },
+  shrineSite: { x: -49.9, z: 26 },   // the shrine of Saraswati, on the landing at the water's edge
   ghat: { x0: -52, x1: -44, z0: -74, z1: 78 }
 };
 
@@ -111,8 +112,22 @@ function buildGeometry(){
 }
 
 /* ---------------- where a building may stand ---------------- */
+/* The sight line from the camera (VIEW.pos in scene.js) down to the shrine at
+   the water's edge. Nothing tall may stand in it, so the shrine, the ghat and
+   the river stay in view. Toward the camera, metres along the line. */
+const SIGHT = { dx: 0.66, dz: 0.75, len: 52, half: 4.6, spread: 0.04 };
+function inSight(x, z, w, d){
+  const X = PLAN.shrineSite.x, Z = PLAN.shrineSite.z;
+  const px = x - X, pz = z - Z;
+  const s = px * SIGHT.dx + pz * SIGHT.dz;
+  if (s < -10 || s > SIGHT.len) return false;
+  const l = Math.abs(-px * SIGHT.dz + pz * SIGHT.dx);
+  return l - Math.max(w, d) / 2 < SIGHT.half + Math.max(0, s) * SIGHT.spread;
+}
+
 function blocked(x, z, w, d){
   const P = PLAN;
+  if (inSight(x, z, w, d)) return true;
   const R_ = [...P.lanes, P.ghatPath, P.bazaar, P.shrine];
   for (const r of R_){
     if (x + w / 2 > r.x0 - 0.9 && x - w / 2 < r.x1 + 0.9 &&
@@ -617,13 +632,17 @@ function trees(group, G, mats, gy, phone){
   const along = phone ? 8 : 16;
   for (let i = 0; i < along; i++){
     const z = -72 + i * (144 / along) + R(-2, 2);
-    spots.push([P.bank - 0.9 + R(-0.3, 0.3), z, R(3.2, 5.4)]);
-    if (i % 2 === 0) spots.push([P.bank + R(1.6, 3.4), z + R(-1.4, 1.4), R(2.8, 4.2)]);
+    const x1 = P.bank - 0.9 + R(-0.3, 0.3);
+    if (!inSight(x1, z, 5, 5)) spots.push([x1, z, R(3.2, 5.4)]);
+    if (i % 2 === 0){
+      const x2 = P.bank + R(1.6, 3.4), z2 = z + R(-1.4, 1.4);
+      if (!inSight(x2, z2, 5, 5)) spots.push([x2, z2, R(2.8, 4.2)]);
+    }
   }
   const extra = phone ? 8 : 22;
   for (let i = 0; i < extra; i++){
     const x = R(P.walls.x0 + 3, P.walls.x1 - 3), z = R(P.walls.z0 + 3, P.walls.z1 - 3);
-    if (blocked(x, z, 2.4, 2.4)) continue;
+    if (blocked(x, z, 2.4, 2.4) || inSight(x, z, 5, 5)) continue;
     if (nearStreet(x, z, 1.2)) continue;
     spots.push([x, z, R(2.6, 4.6)]);
   }
