@@ -156,3 +156,14 @@ Worth doing next:
 3. City animals are blocky at close range; they are made for the aerial view and are not seen from the close view.
 4. `scene.js` imports `city.js` without a version query, so returning visitors may keep an old city for up to ten minutes (Pages' cache); every other script carries `?v=`.
 5. Not heard: the console's sounds were scheduled through `RC.Settings` and checked in state, but the headless browser keeps the AudioContext suspended, so the tanpura, tabla and pakad were not listened to.
+
+## Part F (the far world and a busier city, Claude)
+
+- **Feature 11, the far world.** New `js/scene/distance.js` (`buildDistance`, last in `initWorld`). `city.js` exports `LONG` (x0 −950, x1 1720, `sonX` −1110) and `SHARED` (its materials and house tints). The walled city now runs on along the river: the part built in detail is its inner city (its side walls and moats stay, as the inner city's own), the river wall and its towers (every 42 m) run from x −950 to 1720, the back wall runs the whole length, and a west wall stands on the bank of the Son; the quay and bank are as long, with six more flights of ghats. `distance.js` adds, all instanced or single meshes (about 12 draw calls):
+  - the long city's wards east and west of the inner city: a paved ground, houses laid out on the same block grid (about 2,700 desktop, fewer and only to x 1200 on phones) with roofs, open squares with trees; their facade shader picks each house's lit windows from `gl_InstanceID`, so the night mask matches the inner city's;
+  - the Son, coming in from the south-west on a curve to meet the Ganga west of the city, between broad sandbanks (two ribbons, held above the plain with `polygonOffset`), and a sandbar at the confluence; it falls to the Ganga's level only at the mouth;
+  - December fields behind the moat and beside the river past both ends: a painted patchwork (`fieldsTex`: mustard in flower, young wheat and gram, fallow), with bunds, furrows, irrigation channels and a cart track, tiled every 1.1 km;
+  - about 70 villages of mud huts under thatch (and hamlets along the river beyond the city), each with a few trees; about 110 mango and jamun groves; palms along the Son and the Ganga;
+  - the Rajgir hills, low rounded ridges 2 km to the south (exaggerated so they read at all), blue-grey in the haze by day and a dark line at night;
+  - the haze: a sphere round the camera in the fog colour of the hour, opaque below the horizon and gone about 6° up, so the land runs into the sky with no seam (`renderOrder` 5, drawn after the night and day domes). The outer land plane was lowered 0.4 m so the fields never fight it in depth.
+  - Tested: aerial view at 06:30, 13:00, 16:30, 00:00 (1440×900, 390×844), close views at 13:00 (1280×800, 375×667); console clean. The confluence lies west of the default aerial frame; it shows from the phone's tall pose and with `RC3D.look`.

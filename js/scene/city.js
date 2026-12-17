@@ -40,6 +40,11 @@ export const PLAN = {
    paths {ax:'x'|'z', c, a, b} (ax 'x' runs along x at z = c, from x = a to b),
    markets [{x, z, w, d}], gardens [{x, z, w, d}] */
 export const LIFE = { paths: [], markets: [], gardens: [] };
+/* the long city: the walled city runs on along the river, east to the haze
+   and west to the bank of the Son (the part built in detail is its inner city) */
+export const LONG = { x0: -950, x1: 1720, sonX: -1110 };
+/* materials shared with the far city (distance.js), filled in by buildCity */
+export const SHARED = {};
 const MARKETS = [[-230, -160, 18, 13], [180, -300, 17, 13], [-80, -150, 15, 11]];
 
 /* ---------------- textures, all painted here ---------------- */
@@ -314,7 +319,7 @@ export function buildCity(ctx){
         totalEmissiveRadiance *= lit * fl;
       }`);
   };
-  M.quay.map.repeat.set(60, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(400, 240);
+  M.quay.map.repeat.set(140, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(400, 240);
   const awnings = [stripeTex('#d9822b', '#f4e4c2'), stripeTex('#a8302c', '#f1dcc0'), stripeTex('#2f4f8f', '#efe3c9'), stripeTex('#c99a2a', '#7a2a1c')]
     .map(t => new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
 
@@ -347,11 +352,11 @@ export function buildCity(ctx){
 
   /* ---------- ground: the far land, the river bank and the quay ---------- */
   const land = new THREE.Mesh(new THREE.PlaneGeometry(7000, 4200), M.land);
-  land.rotation.x = -Math.PI / 2; land.position.set(0, P.quay.y - 0.02, P.quay.z1 - 2090);
+  land.rotation.x = -Math.PI / 2; land.position.set(0, P.quay.y - 0.4, P.quay.z1 - 2090);
   land.receiveShadow = true;
   scene.add(land);
-  const quay = new THREE.Mesh(new THREE.PlaneGeometry(1200, P.quay.z0 - P.quay.z1), M.quay);
-  quay.rotation.x = -Math.PI / 2; quay.position.set(0, P.quay.y, (P.quay.z0 + P.quay.z1) / 2);
+  const quay = new THREE.Mesh(new THREE.PlaneGeometry(LONG.x1 - LONG.x0 + 30, P.quay.z0 - P.quay.z1), M.quay);
+  quay.rotation.x = -Math.PI / 2; quay.position.set((LONG.x0 + LONG.x1) / 2, P.quay.y, (P.quay.z0 + P.quay.z1) / 2);
   quay.receiveShadow = true;
   scene.add(quay);
   /* the earthen bank either side of the ghats: a slope from the water up to the quay */
@@ -363,7 +368,7 @@ export function buildCity(ctx){
       g.rotateY(-Math.PI / 2); g.translate(x1, 0, P.water);
       const m = new THREE.Mesh(g, M.bank); m.receiveShadow = true; scene.add(m);
     };
-    mk(-600, P.ghat.x0); mk(P.ghat.x1, 600);
+    mk(LONG.x0 - 15, P.ghat.x0); mk(P.ghat.x1, 2400); mk(-3000, LONG.sonX - 190);
   }
 
   /* ---------- the ghats ---------- */
@@ -420,7 +425,7 @@ export function buildCity(ctx){
 
   /* ---------- the wall: battered stone plinth, sal-wood palisade, buttresses, eaves ---------- */
   const W = P.wall;
-  const runs = [[-560, P.gate.x - P.gate.half], [P.gate.x + P.gate.half, 560]];
+  const runs = [[LONG.x0, P.gate.x - P.gate.half], [P.gate.x + P.gate.half, LONG.x1]];
   for (const [x0, x1] of runs){
     const len = x1 - x0, cx = (x0 + x1) / 2;
     /* the plinth: a trapezoid prism, wider at its foot */
@@ -466,7 +471,10 @@ export function buildCity(ctx){
 
   /* ---------- watchtowers ---------- */
   const torches = [];
-  for (const x of [-170, -128, -88, -54, 4, 44, 86, 128, 170]){
+  const riverTowers = [-170, -128, -88, -54, 4, 44, 86, 128, 170];
+  for (let x = 212; x < LONG.x1 - 10; x += 42) riverTowers.push(x);
+  for (let x = -212; x > LONG.x0 + 10; x -= 42) riverTowers.push(x);
+  for (const x of riverTowers){
     const z = W.z, top = 19.5;
     add('wood', T(box(5.2, top - W.base, 5.2, 2.6, 3), x, (top + W.base) / 2, z), col('#9c714b'));
     /* the open gallery with its lattice */
@@ -938,7 +946,8 @@ export function buildCity(ctx){
     scene.add(moat);
   }
   wallRun(CITY.x0, P.wall.z, CITY.x0, CITY.z1, 229);     // the west gate, z ≈ −300
-  wallRun(CITY.x0, CITY.z1, CITY.x1, CITY.z1);
+  wallRun(LONG.x0, CITY.z1, LONG.x1, CITY.z1);            // the back wall of the long city
+  wallRun(LONG.x0, P.wall.z, LONG.x0, CITY.z1);            // its west wall, on the bank of the Son
   wallRun(CITY.x1, CITY.z1, CITY.x1, P.wall.z, 150);     // the east gate, z ≈ −250
 
   /* ---------- the Kukkutarama (Ashokarama) ----------
@@ -1246,7 +1255,7 @@ export function buildCity(ctx){
   {
     const y0 = P.quay.y;
     /* two more flights of stepped ghats along the bank */
-    for (const [gx0, gx1] of [[-152, -112], [84, 124]]){
+    for (const [gx0, gx1] of [[-152, -112], [84, 124], [-430, -396], [330, 366], [560, 600], [840, 872], [1180, 1212], [-760, -730]]){
       const n = P.ghat.steps, rise = P.ghat.top / n, run = P.ghat.depth / n, w = gx1 - gx0;
       for (let i = 0; i < n; i++){
         const y = (i + 1) * rise;
@@ -1399,6 +1408,7 @@ export function buildCity(ctx){
     LIFE.paths.push({ ax: 'x', c: P.stupa.z + 40, a: P.stupa.x - 40, b: P.stupa.x + 40 });
   }
 
+  SHARED.M = M; SHARED.tints = tints;
   /* ---------- merge, one mesh per material ---------- */
   awnG.forEach((list, i) => {
     if (!list.length) return;
