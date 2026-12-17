@@ -250,16 +250,16 @@ export function buildShrine(ctx){
   tail.position.set(-0.66, 0.36, 0); tail.rotation.z = Math.PI / 2 + 0.35;
   swan.add(tail);
   const neckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.48, 0.36, 0), new THREE.Vector3(0.78, 0.72, 0),
+    new THREE.Vector3(0.32, 0.4, 0), new THREE.Vector3(0.74, 0.74, 0),
     new THREE.Vector3(0.82, 1.12, 0), new THREE.Vector3(0.66, 1.42, 0),
     new THREE.Vector3(0.86, 1.56, 0)
   ]);
-  swan.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 14, 0.062, 6, false), swanMat));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), swanMat);
-  head.position.set(0.88, 1.57, 0);
+  swan.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 14, 0.085, 6, false), swanMat));
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), swanMat);
+  head.position.set(0.89, 1.57, 0);
   swan.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.2, 6), beakMat);
-  beak.position.set(1.02, 1.54, 0); beak.rotation.z = -Math.PI / 2 - 0.25;
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 6), beakMat);
+  beak.position.set(1.04, 1.54, 0); beak.rotation.z = -Math.PI / 2 - 0.25;
   swan.add(beak);
   swan.scale.setScalar(1.7);
   swan.traverse(o => { if (o.isMesh){ o.castShadow = !phone; o.receiveShadow = true; } });

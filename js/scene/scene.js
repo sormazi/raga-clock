@@ -9,6 +9,7 @@ import { buildCity } from './city.js';
 import { buildSky } from './sky.js';
 import { buildWater } from './water.js';
 import { buildShrine } from './shrine.js';
+import { buildPeople } from './people.js';
 
 const host = document.getElementById('stage');
 
@@ -130,4 +131,4 @@ export function moveCamera(camera){
 }
 
 /* the scene is built as soon as this module (and its builders) have loaded */
-initWorld([buildSky, buildWater, buildCity, buildShrine]);
+initWorld([buildSky, buildWater, buildCity, buildShrine, buildPeople]);
