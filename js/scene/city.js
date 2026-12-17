@@ -107,6 +107,26 @@ function facadeTextures(){
   return { map: paint(false), glow: paint(true) };
 }
 
+/* sal-wood planking: horizontal boards with dark seams, grain and iron pins */
+function plankTex(){
+  return canvasTex(256, (c, S) => {
+    const r = rng(31);
+    c.fillStyle = '#7a5434'; c.fillRect(0, 0, S, S);
+    const n = 8, bh = S / n;
+    for (let i = 0; i < n; i++){
+      const y = i * bh, tone = 0.82 + r() * 0.3;
+      c.fillStyle = 'rgb(' + Math.round(118 * tone) + ',' + Math.round(82 * tone) + ',' + Math.round(52 * tone) + ')';
+      c.fillRect(0, y + 1, S, bh - 2);
+      c.strokeStyle = 'rgba(40,24,12,0.35)'; c.lineWidth = 1;
+      for (let k = 0; k < 5; k++){ const yy = y + 4 + r() * (bh - 8); c.beginPath(); c.moveTo(0, yy); c.bezierCurveTo(S * 0.3, yy + r() * 3 - 1.5, S * 0.7, yy + r() * 3 - 1.5, S, yy); c.stroke(); }
+      c.fillStyle = '#2a190c'; c.fillRect(0, y, S, 2);
+      const jx = r() * S; c.fillRect(jx, y, 2, bh);
+    }
+    c.fillStyle = '#3a2a1c';
+    for (let x = 16; x < S; x += 64) for (let i = 0; i < n; i++){ c.beginPath(); c.arc(x, i * bh + bh / 2, 2.2, 0, 6.283); c.fill(); }
+  });
+}
+
 /* terracotta tiles: courses of half-round tiles, warm and uneven */
 function tileTex(){
   return canvasTex(256, (c, s) => {
@@ -256,6 +276,7 @@ export function buildCity(ctx){
     plaster: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     tile: new THREE.MeshStandardMaterial({ map: tileTex(), vertexColors: true, roughness: 0.78 }),
     wood: new THREE.MeshStandardMaterial({ map: woodTex('#6a4528', '#3a2412'), vertexColors: true, roughness: 0.82 }),
+    plank: new THREE.MeshStandardMaterial({ map: plankTex(), vertexColors: true, roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ map: stoneTex(), vertexColors: true, roughness: 0.86 }),
     white: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.7, vertexColors: true }),
     quay: new THREE.MeshStandardMaterial({ map: groundTex('#b59c74', ['#cdb48a', '#8f7652', '#a68a62']), roughness: 0.95 }),
@@ -399,8 +420,10 @@ export function buildCity(ctx){
     const ps = new THREE.Shape([new THREE.Vector2(-2.6, 0), new THREE.Vector2(2.2, 0), new THREE.Vector2(1.3, W.base - P.quay.y), new THREE.Vector2(-1.6, W.base - P.quay.y)]);
     const pe = extrude(ps, len, 0.5);
     for (const g of [pe.caps, pe.sides]){ g.rotateY(Math.PI / 2); g.translate(x0, P.quay.y, W.z); add('stone', g, col('#e0ceb0')); }
-    /* the palisade */
-    add('wood', T(box(len, W.top - W.base, 1.6, 2.6, W.top - W.base), cx, (W.base + W.top) / 2, W.z), col('#a87a52'));
+    /* the palisade: two rows of planked sal-wood, the inner row lower, a walk between */
+    add('plank', T(box(len, W.top - W.base, 0.9, 3, 3), cx, (W.base + W.top) / 2, W.z + 0.35), col('#e2c9a8'));
+    add('plank', T(box(len, W.top - W.base - 1.6, 0.8, 3, 3), cx, (W.base + W.top - 1.6) / 2, W.z - 1.9), col('#d2b896'));
+    add('wood', T(box(len, 0.3, 2.2, 3, 1), cx, W.top - 1.7, W.z - 0.8), col('#5e3c22'));
     /* horizontal planking bands */
     for (const y of [W.base + 1.6, W.base + 4.6]) add('wood', T(box(len, 0.35, 1.9, 3, 1), cx, y, W.z + 0.1), col('#6e4a2c'));
     /* angled raker buttresses */
@@ -815,35 +838,95 @@ export function buildCity(ctx){
   }
 
   /* ---------- the palisade on the other three sides, with towers and a moat ---------- */
-  function wallRun(x0, z0, x1, z1){
+  /* a run of palisade: a battered stone plinth, two rows of planked sal-wood
+     with a walk between, raker buttresses outside, attalakas every 42 m with
+     arrow slits, a lattice gallery, a chaitya roof and every other one a banner;
+     an optional gate (at `gateAt` metres along) with a timber bridge over the moat */
+  function wallRun(x0, z0, x1, z1, gateAt){
     const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, hgt = P.wall.top - P.wall.base;
-    const put = (k, g, c) => { g.rotateY(-ang); g.translate(mx, 0, mz); add(k, g, c); };
-    put('stone', box(len, P.wall.base - P.quay.y, 4.2, 4, 2).translate(0, (P.wall.base + P.quay.y) / 2, 0), col('#e0ceb0'));
-    put('wood', box(len, hgt, 1.6, 2.6, hgt).translate(0, (P.wall.base + P.wall.top) / 2, 0), col('#a87a52'));
-    const es = new THREE.Shape([new THREE.Vector2(-1.4, 0), new THREE.Vector2(1.4, 0), new THREE.Vector2(0, 0.9)]);
-    const ee = extrude(es, len, 0.5);
-    ee.sides.translate(0, 0, -len / 2); ee.sides.rotateY(Math.PI / 2); ee.sides.translate(0, P.wall.top, 0);
-    put('tile', ee.sides, WHITE);
+    const nx = -Math.sin(ang), nz = Math.cos(ang);
+    const czc = (P.wall.z + CITY.z1) / 2;
+    const mx0 = (x0 + x1) / 2, mz0 = (z0 + z1) / 2;
+    const out = Math.sign(nx * mx0 + nz * (mz0 - czc)) || 1;    // the side away from the city's middle
+    const at = t => [x0 + Math.cos(ang) * t, z0 + Math.sin(ang) * t];
+    const hgt = P.wall.top - P.wall.base, ph = P.wall.base - P.quay.y;
+    const GW = 9;
+    const pieces = gateAt ? [[0, gateAt - GW / 2], [gateAt + GW / 2, len]] : [[0, len]];
+    for (const [t0, t1] of pieces){
+      const L = t1 - t0, [mx, mz] = at((t0 + t1) / 2);
+      const put = (k, g, c) => { g.rotateY(-ang); g.translate(mx, 0, mz); add(k, g, c); };
+      /* the battered plinth: wider at its foot, on the moat side */
+      const ps = new THREE.Shape([new THREE.Vector2(-3, 0), new THREE.Vector2(2.4, 0), new THREE.Vector2(1.5, ph), new THREE.Vector2(-1.8, ph)]);
+      const pe = extrude(ps, L, 0.5);
+      for (const g of [pe.caps, pe.sides]){
+        g.translate(0, 0, -L / 2); g.rotateY(Math.PI / 2);
+        if (out < 0) g.scale(1, 1, -1);
+        g.translate(0, P.quay.y, 0); put('stone', g, col('#e0ceb0'));
+      }
+      put('plank', box(L, hgt, 0.9, 3, 3).translate(0, P.wall.base + hgt / 2, out * 0.35), col('#e2c9a8'));
+      put('plank', box(L, hgt - 1.6, 0.8, 3, 3).translate(0, P.wall.base + (hgt - 1.6) / 2, -out * 1.9), col('#d2b896'));
+      put('wood', box(L, 0.3, 2.2, 3, 1).translate(0, P.wall.top - 1.7, -out * 0.8), col('#5e3c22'));
+      for (let t = 1.6; t < L - 1; t += 3.6){
+        const b2 = box(0.42, 6.4, 0.42, 1, 3);
+        b2.rotateX(-0.42 * out); b2.translate(-L / 2 + t, P.wall.base + 2.4, out * 2.3);
+        put('wood', b2, col('#8a6040'));
+      }
+      const es = new THREE.Shape([new THREE.Vector2(-1.4, 0), new THREE.Vector2(1.4, 0), new THREE.Vector2(0, 0.9)]);
+      const ee = extrude(es, L, 0.5);
+      ee.sides.translate(0, 0, -L / 2); ee.sides.rotateY(Math.PI / 2); ee.sides.translate(0, P.wall.top, out * 0.35);
+      put('tile', ee.sides, WHITE);
+    }
+    /* the attalakas */
+    let n = 0;
     for (let t = 20; t < len - 10; t += 42){
-      const tx = x0 + Math.cos(ang) * t, tz = z0 + Math.sin(ang) * t, top = 19.5;
+      if (gateAt && Math.abs(t - gateAt) < 14) continue;
+      const [tx, tz] = at(t), top = 19.5;
       add('wood', T(box(5.2, top - P.wall.base, 5.2, 2.6, 3), tx, (top + P.wall.base) / 2, tz), col('#9c714b'));
       add('facade', T(box(6, 3.2, 6, 3, 3.2), tx, top + 1.6, tz), col('#c79a6a'), LIT.gallery);
       lampField.push([tx, top + 0.6, tz, 3.4]);   // a brazier on the tower's gallery
       vault(tx, top + 3.2, tz, 5.6, 3.2, 6.8, Math.PI / 2 - ang);
+      for (const y of [P.wall.base + 3, P.wall.base + 7, P.wall.base + 11])
+        add('plaster', T(box(0.35, 1.5, 0.12, 1, 1).rotateY(-ang), tx + nx * out * 2.62, y, tz + nz * out * 2.62), col('#1a120c'));
+      if (n++ % 2 === 0) palaceFlags.push([tx + nx * out * 1.5, top + 6.8, tz + nz * out * 1.5]);
     }
-    /* the moat, a band of still water outside */
-    const moat = new THREE.Mesh(new THREE.PlaneGeometry(len, 14), new THREE.MeshStandardMaterial({ color: 0x2b4f5c, roughness: 0.15, metalness: 0.15 }));
+    /* a side gate: two towers, a gallery bridging them, and a timber bridge over the moat */
+    if (gateAt){
+      const [gx, gz] = at(gateAt);
+      for (const s2 of [-1, 1]){
+        const tx = gx + Math.cos(ang) * s2 * (GW / 2 + 3), tz = gz + Math.sin(ang) * s2 * (GW / 2 + 3), top = 18;
+        add('stone', T(box(7, ph + 0.4, 7, 3, 2).rotateY(-ang), tx, P.quay.y + (ph + 0.4) / 2, tz), col('#e6d6b8'));
+        add('wood', T(box(6, top - P.wall.base, 6, 2.6, 3).rotateY(-ang), tx, (top + P.wall.base) / 2, tz), col('#a57a52'));
+        add('facade', T(box(6.6, 3.4, 6.6, 3.3, 3.4).rotateY(-ang), tx, top + 1.7, tz), col('#e9c98f'), LIT.gallery);
+        vault(tx, top + 3.4, tz, 6, 3.4, 7.2, Math.PI / 2 - ang);
+        lampField.push([tx + nx * out * 3.6, 12, tz + nz * out * 3.6, 2.6]);
+      }
+      add('facade', T(box(GW + 0.4, 4, 5, 3.5, 4).rotateY(-ang), gx, 14.2, gz), col('#f0d9aa'), LIT.gallery);
+      add('wood', T(box(GW + 1, 0.5, 5.6, 3, 1).rotateY(-ang), gx, 12, gz), col('#5e3c22'));
+      vault(gx, 16.2, gz, 5, 2.6, GW + 0.6, -ang);
+      /* the bridge: a deck on piles from the gate across the moat, with rails */
+      const BL = 26, bw = 6;
+      const bcx = gx + nx * out * (BL / 2 + 2), bcz = gz + nz * out * (BL / 2 + 2);
+      const deck = box(bw, 0.5, BL, 1, 4); deck.rotateY(-ang);
+      add('plank', T(deck, bcx, P.quay.y + 1.1, bcz), col('#d8bb94'));
+      for (const s2 of [-1, 1]){
+        const rl = box(0.25, 0.25, BL, 1, 4); rl.rotateY(-ang);
+        add('wood', T(rl, bcx + Math.cos(ang) * s2 * (bw / 2 - 0.2), P.quay.y + 2.2, bcz + Math.sin(ang) * s2 * (bw / 2 - 0.2)), col('#5c391f'));
+        for (let k = 0; k <= 6; k++){
+          const d = -BL / 2 + k * BL / 6;
+          const px = bcx + Math.cos(ang) * s2 * (bw / 2 - 0.2) + nx * out * d, pz = bcz + Math.sin(ang) * s2 * (bw / 2 - 0.2) + nz * out * d;
+          add('wood', T(box(0.3, 2.6, 0.3, 1, 2), px, P.quay.y + 1.0, pz), col('#4a3020'));
+        }
+      }
+    }
+    /* the moat, a band of still water outside, long enough to meet at the corners */
+    const moat = new THREE.Mesh(new THREE.PlaneGeometry(len + 28, 14), new THREE.MeshStandardMaterial({ color: 0x2b4f5c, roughness: 0.15, metalness: 0.15 }));
     moat.rotation.x = -Math.PI / 2; moat.rotation.z = -ang;
-    const nx = -Math.sin(ang), nz = Math.cos(ang);
-    const czc = (P.wall.z + CITY.z1) / 2;
-    const out = Math.sign(nx * mx + nz * (mz - czc)) || 1;   // the side away from the city's middle
-    moat.position.set(mx + nx * 12 * out, P.quay.y + 0.04, mz + nz * 12 * out);
+    moat.position.set(mx0 + nx * 12 * out, P.quay.y + 0.04, mz0 + nz * 12 * out);
     scene.add(moat);
   }
-  wallRun(CITY.x0, P.wall.z, CITY.x0, CITY.z1);
+  wallRun(CITY.x0, P.wall.z, CITY.x0, CITY.z1, 229);     // the west gate, z ≈ −300
   wallRun(CITY.x0, CITY.z1, CITY.x1, CITY.z1);
-  wallRun(CITY.x1, CITY.z1, CITY.x1, P.wall.z);
+  wallRun(CITY.x1, CITY.z1, CITY.x1, P.wall.z, 150);     // the east gate, z ≈ −250
 
   /* ---------- the Kukkutarama (Ashokarama) ----------
      A paved court: the whitewashed stupa on a raised drum terrace with its own
