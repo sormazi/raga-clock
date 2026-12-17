@@ -8,7 +8,7 @@ model and the tanpura recordings is generated in code.
 
 ## Files
 
-- `index.html` — the page: `#stage` (canvas), `#sceneWindow` (empty; where Saraswati is framed), the clock, the raga panel, the keyboard, the More drawer, the sheets and their text.
+- `index.html` — the page: `#stage` (canvas), `#sceneWindow` (empty; where Saraswati is framed), the clock, the raga panel, the keyboard with the sound console on top of it, the console panel, the sheets and their text.
 - `css/app.css` — the design system (top half) and the layouts (bottom half, after "the window left for Saraswati"): stacked below 1100px (two-row keyboard below 700px), three-column grid at ≥1100px.
 - `js/data.js` — ragas (`drone`: 'P' Pa–Sa, 'M' shuddh Ma–Sa, 'N' Ni–Sa), prahars, muhurtas, talas, palettes, `RC.state`.
 - `js/cities.js` — `RC.CITIES`: 257 world cities (name, country, lat, lon, IANA zone, rough population), every Indian state capital.
@@ -16,17 +16,19 @@ model and the tanpura recordings is generated in code.
 - `js/audio.js` — recorded tanpura in ten keys (on demand, crossfades, fallback), tala engine and bols, pakad bansuri, iPhone unlock.
 - `js/pitch.js` — YIN microphone pitch tracker (`RC.Pitch`, `rc:pitch`). `js/practice.js` — alankars, riyaz log, recording (`RC.Practice`).
 - `js/settings.js` — `RC.Settings` (`get`, `set`, `on`): every lasting choice applied, saved and announced (`rc:setting`).
+- `js/console.js` — the sound console: knobs, the tuning peg, the tala, the beat lights, the pakad, the console panel (`RC.Console`). See Part E.
 - `js/chakra.js` — the SVG chakra. `js/app.js` — the frame loop, palette, scrub (wraps through sunrise), sheets, `placeLayout`, share card.
 - `js/scene/scene.js` — renderer, camera framing, `window.RC3D` (`tick`, `setPointer`, `setPainted`, `reframe`, `hitIdol`).
 - `js/scene/sky.js` — Sky shader, night dome, stars, moon, sun/moon/hemisphere lights, fog, exposure, and a sky-based environment map. Writes `ctx.light` = `{dir, el, day, night, dusk, dawn}` (0..1) that every other module reads.
 - `js/scene/water.js` — the mirrored river (three.js `Water`, ripple normals painted in code) and lotus leaves.
 - `js/scene/shrine.js` — `IDOL` (height 7.6 m, at z = 28), the lotus, the murti and its gilding, her lights, halo, aura, diyas, the swan, tap-to-open.
-- `js/scene/city.js` — `PLAN` and `buildCity`: ghats, quay and stalls, wall, watchtowers, gatehouse, townhouses, stupa, Ashokan pillar, palms, ashoka trees, banyan, far trees, banners, night lamps. All painted textures live here.
+- `js/scene/city.js` — `PLAN`, `LIFE` and `buildCity`: ghats, quays, piers, warehouses and the fleet, the walls and moat with three gates, townhouses with masked night windows, the avenue and its arcades, the Kumhrar hall, the Kukkutarama, the royal precinct and its gatehouse, Agam Kuan, the market squares, gardens and trees, banners, the lamp field. All painted textures live here.
+- `js/scene/citylife.js` — the life of the city from the air (instanced people and animals on `LIFE.paths`). See Part E.
 - `js/scene/people.js` — the crowd by hour (bathers, sitters, merchants, walkers), the cargo barge, the royal barge, birds.
 - `js/scene/effects.js` — bloom, Kuwahara brush and vignette ("painted look", off by default). `js/scene/util.js` — seeded random, `canvasTex`, `glowTex`, `moonTex` (the other helpers there are unused now).
 - `assets/models/saraswati.glb` (181,736 tris), `saraswati-mobile.glb` (83,648) — "Saraswati Res" by Song.Borin, CC BY 4.0; 1 unit tall, base y = 0, facing +Z, meshopt-compressed. Credited in About and README.
 - `assets/audio/tanpura/<key>-pa.m4a` (C, C♯, D, D♯, E, F, F♯, G, A, A♯), `cs-ma.m4a` — 80 s seamless loops, −18 LUFS; old `tanpura-csharp-*.m4a` remain unused.
-- `docs/screenshots/` — 1440×900 and 375×812 at 06:30, 13:00, 18:00, 23:00 (New York, 17 Dec).
+- `docs/screenshots/` — taken from the live site on 17 Dec 2026 (New York): `desktop-1440x900-*` and `phone-390x844-*` (close view) and `city-desktop-*`, `city-phone-*` (the aerial view) at 06:30 (before dawn), 13:00, 16:30 (sunset) and 00:00.
 
 ## How the scene works
 
@@ -68,7 +70,7 @@ Only `js/audio.js`, `js/data.js`, `js/app.js` (where a step said so), the new `j
 3. The Ashokan pillar's lion is a simple stand-in of spheres; the stupa's torana has no carved panels.
 4. People are simple figures (no arms); fine at this distance, crude if the camera ever comes closer.
 5. Rendering was tested headless (SwiftShader) at 1440×900, 1280×800, 820×1180, 390×844, 375×812 and 375×667, not yet on a real phone GPU. If phones struggle, lower `res` in `water.js` (reflection texture, 384 on phones) and the crowd `N` in `people.js` first.
-6. The phone pages below the keyboard (Sadhana controls, Aroha/Avaroha, The Raga, Find your raga) still use the older panel styling.
+6. The phone pages below the keyboard (Aroha/Avaroha, The Raga, Find your raga) still use the older panel styling.
 7. Next phases still to do from the original plan: the onboarding walkthrough, the sitar voice on the keyboard, recordings of masters, Name-that-raga.
 
 ## Part D (the keyboard, the place and the settings)
@@ -143,3 +145,14 @@ Testing for every feature: a local server and headless Chrome (SwiftShader) at 1
   - `RC3D.look([x, y, z], [tx, ty, tz])` (scene.js) holds the camera at a point looking at another, for checking parts of the city the aerial pose hides; `RC3D.look(null)` lets go. Used for this feature's check at 13:00 and midnight; console clean.
 - **Feature 10, a living city.** New `js/scene/citylife.js` (`buildCityLife`, added to `initWorld` after `buildPeople`). `city.js` now exports `LIFE` = { `paths`, `markets`, `gardens` }: `paths` are the lanes between the blocks, sampled every 3 m and cut wherever they would run through a precinct (`free()`), plus four files on the avenue (`main: true`) and one across the monastery's court. Three market squares (`MARKETS`, reserved: (−230, −160), (180, −300), (−80, −150)) are paved and ringed with stalls under striped awnings, with goods and lamps, a tree in the middle. Greenery: one or two more courtyard trees per block (fewer on phones), six ashoka trees in each garden. The life, each kind one `InstancedMesh` (10 draw calls in all): about 360 walkers on the lanes and the avenue (35% on the avenue), 26 traders and shoppers in each market, 8 people in each garden (cloth colour per instance); 18 bullock carts, 5 caparisoned elephants with howdahs and parasols (avenue only), 12 riders, 16 cows (some wandering, some standing in squares and gardens), 14 dogs, 7 peacocks with raised trains in each garden. Walkers turn back at each end of their path, keeping to the left of it; standers drift a little. `LEVEL.walk / trade / beast / stray / bird` thin them by the hour (the avenue is empty at midnight; cows and dogs stay out). Phones build 40%; `setQuality('low')` draws 60% of each kind (`mesh.count`).
   - Tested: aerial view at 13:00 (1440×900, 390×844), the avenue and a market square close up with `RC3D.look` at 13:00 and midnight; console clean.
+
+### State after Part E, and what is next
+
+All ten features of the design pass are built and live; main was never left broken (each feature was pushed on its own after checks at 1440×900, 1280×800, 390×844 and/or 375×667 at dawn, noon, dusk and midnight with a clean console). Pages builds were checked by fetching the live files (the `gh api …/pages/builds` route is blocked from the environment Part E ran in).
+
+Worth doing next:
+1. The aerial camera pose (`WIDE` in `scene.js`) could rise and turn a little to show the side walls' moat, bridges and Agam Kuan, which the present pose hides behind houses; `RC3D.look()` shows them.
+2. The far side of the river (the Son confluence, farmland) is still a flat plane.
+3. City animals are blocky at close range; they are made for the aerial view and are not seen from the close view.
+4. `scene.js` imports `city.js` without a version query, so returning visitors may keep an old city for up to ten minutes (Pages' cache); every other script carries `?v=`.
+5. Not heard: the console's sounds were scheduled through `RC.Settings` and checked in state, but the headless browser keeps the AudioContext suspended, so the tanpura, tabla and pakad were not listened to.
