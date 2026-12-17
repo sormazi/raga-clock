@@ -86,8 +86,9 @@ function facadeTextures(){
     }
     horseshoe(c, cx, base, w, h);
     c.save(); c.clip();
-    c.fillStyle = glow ? '#ffb45c' : '#1d140d'; c.fillRect(0, 0, W, Hh);
-    if (glow){ const g = c.createRadialGradient(cx, base - 60, 4, cx, base - 60, 110); g.addColorStop(0, '#ffe0a0'); g.addColorStop(1, '#c2601e'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); }
+    c.fillStyle = glow ? '#ffae42' : '#1d140d'; c.fillRect(0, 0, W, Hh);
+    /* an oil lamp low in the room: warm at the sill, falling off to the arch */
+    if (glow){ const g = c.createRadialGradient(cx, base - 30, 4, cx, base - 40, 120); g.addColorStop(0, '#ffd38a'); g.addColorStop(0.45, '#ffae42'); g.addColorStop(1, '#d96b27'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); }
     /* the jali: a diagonal lattice */
     c.strokeStyle = glow ? '#2a1606' : '#6b4a2c'; c.lineWidth = 4;
     for (let k = -Hh; k < W + Hh; k += 18){
@@ -249,7 +250,7 @@ export function buildCity(ctx){
   const fac = facadeTextures();
   const M = {
     facade: new THREE.MeshStandardMaterial({ map: fac.map, vertexColors: true, roughness: 0.88,
-      emissive: 0xffa24a, emissiveMap: fac.glow, emissiveIntensity: 0 }),
+      emissive: 0xffae42, emissiveMap: fac.glow, emissiveIntensity: 0 }),
     plaster: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
     tile: new THREE.MeshStandardMaterial({ map: tileTex(), vertexColors: true, roughness: 0.78 }),
     wood: new THREE.MeshStandardMaterial({ map: woodTex('#6a4528', '#3a2412'), vertexColors: true, roughness: 0.82 }),
@@ -263,12 +264,50 @@ export function buildCity(ctx){
     polished: new THREE.MeshPhysicalMaterial({ color: 0xdcc497, roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
     pot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 })
   };
+  /* night windows: each house carries aLit = (seed, share of its upper windows lit,
+     its ground floor's glow). A window is a cell of the facade's UV grid (one bay of
+     one floor); the ground floor is the first row. Lit windows flicker a little. */
+  const winT = { value: 0 };
+  M.facade.onBeforeCompile = sh => {
+    sh.uniforms.uWinT = winT;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 aLit;\nvarying vec3 vLit;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = aLit;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLit;\nuniform float uWinT;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec2 cell = floor(vEmissiveMapUv + 0.001);
+        float hsh = fract(sin(dot(cell + vLit.x * 61.7, vec2(12.9898, 78.233))) * 43758.5453);
+        float lit = cell.y < 0.5 ? vLit.z : step(hsh, vLit.y);
+        float fl = 0.84 + 0.16 * sin(uWinT * 5.3 + hsh * 40.0) * sin(uWinT * 1.7 + hsh * 17.0);
+        totalEmissiveRadiance *= lit * fl;
+      }`);
+  };
   M.quay.map.repeat.set(60, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(400, 240);
   const awnings = [stripeTex('#d9822b', '#f4e4c2'), stripeTex('#a8302c', '#f1dcc0'), stripeTex('#2f4f8f', '#efe3c9'), stripeTex('#c99a2a', '#7a2a1c')]
     .map(t => new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
 
   const G = {}; for (const k in M) G[k] = [];
-  const add = (k, geo, color) => G[k].push(tint(geo, color || WHITE));
+  /* small oil lamps, drawn together as one set of points: [x, y, z, size] */
+  const lampField = [];
+  /* a separate stream of randomness for the lights, so the city's layout does not change */
+  const lr = rng(4242);
+  const LIT = {
+    house: () => { const dark = lr() < 0.36; return [lr(), dark ? 0 : 0.28 + lr() * 0.4, lr() < 0.34 ? 0.55 + lr() * 0.45 : 0]; },
+    shop: () => [lr(), lr() < 0.3 ? 0 : 0.3 + lr() * 0.35, lr() < 0.55 ? 0.7 + lr() * 0.3 : 0.15],
+    palace: () => [lr(), 0.5, 0.9],
+    gallery: () => [lr(), 0.9, 1]
+  };
+  const add = (k, geo, color, lit) => {
+    const g = tint(geo, color || WHITE);
+    if (k === 'facade'){
+      const v = (lit || LIT.house)(), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++){ a[i * 3] = v[0]; a[i * 3 + 1] = v[1]; a[i * 3 + 2] = v[2]; }
+      g.setAttribute('aLit', new THREE.BufferAttribute(a, 3));
+    }
+    G[k].push(g);
+  };
   const WHITE = new THREE.Color(1, 1, 1);
   const col = h => new THREE.Color(h);
 
@@ -395,12 +434,13 @@ export function buildCity(ctx){
     const z = W.z, top = 19.5;
     add('wood', T(box(5.2, top - W.base, 5.2, 2.6, 3), x, (top + W.base) / 2, z), col('#9c714b'));
     /* the open gallery with its lattice */
-    add('facade', T(box(6, 3.2, 6, 3, 3.2), x, top + 1.6, z), col('#c79a6a'));
+    add('facade', T(box(6, 3.2, 6, 3, 3.2), x, top + 1.6, z), col('#c79a6a'), LIT.gallery);
     add('wood', T(box(6.6, 0.4, 6.6, 3, 1), x, top, z), col('#5e3c22'));
     vault(x, top + 3.2, z, 5.6, 3.2, 6.8, Math.PI / 2);
     /* arrow slits */
     for (const y of [W.base + 3, W.base + 7]) add('plaster', T(box(0.35, 1.6, 0.1, 1, 1), x, y, z + 2.62), col('#1a120c'));
     torches.push(new THREE.Vector3(x, top - 0.5, z + 3.2));
+    lampField.push([x, top + 0.6, z, 3.4]);
   }
 
   /* ---------- the gatehouse ---------- */
@@ -410,13 +450,13 @@ export function buildCity(ctx){
       const x = gx + s * (P.gate.half + 4);
       add('stone', T(box(9.5, W.base - P.quay.y + 0.5, 10, 3, 2), x, (W.base + P.quay.y) / 2, z + 0.6), col('#eadbc0'));
       add('wood', T(box(8, top - W.base, 8, 2.6, 3), x, (top + W.base) / 2, z), col('#a57a52'));
-      add('facade', T(box(8.6, 3.6, 8.6, 4.3, 3.6), x, top + 1.8, z), col('#e9c98f'));
+      add('facade', T(box(8.6, 3.6, 8.6, 4.3, 3.6), x, top + 1.8, z), col('#e9c98f'), LIT.gallery);
       add('wood', T(box(9.2, 0.45, 9.2, 3, 1), x, top, z), col('#5e3c22'));
       vault(x, top + 3.6, z, 7.4, 4.2, 9.4, Math.PI / 2);
       torches.push(new THREE.Vector3(x + s * -4.2, 13, z + 4.4));
     }
     /* the covered gallery bridging the towers */
-    add('facade', T(box(P.gate.half * 2 + 0.2, 4.6, 6, 3.7, 4.6), gx, 16.3, z), col('#f0d9aa'));
+    add('facade', T(box(P.gate.half * 2 + 0.2, 4.6, 6, 3.7, 4.6), gx, 16.3, z), col('#f0d9aa'), LIT.gallery);
     add('wood', T(box(P.gate.half * 2 + 1, 0.5, 7, 3, 1), gx, 13.9, z + 0.3), col('#5e3c22'));
     const ps = new THREE.Shape([new THREE.Vector2(-P.gate.half - 0.6, 0), new THREE.Vector2(P.gate.half + 0.6, 0), new THREE.Vector2(0, 2.4)]);
     const pr = extrude(ps, 6.6, 0.25);
@@ -452,7 +492,7 @@ export function buildCity(ctx){
       const d = row.d[0] + r() * (row.d[1] - row.d[0]);
       const z = row.z + (r() - 0.5) * 3;
       const c = tints[Math.floor(r() * tints.length)];
-      add('facade', T(box(w, h, d, w / Math.max(1, Math.round(w / 4)), 5), cx, P.quay.y + h / 2, z), c);
+      add('facade', T(box(w, h, d, w / Math.max(1, Math.round(w / 4)), 5), cx, P.quay.y + h / 2, z), c, ri < 2 ? LIT.shop : LIT.house);
       const roofY = P.quay.y + h;
       const kind = r();
       if (kind < 0.14){
@@ -576,10 +616,11 @@ export function buildCity(ctx){
   {
     const px = 40, pz = -285, y0 = P.quay.y;
     add('stone', T(box(100, 2.4, 72, 4, 2), px, y0 + 1.2, pz), col('#eadcc0'));
-    add('facade', T(box(52, 15, 26, 4.3, 5), px, y0 + 2.4 + 7.5, pz - 10), col('#f4dfae'));
+    add('facade', T(box(52, 15, 26, 4.3, 5), px, y0 + 2.4 + 7.5, pz - 10), col('#f4dfae'), LIT.palace);
+    for (let k = 0; k < 12; k++) lampField.push([px - 24 + k * 4.36, y0 + 3.4, pz + 3.4, 1.1]);
     for (let k = -2; k <= 2; k++) vault(px + k * 10.4, y0 + 17.4, pz - 10, 26 * 0.82, 6.2, 9.4, 0);
     for (const s of [-1, 1]){
-      add('facade', T(box(16, 10, 16, 4, 5), px + s * 38, y0 + 2.4 + 5, pz - 6), col('#e9b9a2'));
+      add('facade', T(box(16, 10, 16, 4, 5), px + s * 38, y0 + 2.4 + 5, pz - 6), col('#e9b9a2'), LIT.palace);
       vault(px + s * 38, y0 + 12.4, pz - 6, 14, 5, 16, Math.PI / 2);
     }
     /* the tank before the hall, with steps */
@@ -610,7 +651,8 @@ export function buildCity(ctx){
     for (let t = 20; t < len - 10; t += 42){
       const tx = x0 + Math.cos(ang) * t, tz = z0 + Math.sin(ang) * t, top = 19.5;
       add('wood', T(box(5.2, top - P.wall.base, 5.2, 2.6, 3), tx, (top + P.wall.base) / 2, tz), col('#9c714b'));
-      add('facade', T(box(6, 3.2, 6, 3, 3.2), tx, top + 1.6, tz), col('#c79a6a'));
+      add('facade', T(box(6, 3.2, 6, 3, 3.2), tx, top + 1.6, tz), col('#c79a6a'), LIT.gallery);
+      lampField.push([tx, top + 0.6, tz, 3.4]);   // a brazier on the tower's gallery
       vault(tx, top + 3.2, tz, 5.6, 3.2, 6.8, Math.PI / 2 - ang);
     }
     /* the moat, a band of still water outside */
@@ -645,6 +687,11 @@ export function buildCity(ctx){
     for (const y of [1.0, 2.0, 3.0]){
       const t = new THREE.TorusGeometry(R + 7, 0.18, 4, 96); t.rotateX(Math.PI / 2);
       add('stone', T(t, sx, y0 + y, sz), col('#e9dcc4'));
+    }
+    /* oil lamps along the circumambulation path, between the drum and the railing */
+    for (let k = 0; k < 40; k++){
+      const a = k / 40 * Math.PI * 2;
+      lampField.push([sx + Math.cos(a) * (R + 5), y0 + 0.6, sz + Math.sin(a) * (R + 5), 1.7]);
     }
     /* the torana: two posts and three architraves, facing the river */
     const tz = sz + R + 7.5;
@@ -779,28 +826,60 @@ export function buildCity(ctx){
   const halo = glowTex('rgba(255,180,90,0.5)', 'rgba(255,110,30,0.08)');
   const lights = [];
   for (const p of lampSpots.concat(torches)){
+    /* near the water-gate the haloes are smaller and dimmer, so its carving is not lost in glare */
+    const near = Math.abs(p.x - P.gate.x) < 22;
     const a = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    a.scale.setScalar(0.9); a.position.copy(p);
+    a.scale.setScalar(near ? 0.7 : 0.9); a.position.copy(p);
     const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    b.scale.setScalar(6); b.position.copy(p);
-    scene.add(a, b); lights.push({ a, b, ph: r() * 6.28 });
+    b.scale.setScalar(near ? 3.2 : 5); b.position.copy(p);
+    scene.add(a, b); lights.push({ a, b, ph: r() * 6.28, k: near ? 0.5 : 1 });
   }
-  /* two real lights to warm the ghat and the quay at night */
-  const ghatLight = new THREE.PointLight(0xffa050, 0, 90, 1.4); ghatLight.position.set(-8, 9, -58);
-  const gateLight = new THREE.PointLight(0xff9a48, 0, 70, 1.4); gateLight.position.set(P.gate.x, 12, -64);
+  /* the lamp field: one draw call for every small lamp in the city */
+  let lampPts = null;
+  if (lampField.length){
+    const pos = new Float32Array(lampField.length * 3), sz = new Float32Array(lampField.length), ph = new Float32Array(lampField.length);
+    lampField.forEach((l, i) => { pos[i * 3] = l[0]; pos[i * 3 + 1] = l[1]; pos[i * 3 + 2] = l[2]; sz[i] = l[3]; ph[i] = lr() * 6.28; });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+    g.setAttribute('aPh', new THREE.BufferAttribute(ph, 1));
+    const lampMat = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: flame }, uGlow: { value: 0 }, uT: { value: 0 }, uScale: { value: 300 } },
+      vertexShader: `attribute float aSize; attribute float aPh; uniform float uT; uniform float uScale; varying float vF;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vF = 0.8 + 0.2 * sin(uT * 7.0 + aPh) * sin(uT * 2.9 + aPh * 3.0);
+          gl_PointSize = clamp(aSize * uScale / -mv.z, 1.5, 40.0); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform sampler2D uMap; uniform float uGlow; varying float vF;
+        void main(){ vec4 c = texture2D(uMap, gl_PointCoord); gl_FragColor = vec4(c.rgb * vec3(1.0, 0.82, 0.55), c.a * uGlow * vF); }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    });
+    lampPts = new THREE.Points(g, lampMat);
+    lampPts.frustumCulled = false;
+    scene.add(lampPts);
+  }
+  /* two real lights to warm the ghat and the quay at night, held low at the gate */
+  const ghatLight = new THREE.PointLight(0xffa050, 0, 80, 1.6); ghatLight.position.set(-8, 9, -58);
+  const gateLight = new THREE.PointLight(0xff9a48, 0, 50, 1.8); gateLight.position.set(P.gate.x, 9, -60);
   scene.add(ghatLight, gateLight);
 
   ctx.onTick.push(c => {
     const L = c.light, t = c.time / 1000;
     const glow = Math.max(L.night, L.dusk * 0.7);
-    M.facade.emissiveIntensity = 1.4 * glow;
+    M.facade.emissiveIntensity = 1.25 * glow;
+    winT.value = t;
     bannerT.value = t;
     for (const l of lights){
       const f = 0.85 + 0.15 * Math.sin(t * 7 + l.ph);
-      l.a.material.opacity = glow * f; l.b.material.opacity = glow * 0.85 * f;
+      l.a.material.opacity = glow * f * (0.6 + 0.4 * l.k); l.b.material.opacity = glow * 0.7 * f * l.k;
       l.a.visible = l.b.visible = glow > 0.02;
     }
-    ghatLight.intensity = 900 * glow;
-    gateLight.intensity = 600 * glow;
+    if (lampPts){
+      lampPts.visible = glow > 0.02;
+      lampPts.material.uniforms.uGlow.value = glow;
+      lampPts.material.uniforms.uT.value = t;
+      lampPts.material.uniforms.uScale.value = (c.renderer ? c.renderer.domElement.height : 900) * 0.6;
+    }
+    ghatLight.intensity = 520 * glow;
+    gateLight.intensity = 200 * glow;
   });
 }
