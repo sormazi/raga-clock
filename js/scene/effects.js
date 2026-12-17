@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 export const FX = {
-  bloom: { strength: 0.42, radius: 0.55, threshold: 0.9 },
+  bloom: { strength: 0.32, radius: 0.45, threshold: 0.96 },
   kuwahara: { desktop: 1, phone: 1 },     // the brush radius, in pixels
   vignette: { desktop: 0.3, phone: 0.2 },
   minFps: 30                              // on phones the brush goes below this

@@ -249,7 +249,7 @@ const Audio = (() => {
     if (!el) return;
     const r = RAGAS[state.raga];
     if (!r) return;
-    const want = (r.drone === 'M' ? 'Ma-Sa' : 'Pa-Sa') + ' recording';
+    const want = r.drone === 'M' ? 'Ma–Sa' : 'Pa–Sa';
     if (el.textContent !== want) el.textContent = want;
   }
   function watchDroneLine(){

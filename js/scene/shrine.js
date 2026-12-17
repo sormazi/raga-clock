@@ -92,11 +92,25 @@ function lotusGeometry(){
 /* for each vertex: how sharply the surface turns around it (mean 1 - n·n' over its
    neighbours), smoothed twice; the sharpest parts become gold. The lowest part of the
    sculpture is its rock seat, kept as plain stone. */
-function markGilding(geo){
-  const pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index;
-  const n = pos.count;
-  let minY = Infinity, maxY = -Infinity;
-  for (let i = 0; i < n; i++){ const y = pos.getY(i); if (y < minY) minY = y; if (y > maxY) maxY = y; }
+function markGilding(geo, quat){
+  const raw = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index;
+  const n = raw.count;
+  /* the compressed file stores her turned on her side; measure her upright */
+  const P = new Float32Array(n * 3), v = new THREE.Vector3();
+  for (let i = 0; i < n; i++){
+    v.set(raw.getX(i), raw.getY(i), raw.getZ(i));
+    if (quat) v.applyQuaternion(quat);
+    P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z;
+  }
+  const pos = { getX: i => P[i * 3], getY: i => P[i * 3 + 1], getZ: i => P[i * 3 + 2] };
+  let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < n; i++){
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const H0 = maxY - minY;
   const N = new Float32Array(n * 3);
   for (let i = 0; i < n; i++){
     const x = nor.getX(i), y = nor.getY(i), z = nor.getZ(i), l = Math.hypot(x, y, z) || 1;
@@ -126,14 +140,21 @@ function markGilding(geo){
   }
   const sorted = Float32Array.from(k).sort();
   const lo = sorted[Math.floor(n * 0.56)], hi = sorted[Math.floor(n * 0.8)];
-  const mark = new Float32Array(n * 2);
+  const mark = new Float32Array(n * 3);
+  /* her face, and the locks of hair that frame it, are never gilded. Measured on the
+     model, as fractions of its extent: the face is about 46% across, 73-87% up, at the front. */
+  const W0 = maxX - minX, D0 = maxZ - minZ;
   for (let i = 0; i < n; i++){
-    const h = (pos.getY(i) - minY) / (maxY - minY);
+    const h = (pos.getY(i) - minY) / H0;
     const rock = 1 - sm(0.15, 0.23, h);
-    mark[i * 2] = sm(lo, hi, k[i]) * (1 - rock);
-    mark[i * 2 + 1] = rock;
+    const fx = ((pos.getX(i) - minX) / W0 - 0.46) / 0.085, fy = (h - 0.80) / 0.078;
+    const front = sm(0.46, 0.56, (pos.getZ(i) - minZ) / D0);
+    const face = (1 - sm(0.8, 1.1, Math.hypot(fx, fy))) * front;
+    mark[i * 3] = sm(lo, hi, k[i]) * (1 - rock) * (1 - face);
+    mark[i * 3 + 1] = rock;
+    mark[i * 3 + 2] = face;
   }
-  geo.setAttribute('aMark', new THREE.BufferAttribute(mark, 2));
+  geo.setAttribute('aMark', new THREE.BufferAttribute(mark, 3));
 }
 
 function idolMaterial(env){
@@ -145,15 +166,15 @@ function idolMaterial(env){
     sh.uniforms.uGold = { value: GOLD };
     sh.uniforms.uRock = { value: ROCK };
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nvarying vec2 vMark;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 aMark;\nvarying vec3 vMark;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = aMark;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uGold;\nuniform vec3 uRock;\nvarying vec2 vMark;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uGold;\nuniform vec3 uRock;\nvarying vec3 vMark;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRock, vMark.y);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uGold, vMark.x);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, vMark.x);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, vMark.x);\nroughnessFactor = mix(roughnessFactor, 0.72, vMark.z);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1.0, vMark.x);')
       /* marble takes little from the studio, gold takes a great deal: contrast, and a gleam */
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= mix(0.55, 1.7, vMark.x);\n#endif\niblIrradiance *= mix(0.5, 0.35, vMark.x);');
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= mix(0.55, 1.7, vMark.x) * (1.0 - 0.6 * vMark.z);\nclearcoatRadiance *= 1.0 - vMark.z;\n#endif\niblIrradiance *= mix(0.5, 0.35, vMark.x);');
   };
   return mat;
 }
@@ -244,7 +265,7 @@ export function buildShrine(ctx){
   root.add(aura, halo);
 
   /* her lights: a warm key from the front, a cool rim from behind, a low glow from the lamps */
-  const key = new THREE.SpotLight(0xffe2b8, 0, 60, 0.42, 0.85, 1.6);
+  const key = new THREE.SpotLight(0xfff3e4, 0, 60, 0.42, 0.85, 1.6);
   key.position.set(-9, 15, 17);
   key.target.position.set(0, IDOL.mid, 0);
   key.castShadow = !phone;
@@ -254,7 +275,7 @@ export function buildShrine(ctx){
   rim.position.set(6, 14, -12);
   rim.target.position.set(0, IDOL.mid + 1, 0);
   const low = new THREE.PointLight(0xffa452, 0, 26, 1.6);
-  low.position.set(0, 1.6, 6);
+  low.position.set(0, 0.8, 7);
   root.add(key, key.target, rim, rim.target, low);
 
   /* the diyas */
@@ -280,7 +301,7 @@ export function buildShrine(ctx){
       if (!o.isMesh) return;
       o.geometry = o.geometry.clone();
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      markGilding(o.geometry);
+      markGilding(o.geometry, o.quaternion);
       o.material = idolMat;
       o.castShadow = true; o.receiveShadow = true;
     });
@@ -291,17 +312,49 @@ export function buildShrine(ctx){
     root.add(idol);
   }, undefined, () => {});
 
-  /* tapping her opens the card about her */
+  /* hovering her (or pressing and holding on a phone) shows a small bubble;
+     a click or a tap opens the card about her */
   const blocked = el => el && el.closest && el.closest('button, a, input, select, label, .panel, .sheet, .overlay, .chakra-wrap, .keys, .more-drawer');
+  const tip = document.getElementById('idolTip');
+  const more = document.getElementById('idolTipMore');
+  let tipTimer = 0, holdTimer = 0, held = false, downAt = null;
+  const onIdol = e => !blocked(e.target) && window.RC3D && window.RC3D.hitIdol(e.clientX, e.clientY);
+  function showTip(x, y, touch){
+    if (!tip) return;
+    if (more) more.textContent = touch ? 'Tap her to read more' : 'Click to read more';
+    const w = 250, pad = 12;
+    tip.style.left = Math.max(pad, Math.min(window.innerWidth - w - pad, x + 18)) + 'px';
+    tip.style.top = Math.max(pad, y - 110) + 'px';
+    tip.classList.add('show'); tip.setAttribute('aria-hidden', 'false');
+  }
+  function hideTip(){ if (tip){ tip.classList.remove('show'); tip.setAttribute('aria-hidden', 'true'); } clearTimeout(tipTimer); }
   document.addEventListener('click', e => {
-    if (blocked(e.target)) return;
-    if (window.RC3D && window.RC3D.hitIdol(e.clientX, e.clientY) && window.RC && window.RC.showShrineCard) window.RC.showShrineCard();
+    if (held){ held = false; return; }
+    if (onIdol(e) && window.RC && window.RC.showShrineCard){ hideTip(); window.RC.showShrineCard(); }
   });
   document.addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    const on = !blocked(e.target) && window.RC3D && window.RC3D.hitIdol(e.clientX, e.clientY);
+    if (e.pointerType !== 'mouse'){
+      if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 10){ clearTimeout(holdTimer); }
+      return;
+    }
+    const on = onIdol(e);
     document.body.classList.toggle('over-idol', !!on);
+    clearTimeout(tipTimer);
+    if (on) tipTimer = setTimeout(() => showTip(e.clientX, e.clientY, false), 350);
+    else hideTip();
   }, { passive: true });
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    held = false;
+    hideTip();
+    if (!onIdol(e)) return;
+    downAt = { x: e.clientX, y: e.clientY };
+    holdTimer = setTimeout(() => { held = true; showTip(e.clientX, e.clientY, true); }, 450);
+  }, { passive: true });
+  const release = () => { clearTimeout(holdTimer); downAt = null; if (held) setTimeout(hideTip, 2600); };
+  document.addEventListener('pointerup', release, { passive: true });
+  document.addEventListener('pointercancel', release, { passive: true });
+  document.addEventListener('scroll', hideTip, { passive: true });
 
   ctx.onTick.push(c => {
     const L = c.light, t = c.time / 1000;
@@ -316,7 +369,7 @@ export function buildShrine(ctx){
     }
     key.intensity = 45 * L.day + 150 * glow;
     rim.intensity = 40 + 170 * L.night;
-    low.intensity = 30 * glow;
+    low.intensity = 12 * glow;
     halo.material.opacity = 0.18 + 0.5 * glow;
     aura.material.opacity = 0.05 + 0.22 * glow;
     halo.scale.setScalar(H * (0.62 + 0.02 * Math.sin(t * 0.9)));

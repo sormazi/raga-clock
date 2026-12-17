@@ -700,14 +700,10 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
 /* ---------- phone and tablet: one column, Saraswati first ---------- */
 @media (max-width:1099.98px){
   .app{max-width:760px;padding-bottom:28px}
-  .topbar{position:sticky;top:0;z-index:20;background:none}
+  .topbar{position:relative;z-index:20;background:none}
   .topbar:before{content:'';position:absolute;top:0;bottom:-10px;left:50%;width:100vw;transform:translateX(-50%);z-index:-1;
     background:linear-gradient(180deg, rgba(var(--fieldRGB),.78) 0%, rgba(var(--panelRGB),.42) 62%, rgba(var(--panelRGB),0) 100%)}
   .scene-window{height:clamp(300px,50svh,560px);margin:0 calc(-1 * var(--pad))}
-  /* a quiet caption to say she can be touched */
-  .scene-window:after{content:'Saraswati · सरस्वती · سرسوتی';position:absolute;left:50%;bottom:6px;transform:translateX(-50%);
-    font-size:12.5px;letter-spacing:.12em;color:rgba(255,248,232,.92);white-space:nowrap;
-    text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 12px rgba(0,0,0,.7)}
   .hero{margin-top:4px}
   .chakra-wrap{width:min(100%,560px);margin:2px auto 8px}
   .keys-panel{margin-top:16px}
@@ -803,3 +799,16 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
 }
 
 body.over-idol{cursor:pointer}
+
+/* the bubble about Saraswati: on hover, or press and hold on a phone */
+.idol-tip{position:fixed;z-index:60;max-width:250px;padding:10px 14px 11px;border-radius:10px;pointer-events:none;
+  background:rgba(10,12,30,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border:1px solid rgba(var(--goldRGB),.45);box-shadow:0 14px 34px -18px #000;
+  opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s;color:var(--ink)}
+.idol-tip.show{opacity:1;transform:none}
+.idol-tip .names{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:3px}
+.idol-tip .names .dv{font-family:var(--dev);font-size:17px;color:var(--gold2)}
+.idol-tip .names .uv{font-family:var(--urd);font-size:15px;line-height:1.7;color:var(--gold)}
+.idol-tip .names .ev{font-size:15px;letter-spacing:.04em}
+.idol-tip p{font-size:14px;line-height:1.4;color:var(--dim)}
+.idol-tip .more{display:block;margin-top:4px;font-size:12.5px;color:var(--gold);letter-spacing:.04em}

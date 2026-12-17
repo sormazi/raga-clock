@@ -85,7 +85,7 @@ export function initWorld(builders){
   for (const b of builders) b(ctx);
 
   const fx = buildEffects(ctx);
-  fx.setPainted(!!(window.RC && window.RC.state && window.RC.state.painted));
+  fx.setPainted(true);
 
   /* the camera: looks at her middle, with the lens shifted so she lands in the window */
   const look = new THREE.Vector3();

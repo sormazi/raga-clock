@@ -136,7 +136,7 @@ function presentRaga(key){
   $('#metaThaat').textContent = r.thaat;
   $('#metaVadi').innerHTML = '<span class="dev">' + NOTES[r.vadi].dev + '</span> · ' + cap(NOTES[r.vadi].en);
   $('#metaSamvadi').innerHTML = '<span class="dev">' + NOTES[r.samvadi].dev + '</span> · ' + cap(NOTES[r.samvadi].en);
-  $('#metaDrone').textContent = droneLabel(r) + (r.drone === 'M' ? ' (no Pa)' : r.drone === 'N' ? ' (no Pa)' : '');
+  $('#metaDrone').textContent = droneLabel(r);
   markKeysForRaga(r);
   fitNave();
   lastRaga = key;
@@ -450,11 +450,8 @@ function setDrone(on){
   on ? Audio.startDrone() : Audio.stopDrone();
 }
 function setPainted(on){
-  const b = $('#paintBtn');
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', on ? 'true' : 'false');
-  b.lastChild.nodeValue = on ? 'On' : 'Off';
-  state.painted = on;
+  state.painted = true;      // the painted look is part of the page, not an option
+  on = true;
   if (window.RC3D) window.RC3D.setPainted(on);
   save();
 }
@@ -571,7 +568,7 @@ const TO_PANEL = [['factsPanel', 'rpBody'],
                   ['tablaCtl', 'rpButtons']];
 /* to the More drawer: the rest — volume, tempo, tonic, location and the painted look */
 const TO_MORE = [['volCtl', 'moreControls'], ['tempoCtl', 'moreControls'], ['beatsCtl', 'moreControls'],
-                 ['tonicCtl', 'moreControls'], ['silenceCtl', 'moreControls'], ['paintCtl', 'moreControls'],
+                 ['tonicCtl', 'moreControls'], ['silenceCtl', 'moreControls'],
                  ['placeBtn', 'morePlace'], ['seasonCard', 'moreExtra'], ['findPanel', 'moreExtra']];
 const marks = {};
 function initMoves(){
@@ -901,7 +898,6 @@ function boot(){
   document.addEventListener('pointerdown', () => { if (state.started) Audio.resume(); }, { passive: true });
 
   $('#droneBtn').addEventListener('click', () => setDrone(!$('#droneBtn').classList.contains('on')));
-  $('#paintBtn').addEventListener('click', () => setPainted(!$('#paintBtn').classList.contains('on')));
   $('#tablaBtn').addEventListener('click', () => setTabla(!$('#tablaBtn').classList.contains('on')));
   $('#pakadBtn').addEventListener('click', () => {
     if (!state.started){ $('#beginBtn').click(); return; }

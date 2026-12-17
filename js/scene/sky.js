@@ -15,13 +15,13 @@ import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { glowTex, moonTex, rng } from './util.js';
 
-const SKY = { maxEl: 58, minEl: -38, turbidity: 2.6, rayleigh: 1.3, mie: 0.0045, mieG: 0.82 };
+const SKY = { maxEl: 58, minEl: -38, turbidity: 1.6, rayleigh: 2.2, mie: 0.0028, mieG: 0.8 };
 const MOON_DIR = new THREE.Vector3(0.42, 0.34, -1).normalize();
 
 const C = (h) => new THREE.Color(h);
 /* fog and ambient colours through the day */
 const TONE = {
-  dayFog: C('#a9c1d8'), duskFog: C('#d8977a'), nightFog: C('#121a36'), dawnFog: C('#d9b6b0'),
+  dayFog: C('#9db8d6'), duskFog: C('#d8977a'), nightFog: C('#121a36'), dawnFog: C('#d9b6b0'),
   daySky: C('#9fc2e4'), nightSky: C('#1c2a5a'), ground: C('#4c5a2c'), nightGround: C('#10162b')
 };
 
@@ -58,6 +58,24 @@ export function buildSky(ctx){
   const night = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), nightMat);
   night.renderOrder = -2;
   scene.add(night);
+
+  /* --- the day dome: a clear Gangetic blue over the pale horizon of the Sky shader --- */
+  const dayMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uOp: { value: 0 } },
+    vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; uniform float uOp;
+      void main(){
+        float h = clamp(vP.y, -0.1, 1.0);
+        vec3 low = vec3(0.62, 0.74, 0.86), mid = vec3(0.32, 0.52, 0.80), top = vec3(0.16, 0.33, 0.68);
+        vec3 c = mix(low, mid, smoothstep(0.0, 0.18, h));
+        c = mix(c, top, smoothstep(0.18, 0.7, h));
+        gl_FragColor = vec4(c, uOp * smoothstep(-0.02, 0.06, h));
+      }`
+  });
+  const dayDome = new THREE.Mesh(new THREE.SphereGeometry(1950, 32, 16), dayMat);
+  dayDome.renderOrder = -2;
+  scene.add(dayDome);
 
   /* --- stars --- */
   const r = rng(91), N = phone ? 700 : 1400, sp = new Float32Array(N * 3), ss = new Float32Array(N);
@@ -175,6 +193,7 @@ export function buildSky(ctx){
     u.rayleigh.value = SKY.rayleigh + L.dusk * 1.6;
     u.turbidity.value = SKY.turbidity + L.dusk * 3;
     nightMat.uniforms.uOp.value = Math.min(0.96, L.night * 1.05);
+    dayMat.uniforms.uOp.value = 0.7 * L.day * (1 - L.dusk);
     starMat.uniforms.uOp.value = L.night;
     starMat.uniforms.uT.value = c.time / 1000;
     moon.material.opacity = L.night;

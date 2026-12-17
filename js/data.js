@@ -410,7 +410,7 @@ const state = {
   preview: null,            // raga under the cursor on the rim
   started: false,
   spinV: 0,
-  painted: false             // the painted look: bloom, the brush and the vignette
+  painted: true              // the painted look: bloom, the brush and the vignette
 };
 
 const TONICS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
