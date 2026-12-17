@@ -1,0 +1,127 @@
+{
+  "project": "Pataliputra — Golden Age Complete Build & Upgrade Pack (v2)",
+  "era": "Mauryan to Gupta Golden Age (c. 3rd century BCE – 5th century CE)",
+  "location": "Confluence of Ganga and Son rivers (modern Patna, Bihar, India)",
+  "current_build_screenshots": [
+    {
+      "file": "current_build/current_day.png",
+      "description": "Daytime riverfront view of the user's existing 3D web app build (Raga Clock)"
+    },
+    {
+      "file": "current_build/current_night.jpg",
+      "description": "Nighttime riverfront view showing overly uniform orange window glow and blown-out water-gate bloom"
+    }
+  ],
+  "bundled_reference_images": [
+    {
+      "file": "images/01_aerial_panorama_city_layout.jpg",
+      "angle": "High aerial bird's-eye panorama",
+      "focus": "Macro footprint, Ganga–Son confluence, moat ring, district zoning, river quays"
+    },
+    {
+      "file": "images/02_low_angle_fortified_timber_gate.jpg",
+      "angle": "Low-angle eye-level bridge approach",
+      "focus": "Battered stone plinth, sal-wood palisade, angled buttresses, chaitya-roof watchtowers, carved gate lintel"
+    },
+    {
+      "file": "images/03_cutaway_kumhrar_80_pillared_hall.jpg",
+      "angle": "Elevated 3/4 cutaway",
+      "focus": "Kumhrar 80-pillared open hypostyle pavilion, timber coffered roof, ridge cresting, lotus ponds, canal stairs"
+    },
+    {
+      "file": "images/04_elevated_market_boulevard_stupa.jpg",
+      "angle": "Elevated 3/4 street view",
+      "focus": "Townhouses, merchant arcades, striped awnings, side drains with grates, gavaksa windows, stupa/pillar vista"
+    },
+    {
+      "file": "images/05_kukkutarama_monastery_stupa.jpg",
+      "angle": "Elevated 3/4 aerial",
+      "focus": "Kukkutarama (Ashokarama) cloistered monastery, central stupa, vedika railing, 4 torana gateways, lotus pool, lion pillar"
+    },
+    {
+      "file": "images/06_riverfront_quays_and_ghats.jpg",
+      "angle": "Wide 3/4 riverfront perspective",
+      "focus": "Stepped sandstone ghats, timber piers, cargo barges, warehouses, hoists, water-gates (ignore tall skyline spires)"
+    }
+  ],
+  "priority_upgrades_from_current_build": [
+    "Replace flat red blank slab roof (mid-left) with Kumhrar 80-pillared open hypostyle hall + lotus ponds + canal stairs",
+    "Expand stupa into cleared Kukkutarama cloistered monastery with vedika railing, 4 torana gateways, harmika, and chhatra",
+    "Add continuous brick-and-timber side drains, colonnaded shop arcades, and gavaksa windows along central boulevard",
+    "Detail timber palisade walls with battered stone plinths, angled raker buttresses, chaitya tower roofs, and rear moat",
+    "Extend riverfront stepped ghats, timber docks, warehouses, cranes, and barge variety",
+    "Add open-rimmed circular Agam Kuan well landmark",
+    "Fix night lighting: turn off 65-75% of residential windows, clamp water-gate bloom, use warm torch/brazier falloff"
+  ],
+  "key_dimensions": {
+    "city_length_km": 14.5,
+    "city_width_km": 2.4,
+    "gates_megasthenes": 64,
+    "towers_megasthenes": 570,
+    "kumhrar_rows": 8,
+    "kumhrar_cols": 10,
+    "kumhrar_pillar_spacing_m": 4.57,
+    "kumhrar_pillar_total_height_m": 9.75,
+    "kumhrar_pillar_buried_m": 2.74,
+    "agam_kuan_depth_m": 32,
+    "agam_kuan_diameter_m": 4.5,
+    "agam_kuan_brick_upper_m": 13,
+    "agam_kuan_wood_lower_m": 19
+  },
+  "material_palette": {
+    "chunar_buff_sandstone": "#C8B08A",
+    "sal_hardwood_ramparts": "#5B3E28",
+    "dark_oiled_teak": "#3B281B",
+    "cream_lime_stucco": "#E8DCC4",
+    "warm_ochre_plaster": "#C99E67",
+    "terracotta_roof_tile": "#A64B32",
+    "fired_red_brick": "#9C523B",
+    "northern_black_polished_ware": "#1C1D1F",
+    "gilded_bronze_brass": "#D4AF37",
+    "saffron_banner": "#D97724",
+    "crimson_banner": "#9E2A2B",
+    "whitewashed_stupa_plaster": "#F2EFE9"
+  },
+  "external_primary_references": [
+    {
+      "title": "City plan of Pataliputra at Ganga-Son confluence",
+      "url": "https://www.reddit.com/r/AncientIndia/comments/1inmd1t/a_basic_plan_of_pataliputra/"
+    },
+    {
+      "title": "Mauryan ruins of 80-pillared hall at Kumhrar (ASIEC 1912)",
+      "url": "https://www.researchgate.net/figure/Mauryan-ruins-of-80-pillared-hall-at-Kumrahar-site-of-Pataliputra-ASIEC-1912_fig3_373192937"
+    },
+    {
+      "title": "Bulandi Bagh wooden palisade (ASIEC 1912-13)",
+      "url": "https://commons.wikimedia.org/wiki/File:Mauryan_remains_of_wooden_palissade_at_Bulandi_Bagh_site_of_Pataliputra_ASIEC_1912-13.jpg"
+    },
+    {
+      "title": "Pataliputra palace stone capital",
+      "url": "https://en.wikipedia.org/wiki/Pataliputra_capital"
+    },
+    {
+      "title": "Didarganj Yakshi (Bihar Museum)",
+      "url": "https://smarthistory.org/didarganj-yakshi/"
+    },
+    {
+      "title": "Agam Kuan",
+      "url": "https://en.wikipedia.org/wiki/Agam_Kuan"
+    },
+    {
+      "title": "Kumhrar & Arogya Vihar ruins",
+      "url": "https://en.wikipedia.org/wiki/Kumhrar"
+    },
+    {
+      "title": "Sanchi Stupa East Gateway (torana reference)",
+      "url": "https://en.wikipedia.org/wiki/Sanchi_Stupa"
+    },
+    {
+      "title": "Bari Patan Devi Temple",
+      "url": "https://www.incredibleindia.gov.in/en/bihar/patna/patan-devi-mandir"
+    },
+    {
+      "title": "Pataliputra overview",
+      "url": "https://en.wikipedia.org/wiki/Pataliputra"
+    }
+  ]
+}
