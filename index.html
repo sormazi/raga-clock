@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Raga Clock — which raga belongs to this moment?</title>
-<meta name="description" content="A live Hindustani classical clock. The raga of the hour on a 24-hour chakra, a tanpura drone, a three-script keyboard, and a painted scene for every watch of the day.">
+<meta name="description" content="A live Hindustani classical clock. The raga of the hour on a 24-hour chakra, a tanpura drone, a three-script keyboard, and a living city on the river at every watch of the day.">
 <meta name="theme-color" content="#121536">
 <meta property="og:title" content="Raga Clock">
 <meta property="og:description" content="Which raga belongs to this moment? A live Hindustani time-of-day clock.">
@@ -18,15 +18,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
 </head>
 <body>
 
-<div class="stage" id="stage">
-  <canvas id="particles" aria-hidden="true"></canvas>
-  <div class="scrim"></div>
-  <div class="vignette"></div>
-  <div class="rim"></div>
-</div>
+<div class="stage" id="stage" aria-hidden="true"></div>
 
 <main class="app" id="app">
   <header class="topbar">
@@ -44,7 +47,6 @@
 
   <!-- ======== THE CHAKRA ======== -->
   <section class="hero" aria-label="The raga of this moment">
-    <div class="world-band" id="worldBand" aria-hidden="true"></div>
     <div class="panel clock-panel">
       <div class="rail"></div>
       <div class="clock-head"><span class="prahar-tag" id="praharTag">Prahar I · Dawn</span></div>
@@ -331,6 +333,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script type="module" src="js/scene/scene.js?v=1"></script>
 <script src="js/data.js?v=18"></script>
 <script src="js/solar.js?v=18"></script>
 <script src="js/audio.js?v=18"></script>

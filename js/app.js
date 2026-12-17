@@ -49,9 +49,6 @@ function applyPalette(t){
     r.setProperty('--' + k, c[k]);
     r.setProperty('--' + k + 'RGB', c[k + 'RGB']);
   });
-  /* the world's tint colour, multiplied over the city */
-  const w = RC.worldAt(t);
-  r.setProperty('--wTint', w.tint);
   /* the gold linework is drawn from --gold / --gold2, which every SVG reads */
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', toHex(c.panel2));
@@ -62,77 +59,6 @@ function toHex(rgbStr){
   if (!m) return '#121536';
   const h = n => ('0' + parseInt(n, 10).toString(16)).slice(-2);
   return '#' + h(m[0]) + h(m[1]) + h(m[2]);
-}
-
-/* ---------------- particles ---------------- */
-const Particle = {
-  cv: null, cx: null, mode: 0, dpr: 1, w: 0, h: 0, items: [], last: 0, running: false, color: '#fff',
-  setup(mode, color){
-    this.cv = $('#particles');
-    if (!this.cx) this.cx = this.cv.getContext('2d');
-    this.resize();
-    if (this.mode !== mode || this.items.length === 0) this.spawn(mode);
-    this.mode = mode;
-    this.color = color;
-    if (!this.running) { this.running = true; this.last = performance.now(); }
-  },
-  resize(){
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.w = window.innerWidth; this.h = window.innerHeight;
-    this.cv.width = this.w * this.dpr; this.cv.height = this.h * this.dpr;
-    this.cx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-  },
-  spawn(mode){
-    const n = mode === 0 ? 0 : mode === 1 ? 26 : mode === 2 ? 40 : mode === 3 ? 18 : 34;
-    this.items = [];
-    for (let i = 0; i < n; i++){
-      this.items.push({
-        x: Math.random() * this.w, y: Math.random() * this.h,
-        r: 0.6 + Math.random() * (mode === 2 ? 2.4 : 1.6),
-        vx: (Math.random() - 0.5) * (mode === 4 ? 14 : 5),
-        vy: (Math.random() - 0.5) * (mode === 4 ? 6 : 6),
-        a: 0.15 + Math.random() * 0.5,
-        ph: Math.random() * Math.PI * 2
-      });
-    }
-  },
-  tick(t){
-    if (!this.running || !this.cx) return;
-    const dt = Math.min(0.05, Math.max(0, (t - this.last) / 1000)) || 0;
-    this.last = t;
-    this.cx.clearRect(0, 0, this.w, this.h);
-    const m = this.mode;
-    if (m > 0){
-      for (const p of this.items){
-        if (m === 2){ p.vy = -3 + Math.sin(t / 2600 + p.ph) * 2; p.vx = (Math.random() - 0.5) * 2; }
-        if (m === 3){ p.vy = 0.6; p.vx = Math.sin(t / 3400 + p.ph) * 3; }
-        if (m === 4){ p.vy = 0.2 + Math.sin(t / 4000 + p.ph) * 0.8; p.vx = Math.sin(t / 5200 + p.ph) * 2; }
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.y > this.h + 10) { p.y = -10; p.x = Math.random() * this.w; }
-        if (p.y < -10) { p.y = this.h + 10; p.x = Math.random() * this.w; }
-        if (p.x > this.w + 10) p.x = -10;
-        if (p.x < -10) p.x = this.w + 10;
-        const tw = m === 2 ? 0.55 + Math.sin(t / 700 + p.ph) * 0.45 : 1;
-        this.cx.globalAlpha = p.a * tw;
-        this.cx.fillStyle = this.color;
-        this.cx.beginPath();
-        this.cx.arc(p.x, p.y, p.r, 0, 6.2832);
-        this.cx.fill();
-        if (m === 2){
-          this.cx.globalAlpha = p.a * 0.16 * tw;
-          this.cx.beginPath();
-          this.cx.arc(p.x, p.y, p.r * 5, 0, 6.2832);
-          this.cx.fill();
-        }
-      }
-    }
-    this.cx.globalAlpha = 1;
-  },
-  stop(){ this.running = false; }
-};
-function particleModeFor(prahar, reduce){
-  if (reduce) return 0;
-  return ({ 1:3, 2:4, 3:1, 4:4, 5:3, 6:2, 7:2, 8:3 })[prahar] || 0;
 }
 
 /* ---------------- keyboard ---------------- */
@@ -287,12 +213,8 @@ function frame(){
   if (pKey !== paletteKey){ paletteKey = pKey; p = applyPalette(pT); }
   else p = RC.paletteAt(pT);
 
-  /* the world keeps the hour: light, lamps, and who is out on the street */
-  RC.World.frame(now, frac, b, cyc, t);
-  const pm = particleModeFor(prahar, reduceMQ.matches);
-  if (Particle.mode !== pm || !Particle.cv) Particle.setup(pm, p.F);
-  else Particle.color = p.F;
-  if (pm > 0){ Particle.running = true; Particle.tick(t); }
+  /* the city keeps the hour: sun, sky, lamps, water, and who is out */
+  if (window.RC3D) window.RC3D.tick(now, frac, isDay, cyc, t);
 
   /* the chakra */
   RC.Chakra.rim(svg, cyc, b);
@@ -505,12 +427,12 @@ function bindRim(){
 function bindParallax(){
   const onMove = (x, y) => {
     if (reduceMQ.matches) return;
-    RC.setParallax((x / window.innerWidth) * 2 - 1, (y / window.innerHeight) * 2 - 1);
+    if (window.RC3D) window.RC3D.setPointer((x / window.innerWidth) * 2 - 1, (y / window.innerHeight) * 2 - 1);
   };
   window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY), { passive: true });
   window.addEventListener('deviceorientation', e => {
     if (reduceMQ.matches || e.gamma == null) return;
-    RC.setParallax(clamp(e.gamma / 45, -1, 1), clamp((e.beta - 45) / 45, -1, 1));
+    if (window.RC3D) window.RC3D.setPointer(clamp(e.gamma / 45, -1, 1), clamp((e.beta - 45) / 45, -1, 1));
   }, { passive: true });
 }
 
@@ -882,7 +804,6 @@ function buildBeats(){
 /* ---------------- boot ---------------- */
 function boot(){
   load();
-  RC.World.init($('#worldBand'));
   RC.Chakra.build(svg);
   buildKeys();
   buildBeats();
@@ -953,7 +874,6 @@ function boot(){
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden){
-      Particle.stop();
       if (raf){ cancelAnimationFrame(raf); raf = null; }
       if (rafSpin){ cancelAnimationFrame(rafSpin); rafSpin = 0; }
       Audio.suspend();
