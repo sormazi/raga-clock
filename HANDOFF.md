@@ -10,7 +10,7 @@ the place's sunrise, sunset and the eight prahars. Everything is generated in co
 - `css/app.css` — the design system and the three layouts (desktop ≥1100px, tablet 700–1100px, phone <700px).
 - `js/data.js` — ragas, prahars, muhurta names, cities, palettes, chrome, world light, `RC.state`.
 - `js/solar.js` — sunrise, sunset, cycle, prahar and muhurta arithmetic for the place.
-- `js/audio.js` — synthesised tanpura, pakad flute and teentaal tabla.
+- `js/audio.js` — recorded tanpura loops (fallback: synthesised), pakad bansuri, teentaal tabla, iPhone unlock.
 - `js/chakra.js` — the SVG chakra: spokes, hours, prahar arcs, rim ragas, the sun/moon marker.
 - `js/app.js` — the frame loop, palette, scrub, sheets, layout moves (`placeLayout`), share card.
 - `js/scene/scene.js` — renderer, camera `VIEW`, the tick (`window.RC3D`) and the builders' order.
@@ -18,7 +18,9 @@ the place's sunrise, sunset and the eight prahars. Everything is generated in co
 - `js/scene/city.js` — `PLAN` and `buildCity`: palisade, houses, bazaar, plaza, torana, ghat, trees, the sight line.
 - `js/scene/sky.js` — `buildSky`: Sky shader, sun/moon lights, moon, stars, fog and lamp colours by the hour.
 - `js/scene/water.js` — `buildWater`: the river shader, sky reflection, orb sparkle, fog, riverbed.
-- `js/scene/shrine.js` — `buildShrine`: lotus throne, veena, manuscript, halo, diyas, hamsa, model spot, the card.
+- `js/scene/shrine.js` — `buildShrine`: lotus throne, veena, manuscript, halo, diyas, hamsa; `loadSaraswati` / `placeSaraswati` put the GLB on the lotus.
+- `assets/audio/tanpura-csharp-pa.m4a`, `tanpura-csharp-ma.m4a` — the recorded tanpura, 80 s stereo AAC, Sa = C♯.
+- `assets/models/saraswati.glb` (181,736 tris), `saraswati-mobile.glb` (83,648) — meshopt-quantized GLBs, 1 unit tall, base y = 0, facing +Z.
 - `js/scene/people.js` — `buildPeople`: instanced walkers and bathers, bullock carts, elephant, watchman, birds.
 - `js/scene/effects.js` — `buildEffects`: bloom, Kuwahara pass, vignette, the painted-look toggle.
 - `HANDOFF.md` — this file; `docs/screenshots/` — 1440×900 and 375×812 screenshots at 06:30, 13:00, 18:00, 23:00; `README.md`, `LICENSE`, `.nojekyll` — repository basics.
@@ -44,12 +46,13 @@ the place's sunrise, sunset and the eight prahars. Everything is generated in co
 - River: `WATER` {x −148..−52, z −180..180, deep `#0d2a30`, wave 0.42, chop 0.9, sparkle 1.0};
   it reflects `ctx.skyTint` (the hemisphere sky colour) and takes `ctx.orbDir` / `ctx.orbCol`
   (sun by day, moon by night) from `sky.js`.
-- Shrine: `SHRINE` {x, z from `PLAN.shrineSite`, top 0.85, seat 1.45, reach 5.8,
-  model `assets/models/saraswati.glb`}. Petal rings 18 / 14 / 10, 20 carved band petals,
-  diyas 12 (landing, low steps, deck corners), halo opacity 0.28 + 0.42·night, one warm
-  `PointLight` 9 + 55·night (distance 36, decay 2), hamsa on a loop centred (−62.5, z + 0.5)
-  rx 8.5 rz 13 at 0.052 rad/s. The GLB spot is the `GLTFLoader().load(S.model, …)` call in
-  `shrine.js`; when the file is missing the veena, manuscript and lotus stand in.
+- Shrine: `SHRINE` {x, z from `PLAN.shrineSite`, top 0.85, seat 1.45, reach 5.8}. Petal rings
+  18 / 14 / 10, 20 carved band petals, diyas 12 (landing, low steps, deck corners), halo
+  opacity 0.28 + 0.42·night, one warm `PointLight` 9 + 55·night (distance 36, decay 2), hamsa
+  on a loop centred (−62.5, z + 0.5) rx 8.5 rz 13 at 0.052 rad/s. `SARASWATI_HEIGHT` 3.4;
+  `loadSaraswati()` takes `saraswati-mobile.glb` under 700px or ≤ 4 cores, else
+  `saraswati.glb`, with `MeshoptDecoder`; `placeSaraswati()` sets her material, facing, size
+  and shadows (see Part A changes); on load the veena is hidden.
 - People: `CROWD` {count 150 (75 phone), shareBathers 0.26, bob 0.05, speed [0.62, 1.15],
   fade 0.07, carts 3, cartSpeed 0.5, elephantSpeed 0.48, watchSpeed 0.5, birds 24 (12 phone)};
   `levels(c)` sets the crowd, bathers and birds by hour; figures fade through an `aFade`
@@ -66,12 +69,24 @@ the place's sunrise, sunset and the eight prahars. Everything is generated in co
 
 ## Finished
 
-- The chakra clock, the three-script names, the scrub and the now button; the tanpura, pakad
-  and tabla; the share card; the palettes and chrome by hour.
+- The chakra clock, the three-script names, the scrub and the now button; the recorded
+  tanpura (synthesised fallback), pakad and tabla; the share card; the palettes and chrome by
+  hour.
 - The 3D city: palisade, houses and halls with chaitya gables, bazaar, plaza pillar, torana,
   ghat, trees, the sight line; the sky, sun, moon, stars, fog, lamps; the river; the shrine;
   the people, carts, elephant, watchman and birds; the painted look; the three layouts.
 - The handoff and the eight screenshots.
+
+## Part A changes (bugs and assets)
+
+Only `js/app.js` (scrubbing), `js/audio.js`, `js/scene/shrine.js` (model loading), the About panel of `index.html`, `README.md` and this file were edited.
+
+- **Scrubbing** — `wrap01(f)` in `app.js` wraps the face (`((f % 1) + 1) % 1`); `scrubToFrac()` wraps and sets `faceFrac` at once; the arrow keys and `coast()` pass through `wrap01`; the `pointerleave` listener is removed (capture is kept, in a try/catch as synthetic events have none); `wrap.style.touchAction = 'none'`. Tested: three turns clockwise and anticlockwise pass every hour through sunrise; a release coasts over 08:07 → 12:01 without a wall.
+- **iPhone sound** — `init()` sets `navigator.audioSession.type = 'playback'` and `unlock()` creates a looping 0.1 s silent WAV `<audio>` (`SILENCE`, 844 bytes) and calls `.play()`; `resume()` returns the `ctx.resume()` promise and `startDrone()` / `startTabla()` await it (the Begin handler is in `app.js`, which was out of scope). The About panel adds “No sound on iPhone? Check that your phone is not on silent, then tap Begin again.”
+- **Recorded tanpura** — `LOOPS` (pa, ma), `LOOP_LEVEL` 0.6, `LOOP_REVERB` 0.14, `RT_TONICS` [11, 0, 1, 2, 3] (B…D♯), `SYNTH_LEVEL` 0.16. `loadLoops()` fetches and decodes both after Begin (button shows “Loading…” via `droneBtnText()`), each loops with `loopStart 0`, `loopEnd = buffer.duration`, its own gain to `dryIn` and a small send to `wet`. `loopFor()`: drone 'M' → Ma–Sa loop, everything else → Pa–Sa loop (so Ni–Sa ragas take Pa–Sa). `startLoops(2)`, `stopLoops(1.5)`, `crossfadeLoops(3)` (both keep looping; only gains ramp) and `setRates()` (`playbackRate` = 2^((tonic − 1)/12)). `retuneDrone()` picks loop / crossfade / rate, and falls back to the synthesised tanpura (`startSynth`, `stopSynth`, `duckSynth`) for any tonic outside B–D♯ or if the loops fail. `updateDroneLine()` (a MutationObserver on `#metaDrone`) writes “Pa-Sa recording” / “Ma-Sa recording”.
+- **Saraswati** — `SARASWATI_HEIGHT = 3.4`; `loadSaraswati()` takes `saraswati-mobile.glb` under 700px or ≤ 4 cores, else `saraswati.glb`, with `MeshoptDecoder`; `placeSaraswati()` is the one place for her material (`MeshStandardMaterial`, #f4efe6, roughness 0.35, metalness 0), facing (`atan2(cam.x − S.x, cam.z − S.z)`), height, base at `S.seat`, centring and shadows. Checked: height 3.400, base y 1.45, centre (−49.9, 3.15, 26), yaw 0.7397 vs 0.7396 toward the camera, shadows on, the veena hidden; on the phone the mobile file is used (59,685 vertices).
+- **Credits** — About panel and `README.md` carry the Saraswati credit (Song.Borin, CC BY 4.0, modified) and a tanpura line; no source was given for the tanpura recording, so it names the files only.
+- **Not checked** — this automated browser kept the AudioContext `suspended` (and the unlock `<audio>` paused) even after a real click, so nothing was heard: the 2 s fade, the 3 s crossfade, `LOOP_LEVEL` and the rate changes are untested by ear. `data.js` gives sohini, lalit and malkauns drone 'M', so Sohini uses the Ma–Sa loop and reads “Ma-Sa recording”; the brief's “Ni–Sa (e.g. Sohini) → Pa–Sa” needs sohini's `drone` set to `'N'` in `data.js` (out of scope) and the code then follows. At night the shrine's warm light and halo wash Saraswati to a white silhouette (lighting is the other developer's). The “loading” drone button is text only (no CSS was in scope).
 
 ## What is rough, and known issues
 
@@ -96,8 +111,8 @@ the place's sunrise, sunset and the eight prahars. Everything is generated in co
     tested on a real phone.
 11. Bloom threshold 0.9 with lamps above 1 in linear still catches the midday horizon, which
     clips to white; the topbar band and panel are constant deep tones, heavier than the pale day.
-12. No `assets/models/saraswati.glb` exists yet: the loader fails quietly and the veena and
-    manuscript stand in; the halo is visible in both cases.
+12. The Saraswati GLB is loaded; if a file is missing the loader fails quietly and the veena
+    and manuscript stand in. The model's final materials and lighting are still temporary.
 13. The dawn fog (0.0070 at sunrise) hides the far city; clearing the sight line leaves the bank
     bare along that corridor.
 14. The screenshots were taken through a 1440×900 / 375×812 frame inside the chat's 1280×800 and
