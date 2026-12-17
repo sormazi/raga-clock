@@ -32,7 +32,8 @@ export const PLAN = {
   stalls: { x0: -42, x1: 24, z: -62 },
   pillar: { x: 60, z: -116 },               // in the plaza before the monastery's gate
   stupa: { x: 80, z: -174 },
-  palace: { x: -28, z: -352, gateZ: -300 }    // the royal precinct, closing the avenue
+  palace: { x: -28, z: -352, gateZ: -300 },   // the royal precinct, closing the avenue
+  well: { x: 232, z: -338 }                    // Agam Kuan, in the eastern quarter
 };
 
 /* ---------------- textures, all painted here ---------------- */
@@ -569,6 +570,7 @@ export function buildCity(ctx){
     [-140, -215, 42, 33],      // the pillared hall, its ponds and trees
     [-232, -215, 72, 8],       // the ceremonial canal from the west moat to the hall
     [-28, -350, 54, 52],       // the royal precinct, on the avenue's axis
+    [232, -338, 22, 19],       // Agam Kuan's courtyard
     [-205, -330, 38, 30],      // a garden
     [190, -250, 34, 30],       // a garden
     [P.gate.x, -186, 22, 116]  // the main avenue and its arcades, from the river wall to the palace gate
@@ -1160,6 +1162,51 @@ export function buildCity(ctx){
     const x = (r() - 0.5) * 1400, z = -440 - r() * 120;
     const g = new THREE.IcosahedronGeometry(9 + r() * 9, 0); g.scale(1, 0.7, 1);
     leafG.push(tint(T(g, x, P.quay.y + 5, z), col(['#3d5a2a', '#4a6a30', '#35502a'][i % 3])));
+  }
+
+  /* ---------- Agam Kuan: the unfathomable well ----------
+     A brick-walled court in the eastern quarter. The well is open to the sky:
+     4.5 m across, ringed by a low stepped parapet of fired brick with a stone
+     cap, the water dark far down. Beside it a small brick shrine under a
+     chaitya roof, with offerings of pots, marigolds and lamps. */
+  {
+    const { x: wx, z: wz } = P.well, y0 = P.quay.y, CW = 40, CD = 34;
+    add('stone', T(box(CW, 0.14, CD, 3, 3), wx, y0 + 0.07, wz), col('#d9c3a0'));
+    for (const [w, d, x, z] of [[CW, 1, wx, wz - CD / 2], [1, CD, wx - CW / 2, wz], [1, CD, wx + CW / 2, wz],
+                                [CW / 2 - 4, 1, wx - CW / 4 - 2, wz + CD / 2], [CW / 2 - 4, 1, wx + CW / 4 + 2, wz + CD / 2]]){
+      add('plaster', T(box(w, 2.4, d, 2, 1), x, y0 + 1.2, z), col('#9c523b'));
+      add('tile', T(box(w + 0.4, 0.3, d + 0.4, 2, 1), x, y0 + 2.55, z), WHITE);
+    }
+    /* the parapet: three brick steps up to the rim, a stone cap */
+    const R = 2.25, prof = [[R, 0.25], [R, 1.25], [R + 0.7, 1.25], [R + 0.7, 0.85], [R + 1.35, 0.85], [R + 1.35, 0.45], [R + 2.0, 0.45], [R + 2.0, 0]];
+    const lathe = new THREE.LatheGeometry(prof.map(([r2, y]) => new THREE.Vector2(r2, y)), 48);
+    add('plaster', T(lathe, wx, y0, wz), col('#a2543a'));
+    add('stone', T(new THREE.TorusGeometry(R + 0.35, 0.36, 4, 48).rotateX(Math.PI / 2).scale(1, 0.4, 1), wx, y0 + 1.3, wz), col('#d8c6a4'));
+    /* the shaft's dark brick and the water far below (drawn as a deep, still disc) */
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 1.2, 40, 1, true),
+      new THREE.MeshStandardMaterial({ color: 0x3a1d12, roughness: 0.95, side: THREE.BackSide }));
+    shaft.position.set(wx, y0 + 0.65, wz); scene.add(shaft);
+    const deep = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshStandardMaterial({ color: 0x05090b, roughness: 0.04, metalness: 0.6 }));
+    deep.rotation.x = -Math.PI / 2; deep.position.set(wx, y0 + 0.1, wz); scene.add(deep);
+    /* a timber frame with a pulley over the well */
+    for (const s2 of [-1, 1]) add('wood', T(box(0.25, 3.2, 0.25, 1, 2), wx + s2 * (R + 0.6), y0 + 2.6, wz), col('#5a3a22'));
+    add('wood', T(box(2 * R + 1.6, 0.25, 0.3, 1, 1), wx, y0 + 4.15, wz), col('#4a3020'));
+    add('wood', T(new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10).rotateX(Math.PI / 2), wx, y0 + 3.85, wz), col('#3b281b'));
+    /* the shrine: a small brick cell on a plinth under a chaitya roof, its door to the well */
+    const sx = wx + 12, sz = wz - 8;
+    add('stone', T(box(6, 0.6, 6, 2, 1), sx, y0 + 0.3, sz), col('#d8c6a4'));
+    add('plaster', T(box(4.2, 3.4, 4.2, 2, 2), sx, y0 + 0.6 + 1.7, sz), col('#a95f44'));
+    add('wood', T(box(1.2, 2.0, 0.12, 1, 1), sx - 2.11, y0 + 1.6, sz, Math.PI / 2), col('#2a1a10'));
+    vault(sx, y0 + 4.0, sz, 4.6, 2.4, 5, Math.PI / 2);
+    /* offerings: pots, heaps of marigolds, a lamp at the door and round the rim */
+    for (let k = 0; k < 7; k++){
+      const a = lr() * 6.28, rr = 0.6 + lr() * 0.6;
+      add('pot', T(new THREE.SphereGeometry(0.22, 8, 6), sx - 3 + Math.cos(a) * rr, y0 + 0.75, sz + Math.sin(a) * rr), col(lr() < 0.6 ? '#a64b32' : '#c9a23a'));
+      add('leaf', T(new THREE.IcosahedronGeometry(0.2, 0), sx - 3.2 + (lr() - 0.5) * 1.6, y0 + 0.7, sz + (lr() - 0.5) * 2), col(lr() < 0.6 ? '#f08a1a' : '#e8c020'));
+    }
+    lampField.push([sx - 2.6, y0 + 1.0, sz, 1.4]);
+    for (let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2; lampField.push([wx + Math.cos(a) * (R + 0.4), y0 + 1.55, wz + Math.sin(a) * (R + 0.4), 1.0]); }
+    ashokaTrees.push([wx - 13, wz - 9], [wx - 13, wz + 9]);
   }
 
   /* ---------- the quays: more ghats, piers, warehouses, hoists, goods ---------- */

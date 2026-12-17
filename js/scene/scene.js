@@ -170,7 +170,8 @@ export function initWorld(builders){
   window.addEventListener('resize', () => requestAnimationFrame(resize), { passive: true });
 
   function draw(){
-    moveCamera();
+    if (R.look){ camera.position.copy(R.look.p); camera.lookAt(R.look.t); camera.clearViewOffset(); camera.updateProjectionMatrix(); }
+    else moveCamera();
     fx.tick(performance.now());
     fx.render();
   }
@@ -208,6 +209,8 @@ export function initWorld(builders){
       return Math.hypot(clientX - sx, (clientY - sy) * 0.8) < r;
     },
     get ctx(){ return ctx; },
+    /* a check for development: hold the camera at p looking at t ([x, y, z]); null lets go */
+    look(p, t){ R.look = p ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; if (!p) frameCamera(); },
     get phone(){ return phone; }
   };
 
