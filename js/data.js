@@ -1,6 +1,6 @@
 /* ============================================================
    RAGA CLOCK — data
-   Notes, ragas, prahars, cities, muhurtas, palettes.
+   Notes, ragas, prahars, muhurtas, talas, palettes; cities live in cities.js.
    ============================================================ */
 window.RC = window.RC || {};
 (function (RC) {
@@ -294,18 +294,6 @@ const TALAS = {
   }
 };
 
-/* ---------------- cities ---------------- */
-const CITIES = [
-  { name:'New York', lat: 40.71, lon:  -74.01, tz:'America/New_York' },
-  { name:'Delhi',    lat: 28.61, lon:   77.21, tz:'Asia/Kolkata' },
-  { name:'Mumbai',   lat: 19.08, lon:   72.88, tz:'Asia/Kolkata' },
-  { name:'Kolkata',  lat: 22.57, lon:   88.36, tz:'Asia/Kolkata' },
-  { name:'Lahore',   lat: 31.55, lon:   74.34, tz:'Asia/Karachi' },
-  { name:'Karachi',  lat: 24.86, lon:   67.01, tz:'Asia/Karachi' },
-  { name:'Dhaka',    lat: 23.81, lon:   90.41, tz:'Asia/Dhaka' },
-  { name:'London',   lat: 51.51, lon:   -0.13, tz:'Europe/London' }
-];
-
 /* ---------------- muhurtas ----------------
    The day-night is divided into thirty muhurtas of 48 minutes, counted from
    sunrise. Names follow the standard list: Wikipedia, "Muhurta" (30-name
@@ -462,6 +450,9 @@ const state = {
   tonic: 1,                 // semitones above C  → C#
   cents: 0,                  // fine tuning, -50..+50 cents
   tala: 'teentaal',          // the tabla's tala
+  tempo: 96,                 // the tabla's tempo, 60..180 beats a minute
+  tanpuraOn: true,           // the tanpura drone
+  tablaOn: false,            // the tabla
   volume: 0.7,
   scrub: null,              // Date when travelling; null = live
   frac: 0,
@@ -493,7 +484,6 @@ RC.RAGAS = RAGAS;
 RC.RIM = RIM;
 RC.PRAHAR_RAGAS = PRAHAR_RAGAS;
 RC.PRAHAR_NAME = PRAHAR_NAME;
-RC.CITIES = CITIES;
 RC.TALAS = TALAS;
 RC.MUHURTAS = MUHURTAS;
 RC.PALETTES = PALETTES;

@@ -7,7 +7,7 @@ window.RC = window.RC || {};
 (function (RC) {
 'use strict';
 
-const { NOTES, RAGAS, RIM, PRAHAR_RAGAS, PRAHAR_NAME, CITIES, TONICS, clamp,
+const { NOTES, RAGAS, RIM, PRAHAR_RAGAS, PRAHAR_NAME, CITIES, TONICS, Settings, clamp,
         state, Audio } = RC;
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.prototype.slice.call(r.querySelectorAll(s));
@@ -499,6 +499,8 @@ function bindParallax(){
 
 /* ---------------- sound wiring ---------------- */
 function setDrone(on){
+  on = !!on;
+  state.tanpuraOn = on;
   const b = $('#droneBtn');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -513,6 +515,8 @@ function setPainted(on){
   save();
 }
 function setTabla(on){
+  on = !!on;
+  state.tablaOn = on;
   const b = $('#tablaBtn');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -545,15 +549,17 @@ function save(){
   try {
     localStorage.setItem('ragaClock', JSON.stringify({
       lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
-      tonic: state.tonic, cents: state.cents, tala: state.tala,
-      volume: state.volume, painted2: state.painted
+      tonic: state.tonic, cents: state.cents, tala: state.tala, volume: state.volume,
+      tempo: state.tempo, tanpuraOn: state.tanpuraOn, tablaOn: state.tablaOn,
+      painted2: state.painted
     }));
   } catch (e) {}
 }
+/* true when a place and the rest were saved before; false on a first visit */
 function load(){
   try {
     const raw = localStorage.getItem('ragaClock');
-    if (!raw) return;
+    if (!raw) return false;
     const o = JSON.parse(raw);
     if (typeof o.lat === 'number' && typeof o.lon === 'number'){
       state.lat = o.lat; state.lon = o.lon;
@@ -565,34 +571,116 @@ function load(){
     if (typeof o.cents === 'number') state.cents = clamp(o.cents, -50, 50);
     if (typeof o.tala === 'string' && RC.TALAS && RC.TALAS[o.tala]) state.tala = o.tala;
     if (typeof o.volume === 'number') state.volume = o.volume;
+    if (typeof o.tempo === 'number' && isFinite(o.tempo)) state.tempo = clamp(Math.round(o.tempo), 60, 180);
+    if (typeof o.tanpuraOn === 'boolean') state.tanpuraOn = o.tanpuraOn;
+    if (typeof o.tablaOn === 'boolean') state.tablaOn = o.tablaOn;
     if (typeof o.painted2 === 'boolean') state.painted = o.painted2;   // the new scene starts with the brush off
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 
-/* ---------------- place ---------------- */
-function buildPlaces(){
-  const list = $('#placeList');
-  list.innerHTML = CITIES.map(c =>
-    '<button data-name="' + c.name + '" data-lat="' + c.lat + '" data-lon="' + c.lon +
-    '" data-tz="' + c.tz + '">' + c.name + '</button>'
-  ).join('');
-  $$('button', list).forEach(b => {
-    b.addEventListener('click', () => {
-      state.lat = +b.dataset.lat; state.lon = +b.dataset.lon;
-      state.tz = b.dataset.tz || null;
-      state.place = b.dataset.name; state.custom = false;
-      applyPlace(); closeAll();
-    });
-  });
+/* ---------------- place ----------------
+   Every place is one of RC.CITIES (cities.js). The sheet searches them by
+   city or country; on a first visit the browser's time zone picks the most
+   populous city of that zone (New York if none); a shared position is named
+   after the nearest city while its exact coordinates are kept. */
+const PLACE_ALIAS = {
+  'Asia/Calcutta':'Asia/Kolkata', 'Europe/Kiev':'Europe/Kyiv', 'Asia/Saigon':'Asia/Ho_Chi_Minh',
+  'Asia/Katmandu':'Asia/Kathmandu', 'Asia/Rangoon':'Asia/Yangon', 'Asia/Tel_Aviv':'Asia/Jerusalem',
+  'America/Buenos_Aires':'America/Argentina/Buenos_Aires', 'Asia/Chongqing':'Asia/Shanghai',
+  'Asia/Harbin':'Asia/Shanghai', 'Europe/Belfast':'Europe/London'
+};
+function browserTz(){
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (e) { return null; }
 }
+function normTz(tz){ return tz ? (PLACE_ALIAS[tz] || tz) : tz; }
+function firstCity(){
+  const tz = normTz(browserTz());
+  let best = null;
+  if (tz) for (const c of CITIES) if (c.tz === tz && (!best || c.pop > best.pop)) best = c;
+  if (!best) best = CITIES.find(c => c.name === 'New York') || null;
+  if (!best) return null;
+  Settings.set('place', { name: best.name, lat: best.lat, lon: best.lon, tz: best.tz, custom: false });
+  return best;
+}
+const toRad = d => d * Math.PI / 180;
+function distKm(aLat, aLon, bLat, bLon){
+  const dLat = toRad(bLat - aLat), dLon = toRad(bLon - aLon);
+  const s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+function nearestCity(lat, lon){
+  let best = null, near = Infinity;
+  for (const c of CITIES){
+    const d = distKm(lat, lon, c.lat, c.lon);
+    if (d < near){ near = d; best = c; }
+  }
+  return best;
+}
+/* names and countries folded for the search: case, accents and a few letters */
+function fold(s){
+  s = String(s || '');
+  if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s.replace(/[\u0142\u0141]/g, 'l').replace(/[\u00f8\u00d8]/g, 'o')
+          .replace(/[\u0111\u0110]/g, 'd').replace(/\u00df/g, 'ss')
+          .replace(/[\u00e6\u00c6]/g, 'ae').replace(/[\u0153\u0152]/g, 'oe').toLowerCase();
+}
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const nearCoord = (a, b) => Math.abs(a - b) < 0.005;
+const RANKED = CITIES.slice().sort((a, b) => b.pop - a.pop);
+function renderPlaces(q){
+  const list = $('#placeList');
+  if (!list) return;
+  const terms = fold(q).trim().split(/\s+/).filter(Boolean);
+  const rows = RANKED.filter(c => {
+    if (!terms.length) return true;
+    const hay = fold(c.name + ' ' + c.country);
+    return terms.every(t => hay.indexOf(t) >= 0);
+  });
+  list.innerHTML = rows.map(c =>
+    '<button type="button" data-name="' + esc(c.name) + '" data-lat="' + c.lat + '" data-lon="' + c.lon +
+    '" data-tz="' + esc(c.tz) + '" title="' + esc(c.name + ', ' + c.country) + '"' +
+    (!state.custom && nearCoord(c.lat, state.lat) && nearCoord(c.lon, state.lon) ? ' class="sel"' : '') +
+    '>' + esc(c.name) + '</button>'
+  ).join('');
+}
+function buildPlaces(){
+  $('#placeList').addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('button[data-name]');
+    if (!b) return;
+    Settings.set('place', { name: b.dataset.name, lat: +b.dataset.lat, lon: +b.dataset.lon,
+                             tz: b.dataset.tz || null, custom: false });
+    closeAll();
+  });
+  const search = $('#placeSearch');
+  if (search) search.addEventListener('input', () => renderPlaces(search.value));
+  renderPlaces('');
+}
+function coordText(){
+  const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
+  return Math.abs(state.lat).toFixed(2) + '° ' + ns + ', ' + Math.abs(state.lon).toFixed(2) + '° ' + ew;
+}
+function placeLineText(){ return state.place + ' · ' + coordText(); }
 function applyPlace(){
   $('#placeLabel').textContent = state.place;
+  const line = $('#placeLineText');
+  if (line) line.textContent = placeLineText();
   $('#latIn').value = state.lat;
   $('#lonIn').value = state.lon;
-  const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
-  $$('#placeList button').forEach(b => b.classList.toggle('sel', b.dataset.name === state.place));
+  renderPlaces($('#placeSearch') ? $('#placeSearch').value : '');
   lastText = ''; seasonShown = null; paletteKey = '';
   save();
+}
+function openPlaceSheet(){
+  const search = $('#placeSearch');
+  if (search) search.value = '';
+  renderPlaces('');
+  openSheet('placeSheet');
+  requestAnimationFrame(() => {
+    const sel = $('#placeList button.sel');
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+  });
 }
 
 /* ---------------- sheets ---------------- */
@@ -611,7 +699,9 @@ function bindSheets(){
   $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); setMore(false); } });
-  $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
+  $('#placeBtn').addEventListener('click', openPlaceSheet);
+  const placeLine = $('#placeLine');
+  if (placeLine) placeLine.addEventListener('click', openPlaceSheet);
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
 }
 
@@ -899,30 +989,19 @@ function initTonic(){
   const t = $('#tonicRange');
   t.value = state.tonic;
   $('#tonicVal').textContent = TONICS[state.tonic];
-  t.addEventListener('input', () => {
-    state.tonic = +t.value;
-    $('#tonicVal').textContent = TONICS[state.tonic];
-    save();
-    if (state.started) Audio.retuneDrone();
-  });
+  t.addEventListener('input', () => Settings.set('tonic', +t.value));
 }
 function initVolume(){
   const v = $('#volRange');
   v.value = Math.round(state.volume * 100);
   $('#volVal').textContent = v.value;
-  v.addEventListener('input', () => {
-    $('#volVal').textContent = v.value;
-    Audio.setVolume(v.value / 100);
-    save();
-  });
+  v.addEventListener('input', () => Settings.set('volume', v.value / 100));
 }
 function initTempo(){
   const t = $('#tempoRange');
+  t.value = state.tempo;
   $('#tempoVal').textContent = t.value;
-  t.addEventListener('input', () => {
-    $('#tempoVal').textContent = t.value;
-    Audio.setTempo(+t.value);
-  });
+  t.addEventListener('input', () => Settings.set('tempo', +t.value));
 }
 function buildBeats(){
   const box = $('#beats');
@@ -935,17 +1014,32 @@ function buildBeats(){
   if (lbl) lbl.textContent = T.en;
 }
 
+/* the practice hooks (practice.js) fill themselves before the saved settings
+   are read, so their tala and cents controls take the saved values here */
+function syncHooks(){
+  const sel = $('#talaSel');
+  if (sel && RC.TALAS && RC.TALAS[state.tala]) sel.value = state.tala;
+  const cr = $('#centsRange'), co = $('#centsOut');
+  if (cr) cr.value = state.cents;
+  if (co) co.textContent = String(state.cents);
+}
+
 /* ---------------- boot ---------------- */
 function boot(){
-  load();
+  const saved = load();
+  if (!saved) firstCity();
   if (Audio.setTala && RC.TALAS && RC.TALAS[state.tala]) Audio.setTala(state.tala);
   if (Audio.setCents) Audio.setCents(state.cents);
+  if (Audio.setTempo) Audio.setTempo(state.tempo);
   RC.Chakra.build(svg);
   buildKeys();
   buildBeats();
   buildPlaces();
   applyPlace();
   initTonic(); initVolume(); initTempo();
+  syncHooks();
+  setDrone(state.tanpuraOn);
+  setTabla(state.tablaOn);
   bindSheets(); bindScrub(); bindRim(); bindParallax(); bindKeyboard();
   initMoves(); bindMore(); placeLayout();
   if (WIDE_MQ.addEventListener){ WIDE_MQ.addEventListener('change', placeLayout); DESK_MQ.addEventListener('change', placeLayout); }
@@ -959,15 +1053,15 @@ function boot(){
     Audio.init();
     Audio.resume();
     Audio.setVolume(state.volume);
-    if ($('#droneBtn').classList.contains('on')) Audio.startDrone();
-    if ($('#tablaBtn').classList.contains('on')) Audio.startTabla(beatHit);
+    if (Settings.get('tanpuraOn')) Audio.startDrone();
+    if (Settings.get('tablaOn')) Audio.startTabla(beatHit);
   });
 
   /* some browsers keep the context suspended until a gesture; any touch wakes it */
   document.addEventListener('pointerdown', () => { if (state.started) Audio.resume(); }, { passive: true });
 
-  $('#droneBtn').addEventListener('click', () => setDrone(!$('#droneBtn').classList.contains('on')));
-  $('#tablaBtn').addEventListener('click', () => setTabla(!$('#tablaBtn').classList.contains('on')));
+  $('#droneBtn').addEventListener('click', () => Settings.set('tanpuraOn', !Settings.get('tanpuraOn')));
+  $('#tablaBtn').addEventListener('click', () => Settings.set('tablaOn', !Settings.get('tablaOn')));
   $('#pakadBtn').addEventListener('click', () => {
     if (!state.started){ $('#beginBtn').click(); return; }
     const times = Audio.playPakad();
@@ -990,23 +1084,24 @@ function boot(){
   $('#seasonBtn').addEventListener('click', toggleSeason);
 
   $('#geoBtn').addEventListener('click', () => {
-    if (!navigator.geolocation){ toast('No location in this browser'); return; }
+    if (!navigator.geolocation) return;
     navigator.geolocation.getCurrentPosition(pos => {
-      state.lat = +pos.coords.latitude.toFixed(4);
-      state.lon = +pos.coords.longitude.toFixed(4);
-      state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
-      state.place = 'My location'; state.custom = true;
-      applyPlace(); closeAll(); toast('Sunrise set for your location');
-    }, () => toast('Location permission refused'), { timeout: 10000 });
+      const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+      const near = nearestCity(lat, lon);
+      const name = near ? near.name : Math.abs(lat).toFixed(1) + '°, ' + Math.abs(lon).toFixed(1) + '°';
+      const tz = (near && near.tz) || normTz(browserTz()) || null;
+      Settings.set('place', { name: name, lat: lat, lon: lon, tz: tz, custom: true });
+      closeAll(); toast('Sunrise set for your location');
+    }, () => { /* refused: keep the current city, quietly */ }, { timeout: 10000 });
   });
   $('#setCoordsBtn').addEventListener('click', () => {
     const la = parseFloat($('#latIn').value), lo = parseFloat($('#lonIn').value);
     if (isNaN(la) || isNaN(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180){ toast('Check those coordinates'); return; }
-    state.lat = la; state.lon = lo;
-    state.tz = (Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
-    state.place = Math.abs(la).toFixed(1) + '°, ' + Math.abs(lo).toFixed(1) + '°';
-    state.custom = true;
-    applyPlace(); closeAll();
+    Settings.set('place', {
+      name: Math.abs(la).toFixed(1) + '°, ' + Math.abs(lo).toFixed(1) + '°',
+      lat: la, lon: lo, tz: normTz(browserTz()), custom: true
+    });
+    closeAll();
   });
 
   $('#computeBtn').addEventListener('click', computeShare);
@@ -1035,7 +1130,8 @@ function boot(){
   raf = requestAnimationFrame(frame);
 }
 
-RC.app = { presentRaga, applyPalette, buildBeats, flashKey, save };
+RC.app = { presentRaga, applyPalette, buildBeats, flashKey, save,
+           applyPlace, setDrone, setTabla };
 RC.showShrineCard = () => openSheet('shrineSheet');
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();

@@ -87,6 +87,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-v
 .chip:active{transform:translateY(1px)}
 .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--gold2);box-shadow:0 0 9px rgba(var(--gold2RGB),.9)}
 .chip .lbl{color:var(--dim);font-size:13px}
+.place-line{display:none}
 
 /* ---------- generic panel: carved stone with a gilt frame ---------- */
 .panel{
@@ -509,9 +510,13 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
   width:100%;background:var(--field);border:1px solid rgba(var(--goldRGB),.34);
   box-shadow:inset 0 2px 6px rgba(0,0,0,.7)}
 .field input::-webkit-calendar-picker-indicator{filter:invert(.85) sepia(.4) saturate(2.4);cursor:pointer}
+.field input[type=search]{-webkit-appearance:none;appearance:none}
 .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.place-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;margin-top:10px}
+.place-search{margin-bottom:0}
+.place-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:9px;margin-top:10px;
+  max-height:min(34dvh,300px);overflow-y:auto;overscroll-behavior:contain;align-content:start;padding-right:4px}
 .place-list button{min-height:48px;border-radius:3px;font-size:14.5px;letter-spacing:.02em;color:var(--ink);
+  padding:6px 8px;line-height:1.2;
   border:1px solid rgba(var(--goldRGB),.34);
   background:linear-gradient(180deg,rgba(var(--goldRGB),.14),rgba(0,0,0,.26));
   box-shadow:inset 0 1px 0 rgba(var(--gold2RGB),.24);transition:all .22s}
@@ -745,6 +750,8 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
     background:linear-gradient(180deg, rgba(var(--fieldRGB),.7) 0%, rgba(var(--panelRGB),.3) 60%, rgba(var(--panelRGB),0) 100%);
     text-shadow:0 1px 2px rgba(0,0,0,.8)}
   .topbar > *{pointer-events:auto}
+  .place-line{display:inline-flex;min-height:40px;padding:0 14px;gap:8px;font-size:13px;
+    letter-spacing:.03em;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink)}
   .details,.controls-panel{display:none}
   .foot{position:fixed;left:0;right:0;bottom:11px;z-index:96;margin:0;padding:0;flex-direction:row;gap:16px;font-size:11.5px;pointer-events:none}
   .keys-body{padding-bottom:18px}
