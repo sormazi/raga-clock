@@ -31,7 +31,16 @@ export const VIEW = {
   lean: 1.6           // metres it leans with the pointer or tilt
 };
 
-const R = { pointer: { x: 0, y: 0, sx: 0, sy: 0 }, focus: { x: 0.5, y: 0.45, h: 0.6 } };
+/* the wide view over the river: the whole city laid out behind her */
+export const WIDE = {
+  wide: { pos: new THREE.Vector3(0, 150, 205), look: new THREE.Vector3(0, 0, -185), fov: 50 },
+  tall: { pos: new THREE.Vector3(0, 250, 230), look: new THREE.Vector3(0, 0, -170), fov: 64 },
+  seconds: 5.2
+};
+
+const R = { pointer: { x: 0, y: 0, sx: 0, sy: 0 }, focus: { x: 0.5, y: 0.45, h: 0.6 },
+            view: { t: 0, from: 0, to: 0, start: 0 } };
+const ease = x => x * x * x * (x * (x * 6 - 15) + 10);     // smootherstep: a slow start and a slow arrival
 
 function fallback(){
   host.classList.add('fallback');
@@ -103,16 +112,52 @@ export function initWorld(builders){
     camera.updateProjectionMatrix();
   }
 
+  const near = new THREE.Vector3(), far = new THREE.Vector3(), lookNear = new THREE.Vector3(), lookFar = new THREE.Vector3();
   function moveCamera(){
-    const t = performance.now() / 1000;
+    const now = performance.now(), t = now / 1000;
     const still = reduceMQ.matches;
     R.pointer.sx += (R.pointer.x - R.pointer.sx) * 0.05;
     R.pointer.sy += (R.pointer.y - R.pointer.sy) * 0.05;
     const dx = still ? 0 : Math.sin(t * 0.09) * VIEW.drift + R.pointer.sx * VIEW.lean;
     const dy = still ? 0 : Math.sin(t * 0.13) * VIEW.drift * 0.4 - R.pointer.sy * VIEW.lean * 0.3;
-    camera.position.set(VIEW.pos.x + dx, VIEW.pos.y + dy, VIEW.pos.z);
-    look.set(dx * 0.4, IDOL.mid, IDOL.z);
+    near.set(VIEW.pos.x + dx, VIEW.pos.y + dy, VIEW.pos.z);
+    lookNear.set(dx * 0.4, IDOL.mid, IDOL.z);
+
+    /* where the move stands: 0 at her, 1 over the city */
+    const v = R.view;
+    if (v.t !== v.to){
+      const k = Math.min(1, (now - v.start) / (WIDE.seconds * (still ? 0.15 : 1) * 1000));
+      v.t = k >= 1 ? v.to : v.from + (v.to - v.from) * ease(k);
+      if (k >= 1) document.body.classList.toggle('city-view-settled', v.to === 1);
+    }
+    const W = window.innerWidth, H = window.innerHeight;
+    const pose = W / H < 0.9 ? WIDE.tall : WIDE.wide;
+    if (v.t <= 0){
+      camera.position.copy(near); camera.lookAt(lookNear);
+      return;
+    }
+    const e = v.t;
+    /* the camera rises a little later than it pulls back, so it seems to lift off the water */
+    const lift = ease(Math.min(1, Math.max(0, (e - 0.08) / 0.92)));
+    far.set(pose.pos.x + dx * 4, pose.pos.y + dy * 2, pose.pos.z);
+    camera.position.set(near.x + (far.x - near.x) * e, near.y + (far.y - near.y) * lift, near.z + (far.z - near.z) * e);
+    lookFar.copy(pose.look);
+    look.copy(lookNear).lerp(lookFar, ease(Math.min(1, e * 1.15)));
     camera.lookAt(look);
+    /* the lens widens and re-centres as she gives way to the city */
+    const f = R.focus, fovNear = W / H < 0.9 ? VIEW.fov.tall : VIEW.fov.wide;
+    camera.fov = fovNear + (pose.fov - fovNear) * e;
+    const fx = f.x + (0.5 - f.x) * e, fy = f.y + (0.5 - f.y) * e;
+    camera.setViewOffset(W, H, (0.5 - fx) * W, (0.5 - fy) * H, W, H);
+    camera.updateProjectionMatrix();
+  }
+  function setView(to){
+    const v = R.view;
+    if (to === v.to) return;
+    v.from = v.t; v.to = to; v.start = performance.now();
+    document.body.classList.toggle('city-view', to === 1);
+    document.body.classList.remove('city-view-settled');
+    if (to === 0) setTimeout(() => { if (R.view.to === 0) frameCamera(); }, WIDE.seconds * 1000 + 50);
   }
 
   function resize(){
@@ -140,9 +185,22 @@ export function initWorld(builders){
     setPainted(on){ fx.setPainted(on); },
     get painted(){ return fx.painted; },
     /* the layout calls this whenever #sceneWindow moves */
-    reframe(){ readFocus(); frameCamera(); },
+    reframe(){ readFocus(); if (R.view.t <= 0) frameCamera(); },
+    /* pull back over the city (1) or return to her (0) */
+    showCity(on){ setView(on ? 1 : 0); },
+    get cityView(){ return R.view.to === 1; },
+    /* a lighter frame for slower devices */
+    setQuality(q){
+      if (q !== 'low' || ctx.quality === 'low') return;
+      ctx.quality = 'low';
+      renderer.setPixelRatio(1);
+      renderer.shadowMap.enabled = false;
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      fx.resize(window.innerWidth, window.innerHeight);
+    },
     /* the screen position of a point near her, for hit-testing a tap */
     hitIdol(clientX, clientY){
+      if (R.view.t > 0.05) return false;
       const v = new THREE.Vector3(0, IDOL.mid, IDOL.z).project(camera);
       const sx = (v.x + 1) / 2 * window.innerWidth, sy = (1 - v.y) / 2 * window.innerHeight;
       const top = new THREE.Vector3(0, IDOL.top, IDOL.z).project(camera);

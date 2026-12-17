@@ -163,7 +163,13 @@ function droneLabel(r){
 }
 /* the name shown in the nave: a preview from the rim, a pinned raga, or the hour's */
 function shownRagaKey(){
-  return state.preview || state.pinned || PRAHAR_RAGAS[state.prahar][0];
+  return state.preview || state.pinned || state.hourRaga || PRAHAR_RAGAS[state.prahar][0];
+}
+/* the rim divides each prahar among its ragas, in order; the hour's raga is the one
+   whose part of the rim the marker stands in */
+function hourRagaKey(prahar, within){
+  const keys = PRAHAR_RAGAS[prahar];
+  return keys[Math.min(keys.length - 1, Math.floor(within * keys.length))];
 }
 function praharTagText(){
   if (state.preview) return 'Preview · Prahar ' + roman(state.previewPrahar || 1);
@@ -264,6 +270,7 @@ function frame(){
 
   /* palette, continuous through the eight watches */
   const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
+  state.hourRaga = hourRagaKey(prahar, within);
   const pT = (i + within) / 8;
   const pKey = pT.toFixed(3);
   let p;
@@ -367,15 +374,14 @@ function pointerAngle(clientX, clientY){
 
 function bindScrub(){
   const wrap = $('#chakraWrap');
-  wrap.style.touchAction = 'none';               // a drag on the dial is not a page scroll
+  wrap.style.touchAction = 'pan-y';              // a swipe over the dial scrolls the page; see down()
   wrap.tabIndex = 0;
   wrap.setAttribute('role', 'slider');
   wrap.setAttribute('aria-label', 'Turn the chakra to travel through the day');
   wrap.setAttribute('aria-valuemin', '0');
   wrap.setAttribute('aria-valuemax', '24');
 
-  const down = e => {
-    if (e.target.closest && e.target.closest('.rgl')) return;
+  const grab = (e, jump) => {
     const box = svg.getBoundingClientRect();
     const r = Math.hypot(e.clientX - (box.left + box.width / 2), e.clientY - (box.top + box.height / 2));
     dragging = true;
@@ -383,11 +389,35 @@ function bindScrub(){
     if (wrap.setPointerCapture) { try { wrap.setPointerCapture(e.pointerId); } catch (err) {} }
     const a = pointerAngle(e.clientX, e.clientY);
     /* grabbing anywhere outside the nave takes the marker there at once */
-    if (r > box.width * 0.34) scrubToFrac(faceFracFromAngle(a));
+    if (jump && r > box.width * 0.34) scrubToFrac(faceFracFromAngle(a));
     lastAngle = a; lastMoveT = performance.now(); spinV = 0;
+  };
+  /* on a touch screen the dial must not catch a scroll: a touch turns it only when it
+     lands on the sun or moon marker, or after a short press and hold */
+  let hold = null;
+  const onMarker = e => {
+    const m = svg.querySelector('#marker');
+    if (!m) return false;
+    const mb = m.getBoundingClientRect();
+    const cx = mb.left + mb.width / 2, cy = mb.top + mb.height / 2;
+    return Math.hypot(e.clientX - cx, e.clientY - cy) < Math.max(30, mb.width);
+  };
+  const down = e => {
+    if (e.target.closest && e.target.closest('.rgl')) return;
+    if (e.pointerType === 'touch'){
+      if (onMarker(e)){ grab(e, false); return; }
+      clearTimeout(hold && hold.t);
+      hold = { x: e.clientX, y: e.clientY, id: e.pointerId,
+               t: setTimeout(() => { if (hold){ grab({ clientX: hold.x, clientY: hold.y, pointerId: hold.id }, false); wrap.classList.add('held'); if (navigator.vibrate) navigator.vibrate(12); hold = null; } }, 260) };
+      return;
+    }
+    grab(e, true);
     e.preventDefault();
   };
+  /* once the dial has the touch, the page must not scroll */
+  wrap.addEventListener('touchmove', e => { if (dragging) e.preventDefault(); }, { passive: false });
   const move = e => {
+    if (hold && Math.hypot(e.clientX - hold.x, e.clientY - hold.y) > 10){ clearTimeout(hold.t); hold = null; }
     if (!dragging) return;
     const a = pointerAngle(e.clientX, e.clientY);
     let d = a - lastAngle;
@@ -399,9 +429,10 @@ function bindScrub(){
     scrubToFrac(faceFrac + d / (Math.PI * 2));
   };
   const up = () => {
+    if (hold){ clearTimeout(hold.t); hold = null; }
     if (!dragging) return;
     dragging = false;
-    wrap.classList.remove('grabbing');
+    wrap.classList.remove('grabbing', 'held');
     const v = clamp(spinV, -3, 3);
     if (Math.abs(v) > 0.25) coast(v);
     spinV = 0;
@@ -783,10 +814,10 @@ function drawCard(date){
   const frac = RC.fracOf(date, cyc);
   const { b } = RC.cycleBounds(cyc);
   const prahar = RC.praharAt(frac, b);
-  const key = state.pinned || PRAHAR_RAGAS[prahar][0];
-  const r = RAGAS[key];
   const i = prahar - 1;
   const within = clamp((frac - b[i]) / (b[i + 1] - b[i]), 0, 1);
+  const key = state.pinned || hourRagaKey(prahar, within);
+  const r = RAGAS[key];
   const p = RC.paletteAt((i + within) / 8);
   const chrome = RC.chromeAt((i + within) / 8);
   const rgba = (s, a) => s.replace('rgb', 'rgba').replace(')', ',' + a + ')');

@@ -289,14 +289,16 @@ function tick(svg, now, prahar, isDay){
       nums[i].classList.toggle('now', +nums[i].dataset.h === hourIdx);
   }
 
-  if (prahar !== lastPraharClass){
-    lastPraharClass = prahar;
+  const st = (window.RC && RC.state) || {};
+  const playing = st.preview || st.pinned || st.hourRaga || st.raga || '';
+  if (prahar + playing !== lastPraharClass){
+    lastPraharClass = prahar + playing;
     const arcs = svg.querySelectorAll('.prahar-arc, .prahar-wash');
     for (let i = 0; i < arcs.length; i++)
       arcs[i].classList.toggle('now', +arcs[i].dataset.i === prahar - 1);
     const gl = svg.querySelectorAll('.rgl');
     for (let i = 0; i < gl.length; i++)
-      gl[i].classList.toggle('now', +gl[i].dataset.i === prahar - 1);
+      gl[i].classList.toggle('now', gl[i].dataset.raga === playing);
   }
 }
 

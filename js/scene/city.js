@@ -263,7 +263,7 @@ export function buildCity(ctx){
     polished: new THREE.MeshPhysicalMaterial({ color: 0xdcc497, roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
     pot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 })
   };
-  M.quay.map.repeat.set(60, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(160, 60);
+  M.quay.map.repeat.set(60, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(400, 240);
   const awnings = [stripeTex('#d9822b', '#f4e4c2'), stripeTex('#a8302c', '#f1dcc0'), stripeTex('#2f4f8f', '#efe3c9'), stripeTex('#c99a2a', '#7a2a1c')]
     .map(t => new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
 
@@ -273,8 +273,8 @@ export function buildCity(ctx){
   const col = h => new THREE.Color(h);
 
   /* ---------- ground: the far land, the river bank and the quay ---------- */
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(2600, 1200), M.land);
-  land.rotation.x = -Math.PI / 2; land.position.set(0, P.quay.y - 0.02, P.quay.z1 - 590);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(7000, 4200), M.land);
+  land.rotation.x = -Math.PI / 2; land.position.set(0, P.quay.y - 0.02, P.quay.z1 - 2090);
   land.receiveShadow = true;
   scene.add(land);
   const quay = new THREE.Mesh(new THREE.PlaneGeometry(1200, P.quay.z0 - P.quay.z1), M.quay);
@@ -482,13 +482,149 @@ export function buildCity(ctx){
     }
   });
 
-  /* far roofs toward the horizon, simple and soft in the haze */
-  for (let i = 0; i < (phone ? 60 : 120); i++){
-    const x = (r() - 0.5) * 900, z = -140 - r() * 120, w = 6 + r() * 10, h = 8 + r() * 14, d = 8 + r() * 6;
-    if (Math.abs(x - 80) < 34 && z > -175) continue;
-    add('facade', T(box(w, h, d, w, 5), x, P.quay.y + h / 2, z), tints[Math.floor(r() * tints.length)]);
-    add('tile', T(box(w + 0.8, 0.8, d + 0.8, 4, 4), x, P.quay.y + h + 0.4, z));
+  /* ---------- the city behind the river wall ----------
+     Seen when the camera pulls back: a grid of lanes and townhouses, the main
+     avenue running inland from the gate, the 80-pillared hall at Kumhrar, a royal
+     precinct with its tank, gardens, and the palisade closing the city on three
+     more sides, with a moat beyond it. */
+  const CITY = { x0: -300, x1: 300, z0: -128, z1: -400 };
+  const reserved = [
+    [80, -158, 34, 34],        // the stupa
+    [-140, -215, 40, 30],      // the pillared hall
+    [40, -285, 52, 38],        // the royal precinct
+    [-205, -330, 38, 30],      // a garden
+    [190, -250, 34, 30],       // a garden
+    [P.gate.x, -240, 9, 170]   // the main avenue, inland from the gate
+  ];
+  const free = (x, z, pad) => !reserved.some(([cx, cz, hw, hd]) => Math.abs(x - cx) < hw + pad && Math.abs(z - cz) < hd + pad);
+  const innerTrees = [];
+  const roofP = (cx, y, z, w, d) => {
+    const rs = new THREE.Shape([new THREE.Vector2(-d / 2 - 0.5, 0), new THREE.Vector2(d / 2 + 0.5, 0), new THREE.Vector2(0, d * 0.32)]);
+    const re = extrude(rs, w + 0.8, 0.25);
+    for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', col('#efe2c6')]]){
+      g.translate(0, 0, -(w + 0.8) / 2); g.rotateY(Math.PI / 2); g.translate(cx, y, z); add(k, g, cc);
+    }
+  };
+  /* the ground of the city: packed earth and stone, inside the walls */
+  const cityGround = new THREE.Mesh(new THREE.PlaneGeometry(CITY.x1 - CITY.x0, P.wall.z - CITY.z1), M.quay.clone());
+  cityGround.material.map = M.quay.map.clone(); cityGround.material.map.repeat.set(40, 22); cityGround.material.map.needsUpdate = true;
+  cityGround.rotation.x = -Math.PI / 2; cityGround.position.set(0, P.quay.y + 0.01, (P.wall.z + CITY.z1) / 2);
+  cityGround.receiveShadow = true; scene.add(cityGround);
+  /* blocks between lanes: houses along each block's edges, courtyards and trees inside */
+  const lanesX = 46, lanesZ = 36, budget = phone ? 220 : 460;
+  let built = 0;
+  for (let bz = CITY.z0; bz > CITY.z1 + 20 && built < budget; bz -= lanesZ){
+    for (let bx = CITY.x0 + 10; bx < CITY.x1 - 20 && built < budget; bx += lanesX){
+      const cx = bx + lanesX / 2, cz = bz - lanesZ / 2;
+      if (!free(cx, cz, 8)) continue;
+      /* the four edges of the block, each lined with two or three houses */
+      const edges = [[cx, bz - 5, 0], [cx, bz - lanesZ + 9, 0], [bx + 6, cz, 1], [bx + lanesX - 10, cz, 1]];
+      for (const [ex, ez, side] of edges){
+        const n = side ? 2 : 3;
+        for (let k = 0; k < n; k++){
+          if (r() < 0.12){ innerTrees.push([ex + (r() - 0.5) * 8, ez + (r() - 0.5) * 8]); continue; }
+          const span = side ? lanesZ - 14 : lanesX - 12;
+          const off = -span / 2 + (k + 0.5) * span / n;
+          const x = side ? ex : ex + off, z = side ? ez + off : ez;
+          if (!free(x, z, 4)) continue;
+          const w = side ? 7 + r() * 3 : span / n - 0.6, d = side ? span / n - 0.6 : 7 + r() * 3;
+          const h = 7 + r() * 9;
+          const c = tints[Math.floor(r() * tints.length)];
+          add('facade', T(box(w, h, d, w / Math.max(1, Math.round(w / 4)), 5), x, P.quay.y + h / 2, z), c);
+          const roll = r();
+          if (roll < 0.7) roofP(x, P.quay.y + h, z, side ? d : w, side ? w : d);
+          else {
+            add('white', T(box(w + 0.3, 1, d + 0.3, 2, 1), x, P.quay.y + h + 0.5, z), col('#f6f1e6'));
+            if (roll > 0.9) vault(x, P.quay.y + h + 1, z, Math.min(w, d) * 0.6, 2.2, Math.min(w, d) * 0.7, Math.PI / 2);
+          }
+          built++;
+        }
+      }
+      /* a tree or two in the courtyard */
+      if (r() < 0.75) innerTrees.push([cx + (r() - 0.5) * 10, cz + (r() - 0.5) * 8]);
+    }
   }
+  /* the main avenue: a broad paved way, lined with trees */
+  {
+    const len = P.wall.z - CITY.z1;
+    add('stone', T(box(14, 0.12, len, 4, 4), P.gate.x, P.quay.y + 0.06, (P.wall.z + CITY.z1) / 2), col('#e2d3b6'));
+    for (let z = P.wall.z - 14; z > CITY.z1 + 10; z -= 15){ innerTrees.push([P.gate.x - 10, z]); innerTrees.push([P.gate.x + 10, z - 7]); }
+  }
+
+  /* ---------- the 80-pillared hall at Kumhrar ---------- */
+  const pillarG = [];
+  {
+    const hx = -140, hz = -215;
+    add('stone', T(box(76, 1.4, 56, 4, 4), hx, P.quay.y + 0.7, hz), col('#e8dcc4'));
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 8; j++){
+      pillarG.push(T(new THREE.CylinderGeometry(0.55, 0.62, 8, 16), hx - 31.5 + i * 7, P.quay.y + 1.4 + 4, hz - 21 + j * 6));
+    }
+    add('wood', T(box(74, 1.0, 54, 4, 1), hx, P.quay.y + 9.9, hz), col('#6e4a2c'));
+    const rs = new THREE.Shape([new THREE.Vector2(-30, 0), new THREE.Vector2(30, 0), new THREE.Vector2(0, 11)]);
+    const re = extrude(rs, 78, 0.12);
+    for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'wood', col('#9a6a40')]]){
+      g.translate(0, 0, -39); g.rotateY(Math.PI / 2); g.translate(hx, P.quay.y + 10.4, hz); add(k, g, cc);
+    }
+    for (let k = -2; k <= 2; k++) add('pot', T(new THREE.SphereGeometry(0.7, 10, 8), hx + k * 15, P.quay.y + 21.6, hz), col('#d4a43a'));
+  }
+  if (pillarG.length){
+    const pm = new THREE.Mesh(mergeGeometries(pillarG.map(g => g.toNonIndexed())), M.polished);
+    pm.castShadow = true; pm.receiveShadow = true; scene.add(pm);
+  }
+
+  /* ---------- the royal precinct: a terrace, a three-storey hall, two pavilions, a tank ---------- */
+  {
+    const px = 40, pz = -285, y0 = P.quay.y;
+    add('stone', T(box(100, 2.4, 72, 4, 2), px, y0 + 1.2, pz), col('#eadcc0'));
+    add('facade', T(box(52, 15, 26, 4.3, 5), px, y0 + 2.4 + 7.5, pz - 10), col('#f4dfae'));
+    for (let k = -2; k <= 2; k++) vault(px + k * 10.4, y0 + 17.4, pz - 10, 26 * 0.82, 6.2, 9.4, 0);
+    for (const s of [-1, 1]){
+      add('facade', T(box(16, 10, 16, 4, 5), px + s * 38, y0 + 2.4 + 5, pz - 6), col('#e9b9a2'));
+      vault(px + s * 38, y0 + 12.4, pz - 6, 14, 5, 16, Math.PI / 2);
+    }
+    /* the tank before the hall, with steps */
+    add('stone', T(box(34, 0.6, 18, 2, 2), px, y0 + 2.4, pz + 20), col('#dcc9a6'));
+    const tank = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshStandardMaterial({ color: 0x2d5a63, roughness: 0.12, metalness: 0.2 }));
+    tank.rotation.x = -Math.PI / 2; tank.position.set(px, y0 + 2.75, pz + 20); scene.add(tank);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) innerTrees.push([px + s * 44, pz + t * 28]);
+  }
+
+  /* ---------- gardens ---------- */
+  for (const [gx, gz, hw, hd] of [[-205, -330, 38, 30], [190, -250, 34, 30]]){
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hd * 2), M.bank);
+    g.rotation.x = -Math.PI / 2; g.position.set(gx, P.quay.y + 0.03, gz); g.receiveShadow = true; scene.add(g);
+    for (let k = 0; k < 9; k++) innerTrees.push([gx + (r() - 0.5) * hw * 1.6, gz + (r() - 0.5) * hd * 1.6]);
+  }
+
+  /* ---------- the palisade on the other three sides, with towers and a moat ---------- */
+  function wallRun(x0, z0, x1, z1){
+    const len = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0);
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, hgt = P.wall.top - P.wall.base;
+    const put = (k, g, c) => { g.rotateY(-ang); g.translate(mx, 0, mz); add(k, g, c); };
+    put('stone', box(len, P.wall.base - P.quay.y, 4.2, 4, 2).translate(0, (P.wall.base + P.quay.y) / 2, 0), col('#e0ceb0'));
+    put('wood', box(len, hgt, 1.6, 2.6, hgt).translate(0, (P.wall.base + P.wall.top) / 2, 0), col('#a87a52'));
+    const es = new THREE.Shape([new THREE.Vector2(-1.4, 0), new THREE.Vector2(1.4, 0), new THREE.Vector2(0, 0.9)]);
+    const ee = extrude(es, len, 0.5);
+    ee.sides.translate(0, 0, -len / 2); ee.sides.rotateY(Math.PI / 2); ee.sides.translate(0, P.wall.top, 0);
+    put('tile', ee.sides, WHITE);
+    for (let t = 20; t < len - 10; t += 42){
+      const tx = x0 + Math.cos(ang) * t, tz = z0 + Math.sin(ang) * t, top = 19.5;
+      add('wood', T(box(5.2, top - P.wall.base, 5.2, 2.6, 3), tx, (top + P.wall.base) / 2, tz), col('#9c714b'));
+      add('facade', T(box(6, 3.2, 6, 3, 3.2), tx, top + 1.6, tz), col('#c79a6a'));
+      vault(tx, top + 3.2, tz, 5.6, 3.2, 6.8, Math.PI / 2 - ang);
+    }
+    /* the moat, a band of still water outside */
+    const moat = new THREE.Mesh(new THREE.PlaneGeometry(len, 14), new THREE.MeshStandardMaterial({ color: 0x2b4f5c, roughness: 0.15, metalness: 0.15 }));
+    moat.rotation.x = -Math.PI / 2; moat.rotation.z = -ang;
+    const nx = -Math.sin(ang), nz = Math.cos(ang);
+    const czc = (P.wall.z + CITY.z1) / 2;
+    const out = Math.sign(nx * mx + nz * (mz - czc)) || 1;   // the side away from the city's middle
+    moat.position.set(mx + nx * 12 * out, P.quay.y + 0.04, mz + nz * 12 * out);
+    scene.add(moat);
+  }
+  wallRun(CITY.x0, P.wall.z, CITY.x0, CITY.z1);
+  wallRun(CITY.x0, CITY.z1, CITY.x1, CITY.z1);
+  wallRun(CITY.x1, CITY.z1, CITY.x1, P.wall.z);
 
   /* ---------- the stupa ---------- */
   {
@@ -593,9 +729,11 @@ export function buildCity(ctx){
   for (let i = 0; i < 14; i++) canopy(-280 + r() * 560, P.quay.y, -76 - r() * 50, 3.6 + r() * 2.2, 4, 400 + i);
   canopy(-58, P.quay.y, -61, 7.5, 0, 77);
   canopy(-66, P.quay.y, -59, 6.2, 0, 78);
-  /* the far tree line */
+  /* trees in the city's courtyards, along the avenue, in the gardens and the precinct */
+  innerTrees.forEach(([x, z], i) => canopy(x, P.quay.y, z, 3.4 + r() * 2.4, i % 3 ? 3 : 0, 500 + i));
+  /* the far tree line, beyond the moat */
   for (let i = 0; i < (phone ? 70 : 140); i++){
-    const x = (r() - 0.5) * 1400, z = -230 - r() * 90;
+    const x = (r() - 0.5) * 1400, z = -440 - r() * 120;
     const g = new THREE.IcosahedronGeometry(9 + r() * 9, 0); g.scale(1, 0.7, 1);
     leafG.push(tint(T(g, x, P.quay.y + 5, z), col(['#3d5a2a', '#4a6a30', '#35502a'][i % 3])));
   }
