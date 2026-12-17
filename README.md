@@ -1,6 +1,6 @@
 # Raga Clock
 
-Raga Clock tells you which Hindustani classical raga belongs to this moment. Its face is the Ashoka chakra of the Sarnath capital, twenty-four spokes for the twenty-four hours, ringed by the eight prahars counted from your local sunrise; the clock reads your sunrise, names the raga of the hour in Devanagari, Urdu in Nastaliq and English, counts the ancient muhurta and ghati, and sets it over a hand-drawn ragamala scene that changes with the watch of the day, with a live tanpura drone, a playable three-script keyboard, a bansuri pakad and a teentaal tabla.
+Raga Clock tells you which Hindustani classical raga belongs to this moment. Its face is the Ashoka chakra of the Sarnath capital, twenty-four spokes for the twenty-four hours, ringed by the eight prahars counted from your local sunrise. Above it the page looks through a carved Sanchi-style gateway into Mauryan Pataliputra on the river Saraswati, where the goddess sits on her lotus with the veena, the pustaka and her hamsa, and the city keeps the hour with you — bathers at dawn, weavers and bullock carts in the morning, the midday crowd and its elephant, lamps and musicians at dusk, the watchman and the mist before dawn. The raga of the hour is named in Devanagari, Urdu in Nastaliq and English, the ancient muhurta and ghati are counted, and a live tanpura drone, a three-script keyboard, a bansuri pakad and a teentaal tabla sit beneath.
 
 **Live site:** https://sormazi.github.io/raga-clock/
 
@@ -12,7 +12,7 @@ Hindustani music divides the day into eight watches called prahars, counted from
 
 ## Credits
 
-All illustrations, instrument sounds and interface elements are generated in code: the ragamala scenes and the chakra are drawn in SVG or canvas, and the tanpura, bansuri and tabla are synthesised with the Web Audio API. There are no image or audio files. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
+All illustrations, instrument sounds and interface elements are generated in code: the gateway, the city of Pataliputra and the chakra are drawn in SVG, and the tanpura, bansuri and tabla are synthesised with the Web Audio API. There are no image or audio files. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
 
 ## Licence
 

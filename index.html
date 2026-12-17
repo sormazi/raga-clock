@@ -22,8 +22,6 @@
 <body>
 
 <div class="stage" id="stage">
-  <div class="scene" id="sceneA"></div>
-  <div class="scene" id="sceneB"></div>
   <canvas id="particles" aria-hidden="true"></canvas>
   <div class="scrim"></div>
   <div class="vignette"></div>
@@ -46,6 +44,7 @@
 
   <!-- ======== THE CHAKRA ======== -->
   <section class="hero" aria-label="The raga of this moment">
+    <div class="world-band" id="worldBand" aria-hidden="true"></div>
     <div class="panel clock-panel">
       <div class="rail"></div>
       <div class="clock-head"><span class="prahar-tag" id="praharTag">Prahar I · Dawn</span></div>
@@ -261,6 +260,8 @@
       <h3>The chakra</h3>
       <p>The clock face is the Ashoka chakra of the Sarnath capital — twenty-four spokes, one for each hour. The Mauryan emperors set it on pillars and railings across North India in the third century BCE; here it is a clock, with the hours written in Devanagari numerals around the rim.</p>
       <p>Outside the hours run the eight <em>prahars</em>, the watches of the Hindustani day, counted from sunrise rather than from midnight. This clock splits your real sunrise-to-sunset into four day watches and sunset-to-next-sunrise into four night watches, so they stretch in summer and shrink in winter. Each watch carries the ragas composed for its light.</p>
+      <h3>The gateway and the river</h3>
+      <p>The page looks through a carved gateway of the kind raised at Sanchi in the Mauryan age, into Pataliputra on the river Saraswati. Saraswati is the goddess of wisdom and of music: she sits on her lotus by the water with the veena, a book (the <em>pustaka</em>) and her swan, the <em>hamsa</em>. The city keeps the hour with you — bathers at the ghats at dawn, weavers and bullock carts in the morning, the crowded market and its elephant at midday, lamps and musicians at dusk, the watchman and the mist before dawn.</p>
       <h3>Muhurta and ghati</h3>
       <p>Before the clock, the day was measured in <em>muhurtas</em>: thirty to a day and night, forty-eight minutes each, counted from sunrise. Each has a name — the first is Rudra, and the muhurta before sunrise is Brahma, the hour the tradition sets aside for practice. A <em>ghati</em> is twenty-four minutes, sixty to a day, the measure still used to time a concert.</p>
       <h3>Notes, thaats, komal and tivra</h3>
@@ -272,7 +273,7 @@
       <p>The tabla is teentaal, sixteen beats in four bars of four. Sam, the first point of return, is the first beat; khali, the ninth, is marked by a lighter stroke.</p>
       <h3>Using it</h3>
       <p>Turn the chakra to travel the day — grab it and spin, or tap a spoke to jump to that hour. Hover a raga name on the rim to read its mood. The palette, the painting, the raga and the drone follow. Return to now when you are done; change the city to move the sunrise, because Lahore's dawn is not New York's.</p>
-      <p style="margin-top:20px;font-size:14px;color:var(--dim)">Scenes, instrument tones and typography are generated in code. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
+      <p style="margin-top:20px;font-size:14px;color:var(--dim)">The gateway, the city and its people are drawn in code, as are the instrument tones and the type. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
     </div>
   </div>
 </div>
@@ -330,11 +331,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/data.js?v=9"></script>
-<script src="js/solar.js?v=9"></script>
-<script src="js/audio.js?v=9"></script>
-<script src="js/scene.js?v=9"></script>
-<script src="js/chakra.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/data.js?v=18"></script>
+<script src="js/solar.js?v=18"></script>
+<script src="js/audio.js?v=18"></script>
+<script src="js/world.js?v=18"></script>
+<script src="js/chakra.js?v=18"></script>
+<script src="js/app.js?v=18"></script>
 </body>
 </html>

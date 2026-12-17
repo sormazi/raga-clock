@@ -49,6 +49,9 @@ function applyPalette(t){
     r.setProperty('--' + k, c[k]);
     r.setProperty('--' + k + 'RGB', c[k + 'RGB']);
   });
+  /* the world's tint colour, multiplied over the city */
+  const w = RC.worldAt(t);
+  r.setProperty('--wTint', w.tint);
   /* the gold linework is drawn from --gold / --gold2, which every SVG reads */
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.setAttribute('content', toHex(c.panel2));
@@ -284,8 +287,8 @@ function frame(){
   if (pKey !== paletteKey){ paletteKey = pKey; p = applyPalette(pT); }
   else p = RC.paletteAt(pT);
 
-  /* the scene follows the watch */
-  if (!RC.sceneShown() || RC.sceneShown() !== prahar) RC.renderScene(prahar);
+  /* the world keeps the hour: light, lamps, and who is out on the street */
+  RC.World.frame(now, frac, b, cyc, t);
   const pm = particleModeFor(prahar, reduceMQ.matches);
   if (Particle.mode !== pm || !Particle.cv) Particle.setup(pm, p.F);
   else Particle.color = p.F;
@@ -879,6 +882,7 @@ function buildBeats(){
 /* ---------------- boot ---------------- */
 function boot(){
   load();
+  RC.World.init($('#worldBand'));
   RC.Chakra.build(svg);
   buildKeys();
   buildBeats();

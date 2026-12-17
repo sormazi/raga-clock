@@ -325,6 +325,36 @@ const CHROME = {
       gold:'#DFBB7C', gold2:'#F2DCAE', accent:'#B04A62', ink:'#F7F1E3', dim:'#B6B2CC' }
 };
 
+/* ---------------- world light, one step per watch ----------------
+   The scene is drawn once in daylight stone tones and tinted by the hour:
+   `tint` is multiplied over the whole city, `lamp` is how many lamps burn,
+   `mist` is how much haze hangs on the river. Blended like the palette. */
+const WORLD = {
+  1:{ tint:'#EBA070', op:.30, lamp:.22, mist:.85 },
+  2:{ tint:'#F3EBD0', op:.18, lamp:0,   mist:.28 },
+  3:{ tint:'#F7D27A', op:.18, lamp:0,   mist:0 },
+  4:{ tint:'#E58A3C', op:.34, lamp:.15, mist:0 },
+  5:{ tint:'#8A3A44', op:.50, lamp:.95, mist:.05 },
+  6:{ tint:'#16285A', op:.66, lamp:.95, mist:.10 },
+  7:{ tint:'#060B20', op:.76, lamp:.50, mist:.30 },
+  8:{ tint:'#262A54', op:.66, lamp:.35, mist:.85 }
+};
+function worldAt(fraction){
+  const f = clamp(fraction, 0, 0.999999);
+  const p = f * 8;
+  const i = Math.floor(p) % 8;
+  const w = p - Math.floor(p);
+  const t = clamp((w - 0.68) / 0.32, 0, 1);
+  const e = t * t * (3 - 2 * t);
+  const a = WORLD[i + 1], b = WORLD[((i + 1) % 8) + 1];
+  return {
+    tint: rgbStr(mixRGB(a.tint, b.tint, e)),
+    op: a.op + (b.op - a.op) * e,
+    lamp: a.lamp + (b.lamp - a.lamp) * e,
+    mist: a.mist + (b.mist - a.mist) * e
+  };
+}
+
 function hex2rgb(h){
   const n = parseInt(h.slice(1), 16);
   return [ (n >> 16) & 255, (n >> 8) & 255, n & 255 ];
@@ -406,6 +436,7 @@ RC.PALETTES = PALETTES;
 RC.CHROME = CHROME;
 RC.paletteAt = paletteAt;
 RC.chromeAt = chromeAt;
+RC.worldAt = worldAt;
 RC.state = state;
 RC.TONICS = TONICS;
 RC.devNum = devNum;

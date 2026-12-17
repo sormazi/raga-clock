@@ -52,13 +52,16 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-v
 
 /* ---------- stage: the painting, behind everything ---------- */
 .stage{position:fixed;inset:0;z-index:0;overflow:hidden;background:
-  radial-gradient(120% 90% at 50% 8%, rgba(var(--goldRGB),.10) 0%, transparent 60%),
-  linear-gradient(180deg, var(--cA) 0%, var(--cC) 100%);
+  radial-gradient(110% 70% at 50% 0%, rgba(var(--goldRGB),.10) 0%, transparent 62%),
+  linear-gradient(180deg, var(--panel) 0%, var(--panel2) 46%, var(--field) 100%);
   transition:background 1.4s linear}
-.scene{position:absolute;inset:-4%;opacity:0;transition:opacity 1.5s var(--ease);will-change:opacity}
-.scene.on{opacity:1}
-.scene svg{display:block;width:100%;height:100%}
-.scene .layer{will-change:transform;transition:transform .9s cubic-bezier(.16,.84,.44,1)}
+/* a faint carved ground behind the panels, like the dressed face of a railing */
+.stage:before{content:'';position:absolute;inset:0;opacity:.5;pointer-events:none;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(0,0,0,.20) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(90deg, rgba(var(--goldRGB),.055) 0 1px, transparent 1px 46px),
+    repeating-linear-gradient(45deg, rgba(var(--goldRGB),.03) 0 8px, transparent 8px 16px);}
+.scene{display:none}
 #particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.9}
 .scrim{position:absolute;inset:0;pointer-events:none;background:
   linear-gradient(180deg, rgba(4,5,9,.58) 0%, rgba(4,5,9,.24) 18%, rgba(4,5,9,.14) 45%,
@@ -169,10 +172,32 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-v
 .stack .eng{font-family:var(--serif);color:var(--gold2);line-height:1.2;font-weight:500}
 
 /* ---------- hero: the chakra ---------- */
-.hero{margin-top:clamp(4px,1vh,10px)}
-.clock-panel{padding-bottom:0;overflow:hidden}
+.hero{margin-top:clamp(4px,1vh,10px);display:flex;flex-direction:column;align-items:stretch}
+
+/* the view through the gateway: a band of Pataliputra on the Saraswati */
+.world-band{position:relative;isolation:isolate;width:auto;
+  margin:0 calc(var(--pad) * -1 + 2px);border-radius:4px;overflow:hidden;
+  aspect-ratio:1600/520;
+  background:#2a1d10;
+  box-shadow:0 0 0 1px rgba(var(--goldRGB),.5), 0 0 0 4px rgba(0,0,0,.55),
+             0 0 0 5px rgba(var(--goldRGB),.22), 0 30px 60px -28px #000;
+  transition:box-shadow 1.2s linear}
+.world-band:after{content:'';position:absolute;inset:0;pointer-events:none;border-radius:4px;
+  box-shadow:inset 0 0 46px 10px rgba(0,0,0,.42), inset 0 14px 26px -12px rgba(0,0,0,.55)}
+#world{display:block;width:100%;height:100%;isolation:isolate}
+#world .wl{will-change:transform}
+@media (prefers-reduced-motion:no-preference){
+  #world .wl{transition:transform .85s cubic-bezier(.16,.84,.44,1)}
+}
+#world .flame{transform-box:fill-box;transform-origin:50% 100%;animation:wFlame 1.6s ease-in-out infinite alternate}
+#world .flame:nth-of-type(2n){animation-duration:1.1s}
+@keyframes wFlame{from{transform:scale(1,1)}to{transform:scale(.86,1.14)}}
+
+/* the clock panel tucks under the gateway's lower edge: the chakra is set into it */
+.clock-panel{position:relative;z-index:2;padding-bottom:0;overflow:hidden;
+  margin-top:clamp(-26px,-1.6vw,-10px)}
 .clock-panel .rail{position:relative;z-index:1;margin:0 10px}
-.chakra-wrap{position:relative;width:min(100% - 28px,73vh,690px);aspect-ratio:1;
+.chakra-wrap{position:relative;width:min(100% - 28px,58vh,560px);aspect-ratio:1;
   margin:clamp(10px,2vh,20px) auto clamp(8px,1.4vh,16px);display:grid;place-items:center;
   touch-action:none;cursor:grab;outline-offset:6px}
 .chakra-wrap.grabbing{cursor:grabbing}
@@ -548,7 +573,9 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
 @media (max-width:760px){
   body{font-size:16px}
   .app{padding-bottom:48px}
-  .chakra-wrap{width:min(100% - 22px,70vh,600px)}
+  .world-band{aspect-ratio:880/520;margin:0 calc(var(--pad) * -1 + 2px)}
+  .clock-panel{margin-top:-14px}
+  .chakra-wrap{width:min(100% - 22px,62vh,520px)}
   .keys{justify-content:flex-start;padding:2px 2px 10px}
   .key{flex:0 0 62px;min-height:110px}
   .keys-hint{display:flex}
@@ -579,12 +606,16 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bor
   .key{flex:0 0 58px}
   .fact dd{font-size:14px}
 }
-@media (max-height:760px) and (min-width:761px){
-  .chakra-wrap{width:min(100% - 36px,74vh,600px)}
+@media (max-height:820px) and (min-width:761px){
+  .chakra-wrap{width:min(100% - 36px,52vh,520px)}
   .key{min-height:92px}
 }
+@media (max-height:640px) and (min-width:761px){
+  .world-band{aspect-ratio:1600/380}
+  .chakra-wrap{width:min(100% - 36px,64vh,520px)}
+}
 @media (prefers-reduced-motion:reduce){
-  .scene .layer{transition:none}
+  #world .flame{animation:none}
   *{animation-duration:.001ms !important;animation-iteration-count:1 !important;
     transition-duration:.12s !important;scroll-behavior:auto !important}
   #chakra .rgl{transition:none}
