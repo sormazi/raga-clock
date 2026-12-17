@@ -357,11 +357,36 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- the plain practice hooks: unstyled, hidden; the designer styles them later -->
+<section id="practiceHooks" hidden aria-label="Practice">
+  <h2>Practice</h2>
+  <h3>Pitch</h3>
+  <button type="button" id="pitchBtn">Start pitch</button>
+  <output id="pitchOut">—</output>
+  <h3>Tala</h3>
+  <select id="talaSel" aria-label="Tala"></select>
+  <h3>Cents</h3>
+  <input type="range" id="centsRange" min="-50" max="50" step="1" value="0" aria-label="Fine tuning in cents">
+  <output id="centsOut">0</output>
+  <h3>Alankar</h3>
+  <select id="alankarSel" aria-label="Alankar"></select>
+  <button type="button" id="alankarBtn">Play alankar</button>
+  <h3>Session</h3>
+  <button type="button" id="sessionBtn">Start session</button>
+  <button type="button" id="sessionEndBtn" disabled>End session</button>
+  <ol id="sessionList"></ol>
+  <h3>Recording</h3>
+  <button type="button" id="recBtn">Record</button>
+  <audio id="recAudio" controls hidden></audio>
+</section>
+
 <script type="module" src="js/scene/scene.js?v=24"></script>
-<script src="js/data.js?v=21"></script>
+<script src="js/data.js?v=22"></script>
 <script src="js/solar.js?v=18"></script>
-<script src="js/audio.js?v=19"></script>
+<script src="js/audio.js?v=20"></script>
+<script src="js/pitch.js?v=1"></script>
+<script src="js/practice.js?v=1"></script>
 <script src="js/chakra.js?v=18"></script>
-<script src="js/app.js?v=26"></script>
+<script src="js/app.js?v=27"></script>
 </body>
 </html>
