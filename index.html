@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/app.css?v=8">
 <script type="importmap">
 {
   "imports": {
@@ -42,6 +42,7 @@
         <span class="dot"></span><span id="placeLabel">New York</span>
       </button>
       <button class="chip" id="aboutBtn" aria-haspopup="dialog">About</button>
+      <button class="chip" id="moreBtn" aria-expanded="false" aria-controls="moreDrawer" hidden>More</button>
     </div>
   </header>
 
@@ -56,7 +57,7 @@
           <desc id="chakraDesc">Twenty-four spokes, one per hour, inside a ring of the eight watches of the day counted from sunrise. A sun or moon marker shows the present moment.</desc>
         </svg>
         <div class="chakra-center">
-          <div class="stack">
+          <div class="stack" id="ragaName">
             <div class="dev" id="ragaDev">भैरव</div>
             <div class="urd" id="ragaUrd">بھیرو</div>
             <div class="eng" id="ragaEng">Bhairav</div>
@@ -92,6 +93,18 @@
     </div>
   </section>
 
+  <!-- ======== THE RAGA: the ornamented panel, right of the clock on a desktop ======== -->
+  <aside class="panel raga-panel" id="ragaPanel" aria-label="The raga of this moment">
+    <div class="rail"></div>
+    <div class="ph rp-ph">
+      <h3>Raga</h3><span class="dev">राग · راگ</span><span class="rule"></span>
+    </div>
+    <div class="rp-name" id="rpName"></div>
+    <div class="rp-body" id="rpBody"></div>
+    <div class="rp-buttons" id="rpButtons"></div>
+    <div class="rail"></div>
+  </aside>
+
   <!-- ======== KEYBOARD ======== -->
   <section class="panel keys-panel" aria-label="Three-script keyboard">
     <div class="rail"></div>
@@ -116,39 +129,39 @@
       <span class="rule"></span>
     </div>
     <div class="controls">
-      <div class="ctl">
+      <div class="ctl" id="droneCtl">
         <span class="lbl" id="droneLbl">Tanpura</span>
         <button class="btn on" id="droneBtn" aria-pressed="true" aria-labelledby="droneLbl"><span class="gl"></span>On</button>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="volCtl">
         <label for="volRange">Volume</label>
         <div class="range-row"><input type="range" id="volRange" min="0" max="100" value="70" aria-label="Volume"><span class="val" id="volVal">70</span></div>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="pakadCtl">
         <span class="lbl" id="pakadLbl">Pakad</span>
         <button class="btn" id="pakadBtn" aria-labelledby="pakadLbl">Play phrase</button>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="tablaCtl">
         <span class="lbl" id="tablaLbl">Tabla</span>
         <button class="btn" id="tablaBtn" aria-pressed="false" aria-labelledby="tablaLbl"><span class="gl"></span>Off</button>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="tempoCtl">
         <label for="tempoRange">Tempo <span class="hint" id="tempoVal">96</span></label>
         <div class="range-row"><input type="range" id="tempoRange" min="60" max="180" value="96" aria-label="Tabla tempo"><span class="val" id="beatVal">—</span></div>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="beatsCtl">
         <span class="lbl">Teentaal</span>
         <div class="beats" id="beats" aria-hidden="true"></div>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="tonicCtl">
         <label for="tonicRange">Tonic <span class="hint">Sa</span></label>
         <div class="range-row"><input type="range" id="tonicRange" min="0" max="11" value="1" aria-label="Tonic pitch"><span class="val" id="tonicVal">C♯</span></div>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="silenceCtl">
         <span class="lbl">Sound</span>
         <button class="btn" id="pauseBtn" aria-label="Silence all sound">Silence</button>
       </div>
-      <div class="ctl">
+      <div class="ctl" id="paintCtl">
         <span class="lbl" id="paintLbl">Painted look</span>
         <button class="btn on" id="paintBtn" aria-pressed="true" aria-labelledby="paintLbl"><span class="gl"></span>On</button>
       </div>
@@ -353,13 +366,31 @@
   </div>
 </div>
 
+<!-- ======== MORE: the desktop drawer, sliding up from the keyboard bar ======== -->
+<div class="more-drawer" id="moreDrawer" role="region" aria-label="More controls" aria-hidden="true">
+  <div class="more-in">
+    <div class="ph">
+      <h2>More</h2><span class="dev">और · مزید</span><span class="rule"></span>
+      <button class="close" id="moreClose" aria-label="Close">✕</button>
+    </div>
+    <div class="controls more-controls" id="moreControls"></div>
+    <div class="controls more-controls" id="morePlaceRow">
+      <div class="ctl" id="morePlaceCtl">
+        <span class="lbl">Location</span>
+        <span class="more-place" id="morePlace"></span>
+      </div>
+    </div>
+    <div class="details more-extra" id="moreExtra"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="js/scene/scene.js?v=17"></script>
+<script type="module" src="js/scene/scene.js?v=21"></script>
 <script src="js/data.js?v=19"></script>
 <script src="js/solar.js?v=18"></script>
 <script src="js/audio.js?v=18"></script>
 <script src="js/chakra.js?v=18"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>

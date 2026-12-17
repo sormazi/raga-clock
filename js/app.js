@@ -547,10 +547,65 @@ function closeAll(){
 function bindSheets(){
   $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); setMore(false); } });
   $('#aboutBtn').addEventListener('click', () => openSheet('aboutSheet'));
   $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
+}
+
+/* ---------------- the layout: the raga panel and the More drawer ----------------
+   On a desktop the raga panel stands at the right of the clock and the rest of the
+   controls sit in a drawer that slides up from the keyboard bar. On a tablet the
+   same panel stands under the clock; on a phone everything runs in one column.
+   Nodes are moved, not copied, so every control keeps its one listener. */
+const WIDE_MQ = window.matchMedia('(min-width: 700px)');
+const DESK_MQ = window.matchMedia('(min-width: 1100px)');
+/* to the raga panel: the name, the mood, the facts, the phrases and the three buttons */
+const TO_PANEL = [['ragaName', 'rpName'], ['ragaMood', 'rpName'], ['factsPanel', 'rpBody'],
+                  ['scalePanel', 'rpBody'], ['pakadCtl', 'rpButtons'], ['droneCtl', 'rpButtons'],
+                  ['tablaCtl', 'rpButtons']];
+/* to the More drawer: the rest — volume, tempo, tonic, location and the painted look */
+const TO_MORE = [['volCtl', 'moreControls'], ['tempoCtl', 'moreControls'], ['beatsCtl', 'moreControls'],
+                 ['tonicCtl', 'moreControls'], ['silenceCtl', 'moreControls'], ['paintCtl', 'moreControls'],
+                 ['placeBtn', 'morePlace'], ['seasonCard', 'moreExtra'], ['findPanel', 'moreExtra']];
+const marks = {};
+function initMoves(){
+  for (const [id] of TO_PANEL.concat(TO_MORE)){
+    const n = $('#' + id);
+    if (!n || !n.parentNode) continue;
+    const m = document.createComment(' ' + id + ' ');
+    n.parentNode.insertBefore(m, n);
+    marks[id] = m;
+  }
+}
+function moveSet(list, on){
+  for (const [id, to] of list){
+    const n = $('#' + id), t = $('#' + to), m = marks[id];
+    if (!n || !t || !m || !m.parentNode) continue;
+    if (on){ if (n.parentNode !== t) t.appendChild(n); }
+    else marks[id].parentNode.insertBefore(n, m);
+  }
+}
+function setMore(on){
+  const d = $('#moreDrawer'), b = $('#moreBtn');
+  if (!d || !b) return;
+  d.classList.toggle('open', !!on);
+  b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  d.setAttribute('aria-hidden', on ? 'false' : 'true');
+}
+function bindMore(){
+  $('#moreBtn').addEventListener('click', () => setMore(!$('#moreDrawer').classList.contains('open')));
+  $('#moreClose').addEventListener('click', () => setMore(false));
+  /* touching the clock or the raga panel puts the drawer away again */
+  $('.hero').addEventListener('pointerdown', () => setMore(false));
+  $('#ragaPanel').addEventListener('pointerdown', () => setMore(false));
+}
+function placeLayout(){
+  const wide = WIDE_MQ.matches, desk = DESK_MQ.matches;
+  moveSet(TO_PANEL, wide);
+  moveSet(TO_MORE, desk);
+  $('#moreBtn').hidden = !desk;
+  if (!desk) setMore(false);
 }
 
 /* ---------------- share card ---------------- */
@@ -821,6 +876,8 @@ function boot(){
   applyPlace();
   initTonic(); initVolume(); initTempo();
   bindSheets(); bindScrub(); bindRim(); bindParallax();
+  initMoves(); bindMore(); placeLayout();
+  if (WIDE_MQ.addEventListener){ WIDE_MQ.addEventListener('change', placeLayout); DESK_MQ.addEventListener('change', placeLayout); }
   if (window.RC3D) window.RC3D.setPainted(state.painted);
 
   $('#beginBtn').addEventListener('click', () => {

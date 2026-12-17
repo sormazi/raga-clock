@@ -168,7 +168,7 @@ export function buildSky(ctx){
     const warm = 1 - e01;
     if (isDay){
       sunLight.color.setRGB(1, 0.86 + 0.12 * e01, 0.72 + 0.25 * e01);
-      sunLight.intensity = 0.5 + 2.7 * Math.pow(e01, 0.7);
+      sunLight.intensity = 0.5 + 2.6 * Math.pow(e01, 0.7);
       fill.intensity = 0.22;
       fill.color.setRGB(0.62, 0.72, 0.9);
     } else {
@@ -251,6 +251,6 @@ export function buildSky(ctx){
     }
 
     /* tone mapping: a little deeper at night */
-    renderer.toneMappingExposure = isDay ? 0.86 + 0.06 * e01 : 0.9;
+    renderer.toneMappingExposure = isDay ? 0.68 + 0.1 * e01 : 0.9;
   });
 }

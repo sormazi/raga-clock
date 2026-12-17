@@ -20,7 +20,7 @@ export const VIEW = {
   near: 0.5,
   far: 900,
   pos: new THREE.Vector3(18, 34, 100),
-  look: new THREE.Vector3(-26, 2, -8),
+  look: new THREE.Vector3(-55, 2, 9),      // the ghat and the shrine, between the clock and the panel
   drift: 0.7,            // metres the camera breathes from its rest
   pointer: 1.8            // metres it leans with the pointer
 };
