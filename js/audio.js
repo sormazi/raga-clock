@@ -1,8 +1,14 @@
 /* ============================================================
-   RAGA CLOCK — audio, all synthesised with the Web Audio API
-   Tanpura: four plucked strings in the classic cycle, harmonics through a
-   filter with a generated reverb tail. Bansuri for the pakad, with breath and
-   meend. Tabla for teentaal: a pitched dayan and a bayan that bends down.
+   RAGA CLOCK — audio
+   The drone is a recorded tanpura: two 80-second loops at Sa = C♯,
+   Pa–Sa and Ma–Sa, fetched and decoded after Begin, each looping
+   through its own gain and crossfaded over three seconds when the
+   raga's drone pattern changes. The synthesised tanpura (four plucked
+   strings) remains as the fallback for any other tonic, or if the
+   loops fail. The pakad is a synthesised bansuri; the tabla teentaal.
+   On iPhone the silent switch mutes plain Web Audio, so on Begin the
+   clock claims the media channel: audioSession.type 'playback' and a
+   silent looping <audio> element played from the tap.
    ============================================================ */
 window.RC = window.RC || {};
 (function (RC) {
@@ -12,12 +18,52 @@ const { RAGAS, parseTok, state } = RC;
 
 const Audio = (() => {
   let ctx = null, master = null, wet = null, dryIn = null;
-  let droneBus = null, drone = null, droneGain = 0.0;
+  let droneBus = null, droneGain = 0.0;      // the synthesised tanpura (the fallback)
   let timer = null;
   let nextPluck = 0, stringIdx = 0;
   let tablaOn = false, tablaTimer = null, beat = 0;
   let tempo = 96;
   const STRING_PERIOD = 1.35;
+  const SYNTH_LEVEL = 0.16;
+
+  /* ---------- the recorded tanpura ----------
+     Two 80-second loops at Sa = C♯ (Pa–Sa and Ma–Sa). Each loops through
+     its own gain, mostly dry with only a little reverb. The raga's drone
+     pattern picks the loop: Pa–Sa ragas and the Ni–Sa ragas take Pa–Sa,
+     Ma–Sa ragas take Ma–Sa. A change of pattern crossfades the two over
+     three seconds; both keep looping, so the drone never stops or restarts.
+     Tonics B to D♯ (two semitones either side of C♯) change the playback
+     rate; any other tonic, or a fault in the files, falls back to the
+     synthesised tanpura. */
+  const LOOPS = {
+    pa: 'assets/audio/tanpura-csharp-pa.m4a',
+    ma: 'assets/audio/tanpura-csharp-ma.m4a'
+  };
+  const LOOP_LEVEL = 0.6;         // the loop's level into the drone bus
+  const LOOP_REVERB = 0.14;        // the recordings are mostly dry
+  const RT_TONICS = [11, 0, 1, 2, 3];     // B, C, C♯, D, D♯
+  const SILENCE = 'data:audio/wav;base64,\n' +
+    'UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
+    'gICAgICAgICAgICAgICAgA==';
+
+  let loops = null;                // { pa: { src, gain }, ma: { src, gain } }
+  let loopsLoading = false, loopsReady = false, loopsFailed = false;
+  let loopA = null;                // the loop sounding now: 'pa' or 'ma'
+  let wantDrone = false;           // the drone should sound (or will, once loaded)
+  let synthOn = false;             // the synthesised tanpura is the one sounding
+  let droneLineOn = false;         // the raga panel's drone line says "recording"
+  let unlockEl = null;
 
   function noiseBuf(seconds, decay){
     const len = Math.floor(ctx.sampleRate * seconds);
@@ -51,10 +97,29 @@ const Audio = (() => {
     return { node: conv, out: g };
   }
 
+  /* the silent loop and the audioSession claim that move an iPhone off the
+     ring/silent switch onto the media channel; both are best-effort */
+  function unlock(){
+    if (unlockEl) return;
+    try {
+      unlockEl = new window.Audio(SILENCE);     // not this module's Audio
+      unlockEl.loop = true;
+      unlockEl.playsInline = true;
+      unlockEl.setAttribute('playsinline', '');
+      unlockEl.setAttribute('aria-hidden', 'true');
+      unlockEl.preload = 'auto';
+      unlockEl.style.display = 'none';
+      (document.body || document.documentElement).appendChild(unlockEl);
+      const p = unlockEl.play();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { unlockEl = null; }
+  }
+
   function init(){
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    if (navigator.audioSession){ try { navigator.audioSession.type = 'playback'; } catch (e) {} }
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = state.volume * 0.55;
@@ -73,12 +138,132 @@ const Audio = (() => {
     droneBus.connect(dryIn);
     droneBus.connect(wet);
 
+    unlock();
+    loadLoops();
     return ctx;
   }
 
+  /* the drone button shows that the tanpura is still loading */
+  function droneBtnText(){
+    const b = document.getElementById('droneBtn');
+    if (!b) return;
+    b.classList.toggle('loading', loopsLoading);
+    b.setAttribute('aria-busy', loopsLoading ? 'true' : 'false');
+    const txt = loopsLoading ? 'Loading…' : (wantDrone ? 'On' : 'Off');
+    if (b.lastChild && b.lastChild.nodeType === 3) b.lastChild.nodeValue = txt;
+  }
+
+  function realTonic(){
+    return RT_TONICS.indexOf(state.tonic) >= 0;
+  }
+  /* the loop the raga's drone pattern asks for; Ni–Sa ragas take Pa–Sa */
+  function loopFor(){
+    const r = RAGAS[state.raga];
+    return r && r.drone === 'M' ? 'ma' : 'pa';
+  }
+  function setRates(){
+    if (!ctx || !loopsReady) return;
+    const rate = Math.pow(2, (state.tonic - 1) / 12);
+    for (const k of ['pa', 'ma']){
+      try { loops[k].src.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.04); } catch (e) {}
+    }
+  }
+  function fadeLoop(k, level, sec){
+    const g = loops[k].gain.gain, t = ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setValueAtTime(g.value, t);
+    g.linearRampToValueAtTime(level, t + sec);
+  }
+  function startLoops(sec){
+    if (!ctx || !loopsReady) return;
+    const kind = loopFor();
+    loopA = kind;
+    fadeLoop('pa', kind === 'pa' ? LOOP_LEVEL : 0, sec);
+    fadeLoop('ma', kind === 'ma' ? LOOP_LEVEL : 0, sec);
+    setRates();
+  }
+  function stopLoops(sec){
+    if (!ctx || !loopsReady) return;
+    fadeLoop('pa', 0, sec);
+    fadeLoop('ma', 0, sec);
+    loopA = null;
+  }
+  function crossfadeLoops(sec){
+    if (!ctx || !loopsReady) return;
+    const kind = loopFor();
+    if (loopA === kind) return;
+    loopA = kind;
+    fadeLoop('pa', kind === 'pa' ? LOOP_LEVEL : 0, sec);
+    fadeLoop('ma', kind === 'ma' ? LOOP_LEVEL : 0, sec);
+  }
+
+  function loadLoops(){
+    if (loopsLoading || loopsReady || loopsFailed || !ctx) return;
+    loopsLoading = true;
+    droneBtnText();
+    const names = ['pa', 'ma'];
+    let left = names.length;
+    const done = (name, buf) => {
+      if (ctx && buf){
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.loop = true; src.loopStart = 0; src.loopEnd = buf.duration;
+          const g = ctx.createGain(); g.gain.value = 0;
+          const send = ctx.createGain(); send.gain.value = LOOP_REVERB;
+          src.connect(g); g.connect(dryIn); g.connect(send); send.connect(wet);
+          loops = loops || {};
+          loops[name] = { src, gain: g };
+          src.start(0);
+        } catch (e) { loops = null; }
+      }
+      if (--left) return;
+      loopsLoading = false;
+      loopsReady = !!(loops && loops.pa && loops.ma);
+      loopsFailed = !loopsReady;
+      if (!loopsReady){
+        for (const k in (loops || {})){ try { loops[k].src.stop(); } catch (e) {} }
+        loops = null;
+      }
+      droneBtnText();
+      if (loopsReady){
+        droneLineOn = true;
+        updateDroneLine();
+        if (wantDrone){ if (realTonic()) startLoops(2); else startSynth(); }
+      } else if (wantDrone){
+        startSynth();
+      }
+    };
+    for (const name of names){
+      fetch(LOOPS[name])
+        .then(r => { if (!r.ok) throw new Error('tanpura ' + r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        .then(buf => { done(name, buf); }, () => { done(name, null); });
+    }
+  }
+
+  /* the raga panel's drone line: while the recordings play, say which */
+  function updateDroneLine(){
+    if (!droneLineOn) return;
+    const el = document.getElementById('metaDrone');
+    if (!el) return;
+    const r = RAGAS[state.raga];
+    if (!r) return;
+    const want = (r.drone === 'M' ? 'Ma-Sa' : 'Pa-Sa') + ' recording';
+    if (el.textContent !== want) el.textContent = want;
+  }
+  function watchDroneLine(){
+    const el = document.getElementById('metaDrone');
+    if (!el || !window.MutationObserver) return;
+    new MutationObserver(updateDroneLine).observe(el,
+      { childList: true, characterData: true, subtree: true });
+  }
+
+  /* returns the promise of ctx.resume(), so a caller inside a tap can wait */
   function resume(){
     if (!ctx) init();
-    if (ctx && ctx.state === 'suspended') ctx.resume();
+    if (ctx && ctx.state === 'suspended') return ctx.resume();
+    return Promise.resolve();
   }
 
   function freqOf(semi, extraOct){
@@ -86,7 +271,7 @@ const Audio = (() => {
     return f;
   }
 
-  /* ---------- tanpura ---------- */
+  /* ---------- tanpura (the synthesised fallback) ---------- */
   /* one plucked string: additive partials + jawari buzz through a moving lowpass */
   function pluck(freq, when, gainAmt){
     const t0 = when;
@@ -154,14 +339,14 @@ const Audio = (() => {
     }
   }
 
-  function startDrone(){
-    init(); resume();
+  function startSynth(){
     if (!ctx) return;
-    const target = 0.16;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(target, ctx.currentTime + 1.6);
-    droneGain = target;
+    const t = ctx.currentTime;
+    droneBus.gain.cancelScheduledValues(t);
+    droneBus.gain.setValueAtTime(droneBus.gain.value, t);
+    droneBus.gain.linearRampToValueAtTime(SYNTH_LEVEL, t + 2);
+    droneGain = SYNTH_LEVEL;
+    synthOn = true;
     if (!timer){
       nextPluck = 0;
       stringIdx = 0;
@@ -169,27 +354,67 @@ const Audio = (() => {
       timer = setInterval(schedule, 500);
     }
   }
-
-  function stopDrone(){
+  function stopSynth(sec){
     if (!ctx || !droneBus) return;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(0, ctx.currentTime + 1.2);
+    const t = ctx.currentTime;
+    droneBus.gain.cancelScheduledValues(t);
+    droneBus.gain.setValueAtTime(droneBus.gain.value, t);
+    droneBus.gain.linearRampToValueAtTime(0, t + sec);
+    droneGain = 0;
+    synthOn = false;
     if (timer){ clearInterval(timer); timer = null; }
   }
-
-  /* crossfade on raga change: duck, restart the cycle */
-  function retuneDrone(){
+  /* a raga change on the synthesised tanpura: duck, then start its cycle again */
+  function duckSynth(){
     if (!ctx || !timer) return;
-    droneBus.gain.cancelScheduledValues(ctx.currentTime);
-    droneBus.gain.setValueAtTime(droneBus.gain.value, ctx.currentTime);
-    droneBus.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.8);
-    droneBus.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 2.6);
+    const t = ctx.currentTime;
+    droneBus.gain.cancelScheduledValues(t);
+    droneBus.gain.setValueAtTime(droneBus.gain.value, t);
+    droneBus.gain.linearRampToValueAtTime(0.0001, t + 0.8);
+    droneBus.gain.linearRampToValueAtTime(SYNTH_LEVEL, t + 2.6);
     if (timer){ clearInterval(timer); timer = null; }
     setTimeout(() => {
       if (!ctx) return;
-      if (droneGain > 0){ nextPluck = 0; stringIdx = 0; schedule(); timer = setInterval(schedule, 500); }
+      if (synthOn && wantDrone){
+        nextPluck = 0; stringIdx = 0;
+        schedule(); timer = setInterval(schedule, 500);
+      }
     }, 820);
+  }
+
+  function startDrone(){
+    init();
+    wantDrone = true;
+    const rp = resume();
+    if (!ctx) return rp;
+    return rp.then(() => {
+      if (!ctx || !wantDrone) return;
+      if (loopsLoading){ droneBtnText(); return; }
+      if (loopsReady && realTonic()) startLoops(2);
+      else if (loopsReady || loopsFailed) startSynth();
+      else droneBtnText();
+    });
+  }
+
+  function stopDrone(){
+    wantDrone = false;
+    if (!ctx) return;
+    stopLoops(1.5);
+    if (synthOn) stopSynth(1.5);
+    droneBtnText();
+  }
+
+  function retuneDrone(){
+    if (!ctx || !wantDrone) return;
+    if (loopsReady && realTonic()){
+      if (synthOn){ stopSynth(1.5); startLoops(2); }
+      else if (loopA === null) startLoops(2);
+      else { crossfadeLoops(3); setRates(); }
+      return;
+    }
+    if (loopsReady) stopLoops(1.5);
+    if (synthOn) duckSynth();
+    else startSynth();
   }
 
   function setVolume(v){
@@ -369,13 +594,18 @@ const Audio = (() => {
   let onBeat = () => {};
 
   function startTabla(cb){
-    init(); resume();
+    init();
     if (cb) onBeat = cb;
     if (tablaOn) return;
     tablaOn = true;
-    beat = 0;
-    beatLoop._next = 0;
-    beatLoop();
+    const rp = resume();
+    if (!ctx){ tablaOn = false; return rp; }
+    return rp.then(() => {
+      if (!ctx || !tablaOn || tablaTimer) return;
+      beat = 0;
+      beatLoop._next = 0;
+      beatLoop();
+    });
   }
   function stopTabla(){
     tablaOn = false;
@@ -386,9 +616,15 @@ const Audio = (() => {
   function suspend(){ if (ctx && ctx.state === 'running') ctx.suspend(); }
   function wake(){ if (ctx && ctx.state === 'suspended') ctx.resume(); }
 
+  watchDroneLine();
+
   return { init, resume, startDrone, stopDrone, retuneDrone, setVolume,
            playKey, playPakad, startTabla, stopTabla, setTempo, suspend, wake,
-           get ctx(){ return ctx; }, freqOf };
+           get ctx(){ return ctx; }, freqOf,
+           get tanpura(){ return { loading: loopsLoading, ready: loopsReady, failed: loopsFailed,
+                                   loop: loopA, want: wantDrone, synth: synthOn,
+                                   unlock: !!unlockEl, level: LOOP_LEVEL }; },
+           get loops(){ return loops; } };
 })();
 
 RC.Audio = Audio;
