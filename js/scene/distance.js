@@ -55,6 +55,7 @@ function fieldsTex(size){
 
 export function buildDistance(ctx){
   const { scene, phone, camera } = ctx;
+  const first = scene.children.length;
   const r = rng(9090);
   const M = SHARED.M;
   const D = phone ? 0.45 : 1;
@@ -328,6 +329,10 @@ export function buildDistance(ctx){
   haze.renderOrder = 5;
   haze.frustumCulled = false;
   scene.add(haze);
+  /* the far world is not drawn again in the river's mirror: it is too far off to show
+     there, and it would double its cost (layer 1 is seen by the main camera only) */
+  camera.layers.enable(1);
+  for (let i = first; i < scene.children.length; i++) scene.children[i].layers.set(1);
   const tmp = new THREE.Color(), tmp2 = new THREE.Color();
   ctx.onTick.push(c => {
     const fog = c.light.fog || scene.fog.color;
@@ -335,7 +340,7 @@ export function buildDistance(ctx){
     haze.position.copy(c.camera.position);
     /* the hills take the haze's colour, a little darker and bluer */
     /* by day a blue-grey range in the haze; by night a dark line against the sky */
-    tmp.set(0x0c1124).lerp(tmp2.set(0x5d6c8a), Math.max(c.light.day, 0.15)).lerp(fog, 0.74 * c.light.day + 0.35 * (1 - c.light.day));
+    tmp.set(0x0c1124).lerp(tmp2.set(0x5d6c8a), Math.max(c.light.day, 0.15)).lerp(fog, 0.74 * c.light.day + 0.6 * (1 - c.light.day));
     hillsMat.color.copy(tmp);
   });
 }
