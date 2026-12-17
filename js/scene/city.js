@@ -36,6 +36,12 @@ export const PLAN = {
   well: { x: 232, z: -338 }                    // Agam Kuan, in the eastern quarter
 };
 
+/* what the city's life (citylife.js) walks along, filled in by buildCity:
+   paths {ax:'x'|'z', c, a, b} (ax 'x' runs along x at z = c, from x = a to b),
+   markets [{x, z, w, d}], gardens [{x, z, w, d}] */
+export const LIFE = { paths: [], markets: [], gardens: [] };
+const MARKETS = [[-230, -160, 18, 13], [180, -300, 17, 13], [-80, -150, 15, 11]];
+
 /* ---------------- textures, all painted here ---------------- */
 function mottle(c, s, r, n, cols, a, min, max){
   c.globalAlpha = a;
@@ -571,6 +577,7 @@ export function buildCity(ctx){
     [-232, -215, 72, 8],       // the ceremonial canal from the west moat to the hall
     [-28, -350, 54, 52],       // the royal precinct, on the avenue's axis
     [232, -338, 22, 19],       // Agam Kuan's courtyard
+    ...MARKETS,                // the market squares
     [-205, -330, 38, 30],      // a garden
     [190, -250, 34, 30],       // a garden
     [P.gate.x, -186, 22, 116]  // the main avenue and its arcades, from the river wall to the palace gate
@@ -621,6 +628,8 @@ export function buildCity(ctx){
       }
       /* a tree or two in the courtyard */
       if (r() < 0.75) innerTrees.push([cx + (r() - 0.5) * 10, cz + (r() - 0.5) * 8]);
+      const extra = phone ? (lr() < 0.5 ? 1 : 0) : 1 + (lr() < 0.6 ? 1 : 0);
+      for (let k = 0; k < extra; k++) innerTrees.push([cx + (lr() - 0.5) * 14, cz + (lr() - 0.5) * 10]);
     }
   }
   /* ---------- the main avenue: the processional way from the water-gate to the palace ----------
@@ -834,6 +843,8 @@ export function buildCity(ctx){
 
   /* ---------- gardens ---------- */
   for (const [gx, gz, hw, hd] of [[-205, -330, 38, 30], [190, -250, 34, 30]]){
+    LIFE.gardens.push({ x: gx, z: gz, w: hw * 2, d: hd * 2 });
+    for (let k = 0; k < 6; k++) ashokaTrees.push([gx + (lr() - 0.5) * hw * 1.7, gz + (lr() - 0.5) * hd * 1.7]);
     const g = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, hd * 2), M.bank);
     g.rotation.x = -Math.PI / 2; g.position.set(gx, P.quay.y + 0.03, gz); g.receiveShadow = true; scene.add(g);
     for (let k = 0; k < 9; k++) innerTrees.push([gx + (r() - 0.5) * hw * 1.6, gz + (r() - 0.5) * hd * 1.6]);
@@ -1164,6 +1175,28 @@ export function buildCity(ctx){
     leafG.push(tint(T(g, x, P.quay.y + 5, z), col(['#3d5a2a', '#4a6a30', '#35502a'][i % 3])));
   }
 
+  /* ---------- market squares: paved, ringed with stalls under striped awnings ---------- */
+  for (const [mx, mz, hw, hd] of MARKETS){
+    const y0 = P.quay.y;
+    add('stone', T(box(hw * 2, 0.12, hd * 2, 3, 3), mx, y0 + 0.06, mz), col('#e0cca6'));
+    LIFE.markets.push({ x: mx, z: mz, w: hw * 2 - 8, d: hd * 2 - 8 });
+    const spots = [];
+    for (let t = -hw + 4; t <= hw - 4; t += 6.5) spots.push([mx + t, mz - hd + 2.5, 0], [mx + t, mz + hd - 2.5, Math.PI]);
+    for (let t = -hd + 7; t <= hd - 7; t += 6.5) spots.push([mx - hw + 2.5, mz + t, Math.PI / 2], [mx + hw - 2.5, mz + t, -Math.PI / 2]);
+    for (const [sx2, sz2, ry] of spots){
+      const w = 4.4 + lr();
+      for (const dx of [-w / 2, w / 2]) add('wood', T(box(0.16, 2.9, 0.16, 1, 2), sx2 + Math.cos(ry) * dx, y0 + 1.45, sz2 - Math.sin(ry) * dx), col('#c9a27a'));
+      add('wood', T(box(w - 0.4, 0.9, 1.1, 2, 1).rotateY(ry), sx2, y0 + 0.45, sz2), col('#d8b38a'));
+      const aw = new THREE.PlaneGeometry(w + 0.5, 3.0, 3, 1);
+      aw.rotateX(-Math.PI / 2 + 0.3); aw.rotateY(ry); aw.translate(sx2, y0 + 3.0, sz2);
+      awnG[Math.floor(lr() * awnG.length)].push(aw);
+      for (let k = 0; k < 3; k++) add('pot', T(new THREE.SphereGeometry(0.28, 8, 6).scale(1, 0.7, 1), sx2 + (lr() - 0.5) * (w - 1), y0 + 1.0, sz2 + (lr() - 0.5) * 0.6),
+        col(['#c8741f', '#e0b040', '#a8302c', '#6a8f3a', '#a64b32'][Math.floor(lr() * 5)]));
+    }
+    ashokaTrees.push([mx, mz]);
+    for (const [dx, dz] of [[-hw + 1, -hd + 1], [hw - 1, -hd + 1], [-hw + 1, hd - 1], [hw - 1, hd - 1]]) lampField.push([mx + dx, y0 + 2.6, mz + dz, 1.6]);
+  }
+
   /* ---------- Agam Kuan: the unfathomable well ----------
      A brick-walled court in the eastern quarter. The well is open to the sky:
      4.5 m across, ringed by a low stepped parapet of fired brick with a stone
@@ -1344,6 +1377,27 @@ export function buildCity(ctx){
       }
     }
   });
+
+  /* ---------- the lanes, for the city's life: the gaps between the blocks,
+     cut where they would run through a precinct ---------- */
+  {
+    const step = 3;
+    const cut = (ax, c, a, b) => {
+      let s0 = null;
+      for (let t = a; t <= b; t += step){
+        const x = ax === 'x' ? t : c, z = ax === 'x' ? c : t;
+        const ok = free(x, z, 1) && x > CITY.x0 + 4 && x < CITY.x1 - 4 && z < P.wall.z - 6 && z > CITY.z1 + 4;
+        if (ok && s0 === null) s0 = t;
+        if ((!ok || t + step > b) && s0 !== null){ if (t - s0 > 18) LIFE.paths.push({ ax, c, a: s0, b: ok ? t : t - step }); s0 = null; }
+      }
+    };
+    for (let bx = CITY.x0 + 10; bx < CITY.x1 - 20; bx += lanesX) cut('z', bx + lanesX - 2.5, CITY.z1 + 6, CITY.z0 - 2);
+    for (let bz = CITY.z0; bz > CITY.z1 + 20; bz -= lanesZ) cut('x', bz - lanesZ + 2, CITY.x0 + 6, CITY.x1 - 6);
+    /* the avenue: two files each way */
+    for (const dx of [-4.5, -1.5, 1.5, 4.5]) LIFE.paths.push({ ax: 'z', c: P.gate.x + dx, a: P.palace.gateZ + 8, b: P.wall.z - 6, main: true });
+    /* the court of the monastery and the hall's plinth are walked as well */
+    LIFE.paths.push({ ax: 'x', c: P.stupa.z + 40, a: P.stupa.x - 40, b: P.stupa.x + 40 });
+  }
 
   /* ---------- merge, one mesh per material ---------- */
   awnG.forEach((list, i) => {
