@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=12">
+<link rel="stylesheet" href="css/app.css?v=13">
 <script type="importmap">
 {
   "imports": {
@@ -41,7 +41,6 @@
       <button class="chip" id="placeBtn" aria-haspopup="dialog">
         <span class="dot"></span><span id="placeLabel">New York</span>
       </button>
-      <button class="chip" id="aboutBtn" aria-haspopup="dialog">About</button>
       <button class="chip" id="moreBtn" aria-expanded="false" aria-controls="moreDrawer" hidden>More</button>
     </div>
   </header>
@@ -118,7 +117,7 @@
     </div>
     <div class="keys-body">
       <div class="keys" id="keys"></div>
-      <div class="keys-hint"><span>The raga's notes glow. Tap to hear.</span></div>
+      
     </div>
     <div class="rail"></div>
   </section>
@@ -239,10 +238,8 @@
   </section>
 
   <footer class="foot">
-    <span>All scenes and sounds generated in code</span>
-    <button class="chip" id="shrineBtn" aria-haspopup="dialog">Saraswati's shrine</button>
-    <span class="dev" id="footPlaceDev">न्यूयॉर्क</span>
-    <span id="footPlace">New York · 40.71°N 74.01°W</span>
+    <span class="copy">© 2026 Avinav Sharma</span>
+    <span class="credit">Saraswati model by Song.Borin, CC BY 4.0</span>
   </footer>
 </main>
 
@@ -260,45 +257,8 @@
     </div>
     <p>Every raga keeps an hour. This clock finds the one that belongs to now, and keeps a tanpura drone beneath it.</p>
     <button class="btn on begin" id="beginBtn">Begin listening</button>
-    <div class="overlay-note">Sound begins here, at a gentle volume</div>
+    <div class="overlay-note">On iPhone, turn off silent mode to hear the drone</div>
     <div class="rail" style="margin-top:18px"></div>
-  </div>
-</div>
-
-<!-- ======== ABOUT ======== -->
-<div class="sheet" id="aboutSheet" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
-  <div class="sheet-in">
-    <div class="sheet-head">
-      <div>
-        <h2 id="aboutTitle">About</h2>
-        <div class="dev">परिचय · تعارف</div>
-      </div>
-      <button class="close" data-close aria-label="Close">✕</button>
-    </div>
-    <div class="prose">
-      <h3>The chakra</h3>
-      <p>The clock face is the Ashoka chakra of the Sarnath capital — twenty-four spokes, one for each hour. The Mauryan emperors set it on pillars and railings across North India in the third century BCE; here it is a clock, with the hours written in Devanagari numerals around the rim.</p>
-      <p>Outside the hours run the eight <em>prahars</em>, the watches of the Hindustani day, counted from sunrise rather than from midnight. This clock splits your real sunrise-to-sunset into four day watches and sunset-to-next-sunrise into four night watches, so they stretch in summer and shrink in winter. Each watch carries the ragas composed for its light.</p>
-      <h3>The river and the city</h3>
-      <p>You are on the river at Pataliputra, the Mauryan capital, in the third century BCE. Saraswati floats on a great lotus in the water: a murti of white marble with her crown, jewels and veena gilded. She is the goddess of knowledge and of music, so she sits at the heart of a page about ragas, and she keeps her own light, gleaming by day and glowing among floating lamps at night.</p>
-      <p>Across the water the city rises from its ghats: a market quay under striped cotton awnings, the sal-wood palisade on its stone plinth with angled buttresses and watchtowers (archaeologists found its timbers at Bulandi Bagh, and Megasthenes counted 570 towers), a gatehouse with carved lintels and banners, townhouses of lime plaster with terracotta friezes and lattice gavaksha windows, a whitewashed stupa with its railing and gateway, and a polished Ashokan pillar. The city keeps the hour with you: bathers on the steps at dawn, the crowded quay by day, a barge crossing under sail, lamps in every window after dusk, and almost no one by midnight. Tap Saraswati to read about her.</p>
-      <h3>Muhurta and ghati</h3>
-      <p>Before the clock, the day was measured in <em>muhurtas</em>: thirty to a day and night, forty-eight minutes each, counted from sunrise. Each has a name — the first is Rudra, and the muhurta before sunrise is Brahma, the hour the tradition sets aside for practice. A <em>ghati</em> is twenty-four minutes, sixty to a day, the measure still used to time a concert.</p>
-      <h3>Notes, thaats, komal and tivra</h3>
-      <p>A raga is a set of notes with rules of movement. The notes come from a parent scale called a <em>thaat</em> — ten of them, codified by Vishnu Narayan Bhatkhande in the early twentieth century. Bilawal, the plainest, is the natural major scale.</p>
-      <p>Notes lower than the natural degree are <em>komal</em> (flat) and carry a line beneath them; a raised fourth is <em>tivra</em> Ma and carries a small tick above. The dot above the last key marks the upper Sa, the octave. The mark is written in every script: <span class="dw">रे</span>, <span class="uw">رے</span>, Re with a line under it, is komal Re.</p>
-      <h3>What you are hearing</h3>
-      <p>The tanpura is a recording: two eighty-second loops at Sa = C♯, one tuned Pa–Sa and one Ma–Sa, crossfaded over three seconds when the raga's drone changes. Ragas that avoid Pa take Ma or Ni in its place. Tonics from B to D♯ change the playback rate; any other tonic, or if the recordings cannot load, falls back to a synthesised tanpura of four plucked strings cycling slowly through a moving filter, with a generated reverb tail.</p>
-      <p>The pakad is the raga's signature phrase, played on a synthesised bansuri with breath and meend, sliding between notes where the phrase slides.</p>
-      <p>The tabla is teentaal, sixteen beats in four bars of four. Sam, the first point of return, is the first beat; khali, the ninth, is marked by a lighter stroke.</p>
-      <p>No sound on iPhone? Check that your phone is not on silent, then tap Begin again.</p>
-      <h3>Using it</h3>
-      <p>Turn the chakra to travel the day — grab it and spin, or tap a spoke to jump to that hour. Hover a raga name on the rim to read its mood. The palette, the painting, the raga and the drone follow. Return to now when you are done; change the city to move the sunrise, because Lahore's dawn is not New York's.</p>
-      <h3>Credits</h3>
-      <p>Saraswati model: <em>Saraswati Res</em> by Song.Borin (<a href="https://sketchfab.com/3d-models/saraswati-res-58420a53f88f40e68100f336590a0919" target="_blank" rel="noopener">sketchfab.com</a>), licensed CC BY 4.0. Modified: merged, rescaled and compressed for the web.</p>
-      <p>Tanpura recording: a recorded tanpura at Sa = C♯, two eighty-second loops (Pa–Sa and Ma–Sa), edited for Raga Clock.</p>
-      <p style="margin-top:20px;font-size:14px;color:var(--dim)">The river, the city and its people are built in code, as are the pakad, the tabla and the type. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
-    </div>
   </div>
 </div>
 
@@ -402,6 +362,6 @@
 <script src="js/solar.js?v=18"></script>
 <script src="js/audio.js?v=19"></script>
 <script src="js/chakra.js?v=18"></script>
-<script src="js/app.js?v=25"></script>
+<script src="js/app.js?v=26"></script>
 </body>
 </html>

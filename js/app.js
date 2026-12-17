@@ -526,8 +526,6 @@ function applyPlace(){
   $('#latIn').value = state.lat;
   $('#lonIn').value = state.lon;
   const ns = state.lat >= 0 ? 'N' : 'S', ew = state.lon >= 0 ? 'E' : 'W';
-  $('#footPlace').textContent = state.place + ' · ' + Math.abs(state.lat).toFixed(2) + '°' + ns +
-                                ' ' + Math.abs(state.lon).toFixed(2) + '°' + ew;
   $$('#placeList button').forEach(b => b.classList.toggle('sel', b.dataset.name === state.place));
   lastText = ''; seasonShown = null; paletteKey = '';
   save();
@@ -549,10 +547,8 @@ function bindSheets(){
   $$('[data-close]').forEach(b => b.addEventListener('click', closeAll));
   $$('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) closeAll(); }));
   document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeAll(); setMore(false); } });
-  $('#aboutBtn').addEventListener('click', () => openSheet('aboutSheet'));
   $('#placeBtn').addEventListener('click', () => openSheet('placeSheet'));
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
-  $('#shrineBtn').addEventListener('click', () => openSheet('shrineSheet'));
 }
 
 /* ---------------- the layout: the raga panel and the More drawer ----------------
