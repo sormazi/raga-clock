@@ -132,6 +132,11 @@ export function buildSky(ctx){
   scene.background = null;
 
   const sunDir = new THREE.Vector3();
+  /* the orb and the sky's tint, shared with the river */
+  const orbDir = new THREE.Vector3(0.3, 0.9, 0.2);
+  const orbCol = new THREE.Color(1, 0.9, 0.7);
+  const skyTint = new THREE.Color(0.4, 0.5, 0.7);
+  ctx.orbDir = orbDir; ctx.orbCol = orbCol; ctx.skyTint = skyTint;
   let lastFrac = -1;
 
   ctx.onTick.push(c => {
@@ -222,6 +227,16 @@ export function buildSky(ctx){
     const moonAmt = isDay ? 0 : Math.min(1, (now - dayEnd) / 600000 + 0.35);
     moonMat.opacity = moonAmt;
     moonGlow.material.opacity = moonAmt * 0.7;
+
+    /* what the river reflects: the sun's colour by day, the moon's by night */
+    if (isDay){
+      orbDir.copy(sunDir);
+      orbCol.setRGB(1, 0.86 + 0.12 * e01, 0.72 + 0.25 * e01);
+    } else {
+      orbDir.copy(mv).normalize();
+      orbCol.setRGB(0.62, 0.74, 1.0);
+    }
+    skyTint.copy(hemi.color);
 
     /* --- the lamps: dim by day, warm and bright at dusk --- */
     let lamp = 0;
