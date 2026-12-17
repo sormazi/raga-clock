@@ -487,7 +487,7 @@ function save(){
   try {
     localStorage.setItem('ragaClock', JSON.stringify({
       lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
-      tonic: state.tonic, volume: state.volume, painted: state.painted
+      tonic: state.tonic, volume: state.volume, painted2: state.painted
     }));
   } catch (e) {}
 }
@@ -504,7 +504,7 @@ function load(){
     }
     if (typeof o.tonic === 'number') state.tonic = o.tonic;
     if (typeof o.volume === 'number') state.volume = o.volume;
-    if (typeof o.painted === 'boolean') state.painted = o.painted;
+    if (typeof o.painted2 === 'boolean') state.painted = o.painted2;   // the new scene starts with the brush off
   } catch (e) {}
 }
 
@@ -566,7 +566,7 @@ function bindSheets(){
 const WIDE_MQ = window.matchMedia('(min-width: 700px)');
 const DESK_MQ = window.matchMedia('(min-width: 1100px)');
 /* to the raga panel: the name, the mood, the facts, the phrases and the three buttons */
-const TO_PANEL = [['ragaName', 'rpName'], ['ragaMood', 'rpName'], ['factsPanel', 'rpBody'],
+const TO_PANEL = [['factsPanel', 'rpBody'],
                   ['scalePanel', 'rpBody'], ['pakadCtl', 'rpButtons'], ['droneCtl', 'rpButtons'],
                   ['tablaCtl', 'rpButtons']];
 /* to the More drawer: the rest — volume, tempo, tonic, location and the painted look */
@@ -611,6 +611,8 @@ function placeLayout(){
   moveSet(TO_MORE, desk);
   $('#moreBtn').hidden = !desk;
   if (!desk) setMore(false);
+  /* the scene keeps Saraswati in the window the layout leaves for her */
+  requestAnimationFrame(() => { if (window.RC3D && window.RC3D.reframe) window.RC3D.reframe(); });
 }
 
 /* ---------------- share card ---------------- */
@@ -883,7 +885,7 @@ function boot(){
   bindSheets(); bindScrub(); bindRim(); bindParallax();
   initMoves(); bindMore(); placeLayout();
   if (WIDE_MQ.addEventListener){ WIDE_MQ.addEventListener('change', placeLayout); DESK_MQ.addEventListener('change', placeLayout); }
-  if (window.RC3D) window.RC3D.setPainted(state.painted);
+  setPainted(state.painted);
 
   $('#beginBtn').addEventListener('click', () => {
     $('#overlay').classList.add('gone');

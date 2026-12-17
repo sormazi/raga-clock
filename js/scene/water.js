@@ -1,114 +1,105 @@
 /* ============================================================
-   RAGA CLOCK — the river Saraswati
-   A gently moving water surface that reflects the colour of the sky
-   and sparkles in sunlight and moonlight. The waves are summed in the
-   shader; the sky, the orb (sun by day, moon by night) and the fog
-   come from the hour of the clock, so the river follows the light.
+   RAGA CLOCK — the river
+   A mirrored river (three.js Water) that reflects Saraswati, the
+   city, the sky and, at night, every lamp. Its ripples come from a
+   normal map drawn in code. Lotus leaves float near the idol.
    ============================================================ */
 import * as THREE from 'three';
+import { Water } from 'three/addons/objects/Water.js';
+import { rng } from './util.js';
+import { IDOL } from './shrine.js';
 
-export const WATER = {
-  x0: -148, x1: -52, z0: -180, z1: 180,
-  deep: '#0d2a30',
-  wave: 0.42,          // how tall the little waves stand
-  chop: 0.9,            // their pace
-  sparkle: 1.0
-};
+export const RIVER = { width: 4000, depth: 4000, farBank: -52 };
+
+/* a tileable ripple normal map: a sum of waves with whole-number frequencies */
+function rippleNormals(size){
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const c = cv.getContext('2d');
+  const img = c.createImageData(size, size);
+  const r = rng(17);
+  const waves = [];
+  for (let i = 0; i < 14; i++){
+    waves.push({ kx: Math.round((r() - 0.5) * 16), ky: Math.round((r() - 0.5) * 16) || 1,
+                 a: 0.6 / (1 + i * 0.35), p: r() * 6.283 });
+  }
+  const h = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++){
+    let v = 0;
+    for (const w of waves) v += w.a * Math.sin(6.2832 * (w.kx * x + w.ky * y) / size + w.p);
+    h[y * size + x] = v;
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++){
+    const xl = h[y * size + ((x - 1 + size) % size)], xr = h[y * size + ((x + 1) % size)];
+    const yu = h[((y - 1 + size) % size) * size + x], yd = h[((y + 1) % size) * size + x];
+    let nx = (xl - xr) * 0.9, ny = (yu - yd) * 0.9, nz = 1;
+    const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const i = (y * size + x) * 4;
+    img.data[i] = (nx * 0.5 + 0.5) * 255; img.data[i + 1] = (ny * 0.5 + 0.5) * 255;
+    img.data[i + 2] = (nz * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/* a lotus leaf: a disc with a notch, its rim lifted a little */
+function leafGeometry(){
+  const g = new THREE.CircleGeometry(1, 28, 0.18, Math.PI * 2 - 0.36);
+  g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i), z = p.getZ(i), d = Math.hypot(x, z);
+    p.setY(i, Math.pow(d, 3) * 0.08);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 export function buildWater(ctx){
-  const { scene } = ctx;
-  const w = WATER.x1 - WATER.x0, d = WATER.z1 - WATER.z0;
-  const geo = new THREE.PlaneGeometry(w, d, 1, 1);
-
-  const uniforms = {
-    uTime:   { value: 0 },
-    uOrb:    { value: new THREE.Vector3(0.3, 0.9, 0.2) },
-    uOrbCol: { value: new THREE.Color(1, 0.9, 0.7) },
-    uSky:    { value: new THREE.Color(0.4, 0.5, 0.7) },
-    uDeep:   { value: new THREE.Color(WATER.deep) },
-    uFogCol: { value: new THREE.Color(0.3, 0.3, 0.35) },
-    uFogDen: { value: 0.003 },
-    uSparkle:{ value: WATER.sparkle }
-  };
-
-  const mat = new THREE.ShaderMaterial({
-    uniforms,
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      varying float vDist;
-      void main(){
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        vec4 mv = viewMatrix * wp;
-        vDist = -mv.z;
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      uniform float uTime;
-      uniform vec3 uOrb;
-      uniform vec3 uOrbCol;
-      uniform vec3 uSky;
-      uniform vec3 uDeep;
-      uniform vec3 uFogCol;
-      uniform float uFogDen;
-      uniform float uSparkle;
-      varying vec2 vUv;
-      varying vec3 vWorld;
-      varying float vDist;
-
-      float wave(vec2 p, float t){
-        return sin(p.x * 0.9 + t * 0.9) * 0.5
-             + sin(p.y * 1.3 - t * 0.7) * 0.5
-             + sin((p.x + p.y) * 0.6 + t * 1.1) * 0.35
-             + sin((p.x - p.y * 1.7) * 1.9 - t * 1.7) * 0.16;
-      }
-      void main(){
-        vec2 p = vWorld.xz * 0.09;
-        float t = uTime * ${WATER.chop.toFixed(2)};
-        float e = 0.35;
-        float h = wave(p, t);
-        float hx = wave(p + vec2(e, 0.0), t);
-        float hz = wave(p + vec2(0.0, e), t);
-        vec3 n = normalize(vec3(h - hx, 1.571, h - hz));
-        vec3 viewDir = normalize(cameraPosition - vWorld);
-        vec3 r = reflect(-viewDir, n);
-        float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);
-        vec3 col = mix(uDeep, uSky, clamp(0.22 + fres * 1.1, 0.0, 1.0));
-        float sd = max(dot(r, normalize(uOrb)), 0.0);
-        float spec = pow(sd, 120.0) * 2.4 + pow(sd, 14.0) * 0.22;
-        float shimmer = 0.5 + 0.5 * sin(vWorld.x * 1.7 + vWorld.z * 1.3 + uTime * 2.2);
-        col += uOrbCol * uSparkle * (spec * (0.65 + 0.35 * shimmer) + 0.02 * sd);
-        /* a little foam where the surface rolls */
-        col += vec3(0.9, 0.95, 1.0) * smoothstep(0.95, 1.4, h) * 0.05;
-        float f = 1.0 - exp(-uFogDen * uFogDen * vDist * vDist);
-        col = mix(col, uFogCol, clamp(f, 0.0, 1.0));
-        gl_FragColor = vec4(col, 1.0);
-      }`
+  const { scene, phone } = ctx;
+  const res = phone ? 384 : 1024;
+  const water = new Water(new THREE.PlaneGeometry(RIVER.width, RIVER.depth), {
+    textureWidth: res, textureHeight: res,
+    waterNormals: rippleNormals(256),
+    sunDirection: new THREE.Vector3(0, 1, 0),
+    sunColor: 0xffffff,
+    waterColor: 0x1d4650,
+    distortionScale: 1.6,
+    fog: true
   });
+  water.rotation.x = -Math.PI / 2;
+  water.position.z = -RIVER.depth / 2 + 200;
+  water.material.uniforms.size.value = 3.2;
+  scene.add(water);
 
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set((WATER.x0 + WATER.x1) / 2, 0.02, (WATER.z0 + WATER.z1) / 2);
-  scene.add(mesh);
+  /* lotus leaves near her, kept off the line between the camera and the idol */
+  const r = rng(44);
+  const leaves = new THREE.InstancedMesh(leafGeometry(),
+    new THREE.MeshStandardMaterial({ color: 0x3f7a35, roughness: 0.55, metalness: 0, side: THREE.DoubleSide }), 34);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3();
+  let n = 0;
+  while (n < 34){
+    const a = r() * Math.PI * 2, d = 6.5 + r() * 16;
+    const x = Math.cos(a) * d * 1.5, z = Math.sin(a) * d * 0.7 - 2;
+    if (Math.abs(x) < 5 && z > 2) continue;               // keep the view to her clear
+    const k = 0.5 + r() * 0.9;
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28);
+    v.set(x, 0.04 + r() * 0.02, z + IDOL.z); s.set(k, k, k);
+    m.compose(v, q, s); leaves.setMatrixAt(n++, m);
+  }
+  leaves.receiveShadow = true;
+  scene.add(leaves);
 
-  /* a darker riverbed under the water, so the depths are not empty */
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-    new THREE.MeshBasicMaterial({ color: '#08202a' }));
-  bed.rotation.x = -Math.PI / 2;
-  bed.position.set((WATER.x0 + WATER.x1) / 2, -0.4, (WATER.z0 + WATER.z1) / 2);
-  scene.add(bed);
-
+  const deep = new THREE.Color(), tmp = new THREE.Color();
   ctx.onTick.push(c => {
-    if (!c.cyc) return;
-    uniforms.uTime.value = c.time / 1000;
-    if (c.orbDir) uniforms.uOrb.value.copy(c.orbDir);
-    if (c.orbCol) uniforms.uOrbCol.value.copy(c.orbCol);
-    if (c.skyTint) uniforms.uSky.value.copy(c.skyTint);
-    if (scene.fog){
-      uniforms.uFogCol.value.copy(scene.fog.color);
-      uniforms.uFogDen.value = scene.fog.density;
-    }
+    const L = c.light;
+    const u = water.material.uniforms;
+    u.time.value = c.time / 1000 * 0.35;
+    u.sunDirection.value.copy(L.dir);
+    u.sunColor.value.setRGB(1, 0.92, 0.78).multiplyScalar(L.day * 0.9);
+    deep.set(0x1f4b52).lerp(tmp.set(0x3a2f3c), L.dusk * 0.5).lerp(tmp.set(0x050a18), L.night);
+    u.waterColor.value.copy(deep);
   });
 }

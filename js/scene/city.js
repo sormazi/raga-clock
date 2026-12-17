@@ -1,667 +1,668 @@
 /* ============================================================
-   RAGA CLOCK — the city of Pataliputra
-   Mauryan town on the bank of the Saraswati, built from Three.js
-   geometry with textures painted on canvas: a timber palisade with
-   square gate towers, plastered brick houses and halls with
-   overhanging balconies and barrel-vaulted roofs whose gable ends
-   carry the horseshoe chaitya arch, a bazaar street of cloth
-   awnings and stalls, a plaza with a polished Mauryan pillar and
-   its chakra, a carved torana at the river steps, and trees.
+   RAGA CLOCK — Pataliputra across the river
+   One composed riverfront, after the reconstructions in the project's
+   handoff pack and the archaeology behind them:
+   - stone ghats down to the water, and a market quay with striped
+     cotton awnings, pots, baskets and spice heaps;
+   - the sal-wood palisade on a battered stone plinth, with angled
+     raker buttresses, terracotta eaves and square watchtowers
+     (attalakas) under barrel-vaulted chaitya roofs;
+   - a gatehouse of twin towers joined by a covered gallery, with
+     carved lintels and saffron and crimson banners;
+   - two to four storey townhouses of lime plaster in cream, ochre,
+     rose and pale green, with terracotta friezes, horseshoe gavaksha
+     windows behind wooden lattice, teak balconies and tiled roofs;
+   - a whitewashed stupa with its railing and torana, and a polished
+     Chunar sandstone Ashokan pillar with a lion capital;
+   - palms along the river, flowering ashoka trees, a banyan.
+   No domes, minarets or pointed arches; no glass. Windows glow at
+   night.
    ============================================================ */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { materials, rng, courtTex } from './util.js';
+import { rng, canvasTex, glowTex } from './util.js';
 
-/* the plan, in metres. x runs west (−, the river) to east (+); z north (−) to south (+) */
+/* the plan, in metres. The river's far edge is at z = -50. */
 export const PLAN = {
-  gnd: 2.2,                       // the city ground stands this high above the water
-  riverEdge: -52,                  // where the ghat steps meet the river
-  bank: -44,                       // the top of the ghat steps
-  walls: { x0: -42, x1: 110, z0: -102, z1: 86, h: 4.6 },
-  bazaar: { x0: 0, x1: 14, z0: -98, z1: 86 },      // the main bazaar street, north to south
-  lanes: [
-    { x0: 12, x1: 110, z0: 54, z1: 63 },
-    { x0: 72, x1: 82, z0: -98, z1: 86 }
-  ],
-  ghatPath: { x0: -44, x1: 14, z0: 4, z1: 20 },       // the way down to the river
-  shrine: { x0: -44, x1: -25, z0: 27, z1: 47 },
-  plaza: { x: 38, z: 34, r: 12 },
-  torana: { x: -42, z: 12, half: 6.4 },
-  shrineSite: { x: -49.9, z: 26 },   // the shrine of Saraswati, on the landing at the water's edge
-  ghat: { x0: -52, x1: -44, z0: -74, z1: 78 }
+  water: -50,
+  ghat: { x0: -46, x1: 30, steps: 9, top: 3, depth: 6.4 },
+  quay: { y: 3, z0: -56.4, z1: -68 },
+  wall: { z: -71, base: 6, top: 13.5 },
+  gate: { x: -28, half: 3.6 },
+  stalls: { x0: -42, x1: 24, z: -62 },
+  pillar: { x: 36, z: -61 }
 };
 
-const rnd = rng(20260117);
-const R = (a, b) => a + (b - a) * rnd();
-const pick = arr => arr[Math.floor(rnd() * arr.length)];
-
-function inst(geo, mat, n, cast, recv){
-  const m = new THREE.InstancedMesh(geo, mat, Math.max(1, n));
-  m.count = n;
-  m.frustumCulled = false;
-  m.castShadow = !!cast;
-  m.receiveShadow = !!recv;
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  return m;
-}
-const M4 = new THREE.Matrix4(), Q0 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3();
-const X_AXIS = new THREE.Vector3(1, 0, 0);
-function put(mesh, i, x, y, z, sx, sy, sz, rotY, rotAxis, rotAng){
-  if (rotAxis) Q0.setFromAxisAngle(rotAxis, rotAng || 0);
-  else Q0.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, rotY || 0);
-  V3.set(x, y, z); S3.set(sx, sy, sz);
-  M4.compose(V3, Q0, S3);
-  mesh.setMatrixAt(i, M4);
+/* ---------------- textures, all painted here ---------------- */
+function mottle(c, s, r, n, cols, a, min, max){
+  c.globalAlpha = a;
+  for (let i = 0; i < n; i++){
+    c.fillStyle = cols[Math.floor(r() * cols.length)];
+    c.beginPath(); c.arc(r() * s, r() * s, min + r() * (max - min), 0, 6.283); c.fill();
+  }
+  c.globalAlpha = 1;
 }
 
-/* the horseshoe chaitya arch, as a 2D shape to extrude for the gable ends */
-function chaityaShape(){
-  const s = new THREE.Shape();
-  const w = 0.5, h = 0.42;
-  s.moveTo(-w, 0);
-  s.lineTo(-w, h * 0.5);
-  s.quadraticCurveTo(-w * 1.08, -h * 0.24, 0, -h * 0.36);   // the ogee sweeps out and in
-  s.quadraticCurveTo(w * 1.08, -h * 0.24, w, h * 0.5);
-  s.lineTo(w, 0);
-  s.closePath();
-  return s;
+/* the gavaksha: a horseshoe arch, wider above its springing than at its base */
+function horseshoe(c, cx, base, w, h){
+  const R = w * 0.6, cy = base - h + R;
+  const sdy = Math.sqrt(Math.max(0, R * R - (w / 2) * (w / 2)));
+  const a1 = Math.atan2(sdy, -w / 2), a2 = Math.atan2(sdy, w / 2);
+  c.beginPath();
+  c.moveTo(cx - w / 2, base);
+  c.lineTo(cx - w / 2, cy + sdy);
+  c.arc(cx, cy, R, a1, a2 + Math.PI * 2, false);
+  c.lineTo(cx + w / 2, base);
+  c.closePath();
 }
 
-function buildGeometry(){
-  const g = {};
-  g.box = new THREE.BoxGeometry(1, 1, 1);
-  g.boxUp = new THREE.BoxGeometry(1, 1, 1); g.boxUp.translate(0, 0.5, 0);
+/* one bay of one floor: plaster, a terracotta frieze, a cornice, and a lattice window */
+function facadeTextures(){
+  const W = 256, Hh = 320;
+  const paint = (glow) => {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+    const c = cv.getContext('2d'); const r = rng(5);
+    if (!glow){
+      c.fillStyle = '#f3ede2'; c.fillRect(0, 0, W, Hh);
+      mottle(c, W, r, 500, ['#ffffff', '#d9ccb4', '#e8dcc6'], 0.35, 1, 6);
+      /* the frieze at the floor line */
+      c.fillStyle = '#b4573a'; c.fillRect(0, Hh - 34, W, 34);
+      c.fillStyle = '#d98a5f';
+      for (let x = 10; x < W; x += 28){ c.beginPath(); c.arc(x, Hh - 17, 8, 0, 6.283); c.fill(); }
+      c.fillStyle = '#8e3c25'; c.fillRect(0, Hh - 36, W, 3); c.fillRect(0, Hh - 3, W, 3);
+      /* a cornice under the next floor */
+      c.fillStyle = '#fbf8f1'; c.fillRect(0, 0, W, 12);
+      c.fillStyle = '#c9b89a'; c.fillRect(0, 12, W, 3);
+      /* pilasters at the edges of the bay */
+      c.fillStyle = 'rgba(160,130,95,0.35)'; c.fillRect(0, 15, 8, Hh - 51); c.fillRect(W - 8, 15, 8, Hh - 51);
+    } else {
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, Hh);
+    }
+    /* the window */
+    const cx = W / 2, base = Hh - 62, w = 92, h = 170;
+    if (!glow){
+      c.lineWidth = 16; c.strokeStyle = '#5a3a22'; horseshoe(c, cx, base, w + 12, h + 10); c.stroke();
+      c.lineWidth = 5; c.strokeStyle = '#2e1d10'; horseshoe(c, cx, base, w + 26, h + 22); c.stroke();
+    }
+    horseshoe(c, cx, base, w, h);
+    c.save(); c.clip();
+    c.fillStyle = glow ? '#ffb45c' : '#1d140d'; c.fillRect(0, 0, W, Hh);
+    if (glow){ const g = c.createRadialGradient(cx, base - 60, 4, cx, base - 60, 110); g.addColorStop(0, '#ffe0a0'); g.addColorStop(1, '#c2601e'); c.fillStyle = g; c.fillRect(0, 0, W, Hh); }
+    /* the jali: a diagonal lattice */
+    c.strokeStyle = glow ? '#2a1606' : '#6b4a2c'; c.lineWidth = 4;
+    for (let k = -Hh; k < W + Hh; k += 18){
+      c.beginPath(); c.moveTo(k, 0); c.lineTo(k + Hh, Hh); c.stroke();
+      c.beginPath(); c.moveTo(k, Hh); c.lineTo(k + Hh, 0); c.stroke();
+    }
+    c.restore();
+    /* the sill */
+    if (!glow){ c.fillStyle = '#5a3a22'; c.fillRect(cx - w / 2 - 14, base, w + 28, 9); }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    return t;
+  };
+  return { map: paint(false), glow: paint(true) };
+}
 
-  /* barrel vault: a half cylinder with its ridge along z, crown up */
-  g.vault = new THREE.CylinderGeometry(1, 1, 1, 14, 1, false, Math.PI / 2, Math.PI);
-  g.vault.rotateX(Math.PI / 2);
+/* terracotta tiles: courses of half-round tiles, warm and uneven */
+function tileTex(){
+  return canvasTex(256, (c, s) => {
+    const r = rng(8);
+    c.fillStyle = '#a84a2e'; c.fillRect(0, 0, s, s);
+    for (let x = 0; x < s; x += 16){
+      const g = c.createLinearGradient(x, 0, x + 16, 0);
+      g.addColorStop(0, '#7a2f1c'); g.addColorStop(0.45, '#d0784e'); g.addColorStop(1, '#7f321e');
+      c.fillStyle = g; c.fillRect(x, 0, 16, s);
+    }
+    c.fillStyle = 'rgba(70,24,12,0.55)';
+    for (let y = 0; y < s; y += 32) c.fillRect(0, y, s, 3);
+    mottle(c, s, r, 260, ['#e39a6c', '#6e2a16', '#b85a38'], 0.3, 1, 5);
+  }, 1, 1);
+}
 
-  /* chaitya gable, extruded */
-  g.gable = new THREE.ExtrudeGeometry(chaityaShape(), { depth: 1, bevelEnabled: false, curveSegments: 6 });
-  g.gable.translate(0, 0, -0.5);
+function woodTex(base, dark){
+  return canvasTex(256, (c, s) => {
+    const r = rng(19);
+    c.fillStyle = base; c.fillRect(0, 0, s, s);
+    c.strokeStyle = dark; c.lineWidth = 2;
+    for (let x = 0; x < s; x += 21){ c.globalAlpha = 0.9; c.fillStyle = dark; c.fillRect(x, 0, 2, s); }
+    c.globalAlpha = 0.25;
+    for (let i = 0; i < 90; i++){ const x = r() * s; c.beginPath(); c.moveTo(x, 0); c.bezierCurveTo(x + 4, s * 0.3, x - 4, s * 0.6, x + 2, s); c.stroke(); }
+    c.globalAlpha = 1;
+  }, 1, 1);
+}
 
-  /* the Mauryan pillar: a polished shaft, a bell capital and the chakra on top */
-  const pts = [];
-  const col = [[1.05, 0], [1.06, 0.16], [1.0, 3.6], [0.92, 7.2], [0.84, 10.2], [0.8, 11.4],
-               [0.86, 11.62], [1.26, 12.1], [1.5, 12.6], [1.36, 13.0], [0.92, 13.15], [0.86, 13.3]];
-  col.forEach(p => pts.push(new THREE.Vector2(p[0], p[1])));
-  g.pillarShaft = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p.x, p.y)), 24);
-  g.pillarShaft.computeVertexNormals();
+function stoneTex(){
+  return canvasTex(256, (c, s) => {
+    const r = rng(23);
+    c.fillStyle = '#cdb48c'; c.fillRect(0, 0, s, s);
+    c.strokeStyle = 'rgba(120,92,60,0.6)'; c.lineWidth = 2;
+    for (let y = 0; y < s; y += 32){
+      c.beginPath(); c.moveTo(0, y); c.lineTo(s, y); c.stroke();
+      const off = (y / 32) % 2 ? 0 : 32;
+      for (let x = off; x < s; x += 64){ c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + 32); c.stroke(); }
+    }
+    mottle(c, s, r, 600, ['#e8d6b4', '#a88c64', '#bfa479'], 0.35, 1, 4);
+  }, 1, 1);
+}
 
-  g.abacus = new THREE.BoxGeometry(2.5, 0.34, 2.5);
-  g.chakraRim = new THREE.TorusGeometry(1.28, 0.17, 8, 28);
-  g.chakraSpoke = new THREE.BoxGeometry(1.16, 0.13, 0.12);
-  g.chakraHub = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 12);
-  g.chakraHub.rotateX(Math.PI / 2);
+function groundTex(base, spots){
+  return canvasTex(256, (c, s) => {
+    const r = rng(29);
+    c.fillStyle = base; c.fillRect(0, 0, s, s);
+    mottle(c, s, r, 900, spots, 0.3, 1, 6);
+  }, 1, 1);
+}
 
-  g.disc = new THREE.CylinderGeometry(1, 1, 1, 48);
-  g.post = mergeGeometries([
-    new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
-    new THREE.ConeGeometry(0.72, 0.5, 4, 1).rotateY(Math.PI / 4).translate(0, 1.25, 0)
-  ], false);
+/* a palm frond: a midrib with many leaflets, drawn on a transparent canvas */
+function frondTex(){
+  const t = canvasTex(256, (c, s) => {
+    c.clearRect(0, 0, s, s);
+    c.strokeStyle = '#3f6a26'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(s / 2, s); c.lineTo(s / 2, 0); c.stroke();
+    for (let y = 8; y < s; y += 7){
+      const len = (s / 2 - 8) * Math.sin(Math.PI * (1 - y / s) * 0.95 + 0.1);
+      c.strokeStyle = y % 14 ? '#4f8a2e' : '#3c6f22'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(s / 2, y + 6); c.lineTo(s / 2 - len, y - 10); c.stroke();
+      c.beginPath(); c.moveTo(s / 2, y + 6); c.lineTo(s / 2 + len, y - 10); c.stroke();
+    }
+  }, 1, 1);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return t;
+}
 
-  g.treeTunk = new THREE.CylinderGeometry(0.2, 0.3, 1, 6);
-  g.treeTunk.translate(0, 0.5, 0);
-  g.canopy = new THREE.IcosahedronGeometry(1, 1);
+function stripeTex(a, b){
+  const t = canvasTex(128, (c, s) => {
+    for (let i = 0; i < 8; i++){ c.fillStyle = i % 2 ? b : a; c.fillRect(i * s / 8, 0, s / 8, s); }
+    c.fillStyle = 'rgba(0,0,0,0.12)'; c.fillRect(0, s - 10, s, 10);
+  }, 1, 1);
+  return t;
+}
 
-  g.lampPost = new THREE.CylinderGeometry(0.08, 0.13, 1, 6); g.lampPost.translate(0, 0.5, 0);
-  g.lampHead = new THREE.CylinderGeometry(0.34, 0.2, 0.4, 8);
+/* ---------------- geometry helpers ---------------- */
+/* every geometry gets a colour attribute (its tint), so a whole material's worth merges into one */
+function tint(geo, color){
+  const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){ col[i * 3] = color.r; col[i * 3 + 1] = color.g; col[i * 3 + 2] = color.b; }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  if (geo.index) return geo.toNonIndexed();
+  return geo;
+}
 
-  g.petals = courtTex ? new THREE.PlaneGeometry(1, 1) : new THREE.PlaneGeometry(1, 1); g.petals.rotateX(-Math.PI / 2);
+/* a box whose texture repeats by size: u every `bu` metres, v every `bv` metres */
+function box(w, h, d, bu, bv){
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++){
+    const f = Math.floor(i / 4);
+    const su = f < 2 ? d : w, sv = f === 2 || f === 3 ? d : h;
+    uv.setXY(i, uv.getX(i) * su / bu, uv.getY(i) * sv / bv);
+  }
   return g;
 }
 
-/* ---------------- where a building may stand ---------------- */
-/* The sight line from the camera (VIEW.pos in scene.js) down to the shrine at
-   the water's edge. Nothing tall may stand in it, so the shrine, the ghat and
-   the river stay in view. Toward the camera, metres along the line. */
-const SIGHT = { dx: 0.66, dz: 0.75, len: 52, half: 4.6, spread: 0.04 };
-function inSight(x, z, w, d){
-  const X = PLAN.shrineSite.x, Z = PLAN.shrineSite.z;
-  const px = x - X, pz = z - Z;
-  const s = px * SIGHT.dx + pz * SIGHT.dz;
-  if (s < -10 || s > SIGHT.len) return false;
-  const l = Math.abs(-px * SIGHT.dz + pz * SIGHT.dx);
-  return l - Math.max(w, d) / 2 < SIGHT.half + Math.max(0, s) * SIGHT.spread;
-}
-
-function blocked(x, z, w, d){
-  const P = PLAN;
-  if (inSight(x, z, w, d)) return true;
-  const R_ = [...P.lanes, P.ghatPath, P.bazaar, P.shrine];
-  for (const r of R_){
-    if (x + w / 2 > r.x0 - 0.9 && x - w / 2 < r.x1 + 0.9 &&
-        z + d / 2 > r.z0 - 0.9 && z - d / 2 < r.z1 + 0.9) return true;
+/* slice part of a non-indexed geometry (a draw group) into a geometry of its own */
+function slice(geo, start, count){
+  const out = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal', 'uv']){
+    const a = geo.attributes[k]; if (!a) continue;
+    out.setAttribute(k, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
   }
-  if (Math.hypot(x - P.plaza.x, z - P.plaza.z) < P.plaza.r + Math.max(w, d) / 2 + 0.6) return true;
-  const W = P.walls;
-  if (x - w / 2 < W.x0 + 1.4 || x + w / 2 > W.x1 - 1.4 ||
-      z - d / 2 < W.z0 + 1.4 || z + d / 2 > W.z1 - 1.4) return true;
-  return false;
+  return out;
+}
+/* extrude a shape and return its caps and its sides separately (they take different materials) */
+function extrude(shape, depth, uvScale){
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 14 });
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
+  const gr = g.groups;
+  return { caps: slice(g, gr[0].start, gr[0].count), sides: slice(g, gr[1].start, gr[1].count) };
 }
 
-function overlaps(x, z, w, d, placed){
-  for (let i = 0; i < placed.length; i++){
-    const p = placed[i];
-    if (Math.abs(x - p.x) < (w + p.w) / 2 + 0.55 && Math.abs(z - p.z) < (d + p.d) / 2 + 0.55) return true;
-  }
-  return false;
+/* the chaitya vault's cross-section: a horseshoe arch with a small point at the crown */
+function vaultShape(w, h){
+  const s = new THREE.Shape();
+  const R = w * 0.5, cy = h - R;
+  const half = w / 2;
+  const a0 = Math.asin(Math.max(-1, Math.min(1, (0 - cy) / R)));
+  s.moveTo(-half, 0);
+  s.absarc(0, cy, R, Math.PI - a0, a0, true);
+  s.lineTo(half, 0);
+  s.lineTo(-half, 0);
+  return s;
+}
+function vaultRing(w, h, t){
+  const outer = vaultShape(w, h);
+  const inner = vaultShape(w - t * 2, h - t);
+  const hole = new THREE.Path(inner.getPoints(24).map(p => new THREE.Vector2(p.x, p.y + 0.001)));
+  outer.holes.push(hole);
+  return outer;
 }
 
-/* ---------------- the city ---------------- */
 export function buildCity(ctx){
   const { scene, phone } = ctx;
-  const mats = materials();
-  const G = buildGeometry();
+  const r = rng(1234);
   const P = PLAN;
-  const gy = P.gnd;
+  const T = (g, x, y, z, ry) => { if (ry) g.rotateY(ry); g.translate(x, y, z); return g; };
 
-  const group = new THREE.Group();
-  group.name = 'pataliputra';
-  scene.add(group);
+  const fac = facadeTextures();
+  const M = {
+    facade: new THREE.MeshStandardMaterial({ map: fac.map, vertexColors: true, roughness: 0.88,
+      emissive: 0xffa24a, emissiveMap: fac.glow, emissiveIntensity: 0 }),
+    plaster: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
+    tile: new THREE.MeshStandardMaterial({ map: tileTex(), vertexColors: true, roughness: 0.78 }),
+    wood: new THREE.MeshStandardMaterial({ map: woodTex('#6a4528', '#3a2412'), vertexColors: true, roughness: 0.82 }),
+    stone: new THREE.MeshStandardMaterial({ map: stoneTex(), vertexColors: true, roughness: 0.86 }),
+    white: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.7, vertexColors: true }),
+    quay: new THREE.MeshStandardMaterial({ map: groundTex('#b59c74', ['#cdb48a', '#8f7652', '#a68a62']), roughness: 0.95 }),
+    bank: new THREE.MeshStandardMaterial({ map: groundTex('#5d7a34', ['#6f8f3c', '#4a6328', '#7c8a42']), roughness: 1 }),
+    land: new THREE.MeshStandardMaterial({ map: groundTex('#6b7f3e', ['#7a8f48', '#56692f']), roughness: 1 }),
+    leaf: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }),
+    frond: new THREE.MeshStandardMaterial({ map: frondTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true }),
+    polished: new THREE.MeshPhysicalMaterial({ color: 0xdcc497, roughness: 0.16, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
+    pot: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 })
+  };
+  M.quay.map.repeat.set(60, 4); M.bank.map.repeat.set(60, 3); M.land.map.repeat.set(160, 60);
+  const awnings = [stripeTex('#d9822b', '#f4e4c2'), stripeTex('#a8302c', '#f1dcc0'), stripeTex('#2f4f8f', '#efe3c9'), stripeTex('#c99a2a', '#7a2a1c')]
+    .map(t => new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }));
 
-  /* ---------- the ground and the river court ---------- */
-  const ground = new THREE.Mesh(
-    new THREE.BoxGeometry(P.walls.x1 - P.bank, gy + 2.4, P.walls.z1 - P.walls.z0 + 8),
-    new THREE.MeshLambertMaterial({ map: courtTex('#b48d5c', '#8a6a42', 41) }));
-  ground.position.set((P.walls.x1 + P.bank) / 2, (gy - 2.4) / 2, (P.walls.z0 + P.walls.z1) / 2);
-  ground.receiveShadow = true;
-  group.add(ground);
+  const G = {}; for (const k in M) G[k] = [];
+  const add = (k, geo, color) => G[k].push(tint(geo, color || WHITE));
+  const WHITE = new THREE.Color(1, 1, 1);
+  const col = h => new THREE.Color(h);
 
-  /* the far bank, low and hazy across the water: the rest of the city */
-  const farMat = new THREE.MeshLambertMaterial({ color: '#6e5c4c' });
-  const far = inst(G.boxUp, farMat, phone ? 22 : 44, false, false);
-  for (let i = 0; i < far.count; i++){
-    const z = -150 + i * (300 / far.count) + R(-4, 4);
-    const w = R(7, 15), d = R(7, 12), h = R(3.5, 9.5) + (i % 7 === 0 ? 5 : 0);
-    put(far, i, R(-186, -156), 0.4, z, w, h, d);
-  }
-  const farBank = new THREE.Mesh(new THREE.BoxGeometry(40, 2.4, 360), farMat);
-  farBank.position.set(-170, -0.8, 0);
-  group.add(farBank);
-  far.instanceMatrix.needsUpdate = true;
-  group.add(far);
-
-  /* ---------- the timber palisade and its square gate towers ---------- */
-  const W = P.walls;
-  const wallsGroup = new THREE.Group();
-  group.add(wallsGroup);
+  /* ---------- ground: the far land, the river bank and the quay ---------- */
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(2600, 1200), M.land);
+  land.rotation.x = -Math.PI / 2; land.position.set(0, P.quay.y - 0.02, P.quay.z1 - 590);
+  land.receiveShadow = true;
+  scene.add(land);
+  const quay = new THREE.Mesh(new THREE.PlaneGeometry(1200, P.quay.z0 - P.quay.z1), M.quay);
+  quay.rotation.x = -Math.PI / 2; quay.position.set(0, P.quay.y, (P.quay.z0 + P.quay.z1) / 2);
+  quay.receiveShadow = true;
+  scene.add(quay);
+  /* the earthen bank either side of the ghats: a slope from the water up to the quay */
   {
-    const T = 0.7, Hh = W.h;
-    const segs = [
-      [W.x0, W.z0, W.x1, W.z0], [W.x1, W.z0, W.x1, W.z1], [W.x0, W.z1, W.x1, W.z1],
-      [W.x0, P.ghat.z0, W.x0, W.z0], [W.x0, W.z1, W.x0, P.ghat.z1]
-    ];
-    const posts = [];
-    segs.forEach(s => {
-      const dx = s[2] - s[0], dz = s[3] - s[1];
-      const len = Math.hypot(dx, dz);
-      const ang = Math.atan2(dx, dz);
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(T, Hh, len), mats.timber);
-      wall.position.set((s[0] + s[2]) / 2, gy + Hh / 2, (s[1] + s[3]) / 2);
-      wall.rotation.y = ang;
-      wall.castShadow = !phone; wall.receiveShadow = true;
-      wallsGroup.add(wall);
-      const n = Math.floor(len / 1.15);
-      for (let k = 0; k <= n; k++){
-        const f = k / n;
-        posts.push([s[0] + dx * f, s[1] + dz * f]);
-      }
-    });
-    const postMesh = inst(G.post, mats.timber, phone ? Math.floor(posts.length / 2) : posts.length, !phone, true);
-    let pi = 0;
-    for (let i = 0; i < posts.length; i++){
-      if (phone && i % 2) continue;
-      put(postMesh, pi++, posts[i][0], gy + Hh - 0.1, posts[i][1], 0.34, (Hh + 1.1), 0.34);
-    }
-    postMesh.instanceMatrix.needsUpdate = true;
-    wallsGroup.add(postMesh);
-    /* a rail along the top inside of the palisade */
-    segs.forEach(s => {
-      const dx = s[2] - s[0], dz = s[3] - s[1], len = Math.hypot(dx, dz);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, len), mats.timberDark);
-      rail.position.set((s[0] + s[2]) / 2, gy + Hh - 0.5, (s[1] + s[3]) / 2);
-      rail.rotation.y = Math.atan2(dx, dz);
-      wallsGroup.add(rail);
-    });
-
-    /* square gate towers: corners, the west gate and the east gate */
-    const towers = [
-      [W.x0, W.z0], [W.x1, W.z0], [W.x0, W.z1], [W.x1, W.z1],
-      [W.x0, P.ghat.z0 - 3.4], [W.x0, P.ghat.z1 + 3.4], [W.x1, 34],
-      [(W.x0 + W.x1) / 2, W.z0], [(W.x0 + W.x1) / 2, W.z1], [W.x1, -34]
-    ];
-    const tw = 4.6, th = 8.4;
-    const towerMat = new THREE.MeshLambertMaterial({ map: mats.brick.map, color: '#c9a06a' });
-    const towerBody = inst(G.boxUp, mats.brick, towers.length, !phone, true);
-    const towerTop = inst(G.boxUp, mats.timberDark, towers.length, false, false);
-    const merlons = [];
-    towers.forEach((t, i) => {
-      put(towerBody, i, t[0], gy, t[1], tw, th, tw);
-      put(towerTop, i, t[0], gy + th, t[1], tw + 0.5, 0.5, tw + 0.5);
-      for (let m = 0; m < 4; m++){
-        const f = (m + 0.5) / 4 - 0.5;
-        merlons.push([t[0] + f * tw, t[1] - tw / 2], [t[0] + f * tw, t[1] + tw / 2],
-                     [t[0] - tw / 2, t[1] + f * tw], [t[0] + tw / 2, t[1] + f * tw]);
-      }
-    });
-    towerBody.instanceMatrix.needsUpdate = true;
-    towerTop.instanceMatrix.needsUpdate = true;
-    group.add(towerBody, towerTop);
-    const merlonMesh = inst(G.boxUp, mats.timberDark, phone ? Math.ceil(merlons.length / 2) : merlons.length, false, false);
-    let mi = 0;
-    for (let i = 0; i < merlons.length; i++){
-      if (phone && i % 2) continue;
-      put(merlonMesh, mi++, merlons[i][0], gy + th + 0.5, merlons[i][1], 0.62, 0.62, 0.62);
-    }
-    merlonMesh.instanceMatrix.needsUpdate = true;
-    group.add(merlonMesh);
+    const s = new THREE.Shape();
+    s.moveTo(0, -1); s.lineTo(0, 0.25); s.lineTo(-(P.quay.z0 - P.water) * -1, P.quay.y); s.lineTo(-(P.quay.z0 - P.water) * -1, -1); s.lineTo(0, -1);
+    const mk = (x0, x1) => {
+      const g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false });
+      g.rotateY(-Math.PI / 2); g.translate(x1, 0, P.water);
+      const m = new THREE.Mesh(g, M.bank); m.receiveShadow = true; scene.add(m);
+    };
+    mk(-600, P.ghat.x0); mk(P.ghat.x1, 600);
   }
 
-  /* ---------- the houses and halls ---------- */
-  const placed = [];
-  const walls = [[], [], [], [], [], []];          // plaster ×4, brick ×2
-  const vaults = [];                               // [x, y, z, halfW, rise, len]
-  const halls = [];
-  const balconies = [];
-  const finials = [];
-  const windows = [];
-  const slabs = [];
-
-  const target = phone ? 58 : 112;
-  let tries = 0;
-  while (placed.length < target && tries < 9000){
-    tries++;
-    const kind = rnd();
-    let w, d, storeys;
-    if (kind < 0.62){ w = R(7, 11.5); d = R(7, 11.5); storeys = 2 + Math.floor(rnd() * 3); }
-    else if (kind < 0.86){ w = R(10, 15); d = R(8, 13); storeys = 1 + Math.floor(rnd() * 2); }
-    else { w = R(5, 6.6); d = R(5, 6.6); storeys = 3 + Math.floor(rnd() * 2); }
-    const x = R(P.walls.x0 + 3, P.walls.x1 - 3), z = R(P.walls.z0 + 3, P.walls.z1 - 3);
-    if (blocked(x, z, w, d) || overlaps(x, z, w, d, placed)) continue;
-
-    const h = storeys * 2.75 + 0.3;
-    const roofKind = kind < 0.38 ? 'vault' : kind < 0.62 ? 'vault' : kind < 0.86 ? 'flat' : 'vault';
-    const long = Math.max(w, d), shortLen = Math.min(w, d);
-    placed.push({ x, z, w, d });
-
-    const bucket = Math.floor(rnd() * 6);
-    walls[bucket].push([x, z, w, h, d]);
-
-    if (roofKind === 'vault'){
-      const along = w >= d ? 'x' : 'z';
-      const rise = R(1.5, 2.4);
-      if (along === 'z'){
-        vaults.push({ x, y: gy + h, z, r: w / 2, rise, len: d, swap: 0 });
-        halls.push({ x: x - w / 2, x2: x + w / 2, z, gy: gy + h, w, rise });
-      } else {
-        vaults.push({ x, y: gy + h, z, r: d / 2, rise, len: w, swap: Math.PI / 2 });
-        halls.push({ x, x2: null, z, z0: z - d / 2, z1: z + d / 2, gy: gy + h, d, rise });
-      }
-    } else {
-      slabs.push([x, gy + h + 0.28, z, w + 0.5, 0.56, d + 0.5]);
-      for (let k = 0; k < 2; k++){
-        const fx = x + (k ? 1 : -1) * (w / 2 - 0.4);
-        finials.push([fx, gy + h + 0.56, z + (k ? 1 : -1) * (d / 2 - 0.4)]);
-      }
+  /* ---------- the ghats ---------- */
+  {
+    const n = P.ghat.steps, rise = P.ghat.top / n, run = P.ghat.depth / n, w = P.ghat.x1 - P.ghat.x0;
+    for (let i = 0; i < n; i++){
+      const y = (i + 1) * rise;
+      add('stone', T(box(w, y + 1, run + 0.02, 3, 1.2), (P.ghat.x0 + P.ghat.x1) / 2, (y - 1) / 2, P.water - run * (i + 0.5)), col('#efe4d0'));
     }
+    /* stone side walls of the ghat, with plinths for lamps */
+    for (const x of [P.ghat.x0 - 1, P.ghat.x1 + 1]){
+      add('stone', T(box(2, P.ghat.top + 2, P.ghat.depth + 1.2, 2, 2), x, P.ghat.top / 2, P.water - P.ghat.depth / 2), col('#e2d2b6'));
+      add('stone', T(box(2.6, 0.6, 2.6, 2, 2), x, P.ghat.top + 1.3, P.water - 0.8), col('#f1e6d2'));
+    }
+    /* small shrines on the ghat: two stone platforms with chhatris of timber posts */
+    for (const x of [-16, 6]){
+      add('stone', T(box(5, 0.6, 3.4, 2, 2), x, 0.9, P.water - 1.4), col('#f6eee0'));
+    }
+  }
 
-    /* balconies overhanging the lanes, and windows looking onto them */
-    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-    let faces = 0;
-    for (let s = 0; s < 4 && faces < 2; s++){
-      const sx = sides[s][0], sz = sides[s][1];
-      const fx = x + sx * (w / 2), fz = z + sz * (d / 2);
-      if (nearStreet(fx, fz, 1.3, sx, sz)){
-        faces++;
-        const span = sx ? d : w;
-        const bw = Math.min(span * 0.7, 6.4);
-        const by = gy + storeys * 2.75 - 0.55;
-        balconies.push({ x: x + sx * (w / 2 + 0.55), y: by, z: z + sz * (d / 2 + 0.55), bw, bd: 1.1, sx, sz });
-        for (let f = 0; f < storeys; f++){
-          const wy = gy + 1.55 + f * 2.75;
-          if (f === storeys - 1 && roofKind !== 'flat') continue;
-          const n = Math.max(1, Math.round(span / 3.4));
-          for (let k = 0; k < n; k++){
-            const off = (k - (n - 1) / 2) * (span / n) * 0.82;
-            windows.push([x + sx * (w / 2 + 0.03) + (sx ? 0 : off),
-                           wy,
-                           z + sz * (d / 2 + 0.03) + (sz ? 0 : off), sx, sz]);
-          }
+  /* ---------- the market quay: stalls, awnings, goods ---------- */
+  const lampSpots = [];
+  {
+    const stalls = Math.floor((P.stalls.x1 - P.stalls.x0) / 7.5);
+    for (let i = 0; i < stalls; i++){
+      const x = P.stalls.x0 + 3.5 + i * 7.5 + (r() - 0.5) * 1.2, z = P.stalls.z + (r() - 0.5) * 1.4;
+      const w = 5.4 + r() * 1.2;
+      /* posts and counter */
+      for (const dx of [-w / 2, w / 2]) for (const dz of [-1.4, 1.6]) add('wood', T(box(0.18, dz > 0 ? 3.0 : 3.8, 0.18, 1, 3), x + dx, P.quay.y + (dz > 0 ? 1.5 : 1.9), z + dz), col('#c9a27a'));
+      add('wood', T(box(w - 0.4, 1.0, 1.2, 2, 1), x, P.quay.y + 0.5, z + 1.1), col('#d8b38a'));
+      /* the awning: a sloping striped cloth */
+      const aw = new THREE.PlaneGeometry(w + 0.6, 3.6, 4, 1);
+      aw.rotateX(-Math.PI / 2 + 0.28);
+      aw.translate(x, P.quay.y + 3.45, z + 0.1);
+      const am = new THREE.Mesh(aw, awnings[i % awnings.length]); am.castShadow = true; am.receiveShadow = true; scene.add(am);
+      /* goods: pots, baskets and heaps of spice */
+      for (let k = 0; k < 6; k++){
+        const gx = x - w / 2 + 0.6 + k * (w - 1.2) / 5, gz = z + 1.0;
+        const kind = (i + k) % 3;
+        if (kind === 0){
+          const pot = new THREE.SphereGeometry(0.32, 10, 8); pot.scale(1, 0.9, 1);
+          add('pot', T(pot, gx, P.quay.y + 1.3, gz), col(['#b2552e', '#1d1d20', '#c58a3a'][k % 3]));
+        } else if (kind === 1){
+          add('pot', T(new THREE.ConeGeometry(0.38, 0.5, 10), gx, P.quay.y + 1.25, gz), col(['#e0a91e', '#c23a1d', '#d86f1a', '#7a9a2a'][k % 4]));
+        } else {
+          add('pot', T(new THREE.CylinderGeometry(0.4, 0.3, 0.42, 10), gx, P.quay.y + 1.2, gz), col('#c9a066'));
         }
       }
+      /* pots stacked on the ground */
+      for (let k = 0; k < 3; k++) add('pot', T(new THREE.SphereGeometry(0.42, 10, 8), x - w / 2 + 0.6 + k * 0.95, P.quay.y + 0.4, z - 0.9), col(k % 2 ? '#a9502c' : '#c46a3a'));
+      lampSpots.push(new THREE.Vector3(x + w / 2, P.quay.y + 3.4, z + 1.7));
     }
   }
 
-  /* walls: one InstancedMesh for each stone colour */
-  walls.forEach((list, bi) => {
-    if (!list.length) return;
-    const mesh = inst(G.boxUp, mats.plaster[bi % 4], list.length, !phone, true);
-    list.forEach((b, i) => {
-      put(mesh, i, b[0], gy, b[1], b[2], b[3], b[4]);
-      const c = (0.86 + rnd() * 0.2);
-      mesh.setColorAt(i, new THREE.Color(c, c * 0.97, c * 0.93));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    group.add(mesh);
-  });
+  /* ---------- the wall: battered stone plinth, sal-wood palisade, buttresses, eaves ---------- */
+  const W = P.wall;
+  const runs = [[-560, P.gate.x - P.gate.half], [P.gate.x + P.gate.half, 560]];
+  for (const [x0, x1] of runs){
+    const len = x1 - x0, cx = (x0 + x1) / 2;
+    /* the plinth: a trapezoid prism, wider at its foot */
+    const ps = new THREE.Shape([new THREE.Vector2(-2.6, 0), new THREE.Vector2(2.2, 0), new THREE.Vector2(1.3, W.base - P.quay.y), new THREE.Vector2(-1.6, W.base - P.quay.y)]);
+    const pe = extrude(ps, len, 0.5);
+    for (const g of [pe.caps, pe.sides]){ g.rotateY(Math.PI / 2); g.translate(x0, P.quay.y, W.z); add('stone', g, col('#e0ceb0')); }
+    /* the palisade */
+    add('wood', T(box(len, W.top - W.base, 1.6, 2.6, W.top - W.base), cx, (W.base + W.top) / 2, W.z), col('#a87a52'));
+    /* horizontal planking bands */
+    for (const y of [W.base + 1.6, W.base + 4.6]) add('wood', T(box(len, 0.35, 1.9, 3, 1), cx, y, W.z + 0.1), col('#6e4a2c'));
+    /* angled raker buttresses */
+    for (let x = x0 + 1.5; x < x1 - 1; x += 3.4){
+      const b = box(0.42, 6.4, 0.42, 1, 3);
+      b.rotateX(-0.42); b.translate(x, W.base + 2.4, W.z + 2.2);
+      add('wood', b, col('#8a6040'));
+    }
+    /* terracotta eaves along the top */
+    const es = new THREE.Shape([new THREE.Vector2(-1.4, 0), new THREE.Vector2(1.4, 0), new THREE.Vector2(0, 0.9)]);
+    const ee = extrude(es, len, 0.5);
+    for (const g of [ee.sides]){ g.rotateY(Math.PI / 2); g.translate(x0, W.top, W.z); add('tile', g, col('#ffffff')); }
+  }
 
-  /* barrel vaulted roofs with their chaitya gables */
-  if (vaults.length){
-    const vm = inst(G.vault, mats.roofThatch, vaults.length, !phone, false);
-    vaults.forEach((v, i) => {
-      put(vm, i, v.x, v.y, v.z, v.r, v.rise, v.len, v.swap);
-      const c = 0.86 + rnd() * 0.2;
-      vm.setColorAt(i, new THREE.Color(c, c, c * 0.96));
-      finials.push([v.x - (v.swap ? v.len / 2 : 0), v.y + v.rise, v.z - (v.swap ? 0 : v.len / 2)]);
-      finials.push([v.x + (v.swap ? v.len / 2 : 0), v.y + v.rise, v.z + (v.swap ? 0 : v.len / 2)]);
-    });
-    vm.instanceMatrix.needsUpdate = true;
-    if (vm.instanceColor) vm.instanceColor.needsUpdate = true;
-    group.add(vm);
+  /* a chaitya vault: tiled sides, a plaster gable with a teak horseshoe frame and finials */
+  function vault(x, y, z, w, h, d, facing){
+    const sh = vaultShape(w, h);
+    const e = extrude(sh, d, 0.25);
+    for (const [g, k, c] of [[e.sides, 'tile', '#ffffff'], [e.caps, 'wood', '#b58658']]){
+      g.translate(0, 0, -d / 2); if (facing) g.rotateY(facing); g.translate(x, y, z); add(k, g, col(c));
+    }
+    const ring = extrude(vaultRing(w + 0.3, h + 0.2, 0.42), 0.35, 0.5);
+    for (const g of [ring.caps, ring.sides]){
+      g.translate(0, 0, d / 2 - 0.05); if (facing) g.rotateY(facing); g.translate(x, y, z); add('wood', g, col('#7a4e2c'));
+    }
+    /* finials along the ridge (kalasha) */
+    for (let k = -1; k <= 1; k++){
+      const f = new THREE.SphereGeometry(0.28, 8, 6);
+      f.translate(0, h + 0.15, k * d * 0.33); if (facing) f.rotateY(facing); f.translate(x, y, z);
+      add('pot', f, col('#d4a43a'));
+    }
+  }
 
-    const gm = inst(G.gable, mats.brickOchre, vaults.length * 2, !phone, false);
-    vaults.forEach((v, i) => {
-      /* the gable ends face along the ridge */
-      for (let k = 0; k < 2; k++){
-        const off = (k ? 1 : -1) * (v.len / 2);
-        const gx = v.x + (v.swap ? off : 0), gz = v.z + (v.swap ? 0 : off);
-        put(gm, i * 2 + k, gx, v.y, gz, v.r * 2, v.rise, 0.5, v.swap);
+  /* ---------- watchtowers ---------- */
+  const torches = [];
+  for (const x of [-170, -128, -88, -54, 4, 44, 86, 128, 170]){
+    const z = W.z, top = 19.5;
+    add('wood', T(box(5.2, top - W.base, 5.2, 2.6, 3), x, (top + W.base) / 2, z), col('#9c714b'));
+    /* the open gallery with its lattice */
+    add('facade', T(box(6, 3.2, 6, 3, 3.2), x, top + 1.6, z), col('#c79a6a'));
+    add('wood', T(box(6.6, 0.4, 6.6, 3, 1), x, top, z), col('#5e3c22'));
+    vault(x, top + 3.2, z, 5.6, 3.2, 6.8, Math.PI / 2);
+    /* arrow slits */
+    for (const y of [W.base + 3, W.base + 7]) add('plaster', T(box(0.35, 1.6, 0.1, 1, 1), x, y, z + 2.62), col('#1a120c'));
+    torches.push(new THREE.Vector3(x, top - 0.5, z + 3.2));
+  }
+
+  /* ---------- the gatehouse ---------- */
+  {
+    const gx = P.gate.x, z = W.z, top = 23;
+    for (const s of [-1, 1]){
+      const x = gx + s * (P.gate.half + 4);
+      add('stone', T(box(9.5, W.base - P.quay.y + 0.5, 10, 3, 2), x, (W.base + P.quay.y) / 2, z + 0.6), col('#eadbc0'));
+      add('wood', T(box(8, top - W.base, 8, 2.6, 3), x, (top + W.base) / 2, z), col('#a57a52'));
+      add('facade', T(box(8.6, 3.6, 8.6, 4.3, 3.6), x, top + 1.8, z), col('#e9c98f'));
+      add('wood', T(box(9.2, 0.45, 9.2, 3, 1), x, top, z), col('#5e3c22'));
+      vault(x, top + 3.6, z, 7.4, 4.2, 9.4, Math.PI / 2);
+      torches.push(new THREE.Vector3(x + s * -4.2, 13, z + 4.4));
+    }
+    /* the covered gallery bridging the towers */
+    add('facade', T(box(P.gate.half * 2 + 0.2, 4.6, 6, 3.7, 4.6), gx, 16.3, z), col('#f0d9aa'));
+    add('wood', T(box(P.gate.half * 2 + 1, 0.5, 7, 3, 1), gx, 13.9, z + 0.3), col('#5e3c22'));
+    const ps = new THREE.Shape([new THREE.Vector2(-P.gate.half - 0.6, 0), new THREE.Vector2(P.gate.half + 0.6, 0), new THREE.Vector2(0, 2.4)]);
+    const pr = extrude(ps, 6.6, 0.25);
+    for (const [g, k, c] of [[pr.sides, 'tile', '#ffffff'], [pr.caps, 'plaster', '#efe2c6']]){ g.translate(0, 0, -3.3); g.translate(gx, 18.6, z); add(k, g, col(c)); }
+    /* the carved lintel and the open gate */
+    add('wood', T(box(P.gate.half * 2 + 0.6, 1.4, 2.2, 1.2, 1.4), gx, 13, z + 0.8), col('#6b4426'));
+    add('plaster', T(box(P.gate.half * 2, 9.6, 0.6, 1, 1), gx, P.quay.y + 4.8, z - 0.4), col('#2a1b10'));
+    for (const s of [-1, 1]){
+      const leaf = box(P.gate.half, 9.4, 0.4, 1.2, 2);
+      leaf.translate(-s * P.gate.half / 2, 0, 0); leaf.rotateY(s * 1.1); leaf.translate(gx + s * P.gate.half, P.quay.y + 4.7, z + 0.8);
+      add('wood', leaf, col('#7d5230'));
+    }
+  }
+
+  /* ---------- the townhouses ---------- */
+  const tints = ['#f3e8cf', '#ecc98a', '#e7a87e', '#cfe0c2', '#f6dfa6', '#e9b9a2', '#bfd3d8', '#f1d4b0'].map(col);
+  const rows = [
+    { z: -80, h: [10, 15], d: [8, 10] },
+    { z: -93, h: [14, 21], d: [9, 11] },
+    { z: -108, h: [17, 25], d: [10, 13] },
+    { z: -124, h: [15, 23], d: [10, 13] }
+  ];
+  const treeSpots = [];
+  rows.forEach((row, ri) => {
+    let x = -300 + r() * 10;
+    while (x < 300){
+      const w = 7 + r() * 6;
+      const cx = x + w / 2;
+      x += w + 0.6 + r() * 2.6;
+      if (ri < 2 && Math.abs(cx - P.gate.x) < 6) { treeSpots.push([cx, row.z]); continue; }   // the street behind the gate
+      if (r() < 0.1){ treeSpots.push([cx, row.z - 2]); continue; }
+      const h = row.h[0] + r() * (row.h[1] - row.h[0]);
+      const d = row.d[0] + r() * (row.d[1] - row.d[0]);
+      const z = row.z + (r() - 0.5) * 3;
+      const c = tints[Math.floor(r() * tints.length)];
+      add('facade', T(box(w, h, d, w / Math.max(1, Math.round(w / 4)), 5), cx, P.quay.y + h / 2, z), c);
+      const roofY = P.quay.y + h;
+      const kind = r();
+      if (kind < 0.14){
+        vault(cx, roofY, z, d * 0.8, Math.min(3.6, d * 0.34), w * 0.92, Math.PI / 2);
+      } else if (kind < 0.84){
+        /* a pitched tiled roof, its ridge along the street */
+        const rs = new THREE.Shape([new THREE.Vector2(-d / 2 - 0.6, 0), new THREE.Vector2(d / 2 + 0.6, 0), new THREE.Vector2(0, d * 0.34)]);
+        const re = extrude(rs, w + 1, 0.25);
+        for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', c]]){
+          g.translate(0, 0, -(w + 1) / 2); g.rotateY(Math.PI / 2); g.translate(cx, roofY, z); add(k, g, cc);
+        }
+      } else {
+        /* a flat terrace with a whitewashed parapet and a small pavilion */
+        add('white', T(box(w + 0.3, 1.1, d + 0.3, 2, 1), cx, roofY + 0.55, z), col('#f7f3ea'));
+        add('quay', T(box(w - 0.4, 0.2, d - 0.4, 1, 1), cx, roofY + 0.6, z));
+        const pw = Math.min(4.2, w * 0.45);
+        for (const dx of [-pw / 2, pw / 2]) for (const dz of [-pw / 2, pw / 2]) add('wood', T(box(0.25, 2.6, 0.25, 1, 2), cx + dx, roofY + 1.9, z + dz), col('#8a5a34'));
+        vault(cx, roofY + 3.2, z, pw + 0.8, 2.2, pw + 1.6, Math.PI / 2);
       }
-    });
-    gm.instanceMatrix.needsUpdate = true;
-    group.add(gm);
-  }
-  if (slabs.length){
-    const sm = inst(G.boxUp, mats.plasterOchre, slabs.length, false, true);
-    slabs.forEach((s, i) => put(sm, i, s[0], s[1], s[2], s[3], s[4], s[5]));
-    sm.instanceMatrix.needsUpdate = true;
-    group.add(sm);
-  }
-
-  /* the timber of the balconies and their rails */
-  if (balconies.length){
-    const bm = inst(G.box, mats.timber, balconies.length, !phone, false);
-    const rm = inst(G.box, mats.timberDark, balconies.length * 2, false, false);
-    balconies.forEach((b, i) => {
-      const sx = b.sx, sz = b.sz;
-      put(bm, i, b.x, b.y, b.z, sx ? b.bd : b.bw, 0.22, sz ? b.bd : b.bw, 0);
-      put(rm, i * 2, b.x, b.y + 0.62, b.z, sx ? 0.14 : b.bw, 0.2, sz ? 0.14 : b.bw, 0);
-      put(rm, i * 2 + 1, b.x + sx * 0.5, b.y + 0.62, b.z + sz * 0.5, sx ? 0.1 : b.bw, 0.5, sz ? 0.1 : b.bw, 0);
-    });
-    bm.instanceMatrix.needsUpdate = true; rm.instanceMatrix.needsUpdate = true;
-    group.add(bm, rm);
-  }
-
-  /* the windows and lamps: a warm emissive thing the sky lights at dusk */
-  if (windows.length){
-    const wm = new THREE.MeshBasicMaterial({ color: '#ffb347' });
-    const mesh = inst(G.box, wm, windows.length, false, false);
-    windows.forEach((w, i) => {
-      const sx = w[3], sz = w[4];
-      put(mesh, i, w[0] + sx * 0.02, w[1], w[2] + sz * 0.02, sx ? 0.12 : 1.15, 1.55, sz ? 0.12 : 1.15, 0);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    group.add(mesh);
-    ctx.lampWindow = wm;
-    (ctx.lampMats || (ctx.lampMats = [])).push(wm);
-  }
-
-  if (finials.length){
-    const gf = inst(new THREE.ConeGeometry(0.16, 0.7, 4), mats.sandstone, finials.length, false, false);
-    finials.forEach((f, i) => put(gf, i, f[0], f[1], f[2], 1, 1, 1, Math.PI / 4));
-    gf.instanceMatrix.needsUpdate = true;
-    group.add(gf);
-  }
-
-  /* ---------- the bazaar street: cloth awnings and stalls ---------- */
-  bazaar(group, G, mats, gy, phone, ctx);
-  /* ---------- the plaza and the Mauryan pillar ---------- */
-  plaza(group, G, mats, gy, phone);
-  /* ---------- the torana gateway at the river steps ---------- */
-  torana(group, G, mats, gy);
-  /* ---------- the ghat steps down to the river ---------- */
-  ghat(group, G, mats, gy, phone);
-  /* ---------- trees ---------- */
-  trees(group, G, mats, gy, phone);
-
-}
-
-/* is (x,z) beside one of the streets, facing it: for balconies and windows */
-function nearStreet(x, z, pad, sx, sz){
-  const P = PLAN;
-  const list = [P.bazaar, P.ghatPath, ...P.lanes];
-  for (const r of list){
-    if (x + pad > r.x0 && x - pad < r.x1 && z + pad > r.z0 && z - pad < r.z1) return true;
-  }
-  return false;
-}
-
-/* ---------------- the bazaar ---------------- */
-function bazaar(group, G, mats, gy, phone, ctx){
-  const P = PLAN, B = P.bazaar;
-  const row = [];
-  const z0 = B.z0 + 4, z1 = B.z1 - 4;
-  const n = phone ? 9 : 16;
-  const cloths = [mats.clothSaffron, mats.clothIndigo, mats.clothRed, mats.clothCream];
-  for (let i = 0; i < n; i++){
-    const z = z0 + (z1 - z0) * (i + 0.5) / n;
-    for (const side of [-1, 1]){
-      const x = side < 0 ? B.x0 - 0.6 : B.x1 + 0.6;
-      row.push({ x, z, side });
-    }
-  }
-  /* the awnings lean out over the street from posts at both sides */
-  cloths.forEach((cm, ci) => {
-    const mine = row.filter((_, i) => i % cloths.length === ci);
-    if (!mine.length) return;
-    const mesh = inst(G.box, cm, mine.length, !phone, false);
-    const post = inst(G.lampPost, mats.timberDark, mine.length * 2, false, false);
-    mine.forEach((a, i) => {
-      const lean = -a.side * 0.42;              // tilt the cloth out over the street
-      Q0.setFromAxisAngle(new THREE.Vector3(0, 0, 1), lean);
-      V3.set(a.x - a.side * 1.4, gy + 3.3, a.z);
-      S3.set(2.9, 0.1, 3.4);
-      M4.compose(V3, Q0, S3);
-      mesh.setMatrixAt(i, M4);
-      put(post, i * 2, a.x, gy, a.z - 1.5, 0.12, 3.2, 0.12);
-      put(post, i * 2 + 1, a.x, gy, a.z + 1.5, 0.12, 3.2, 0.12);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    post.instanceMatrix.needsUpdate = true;
-    group.add(mesh, post);
-  });
-  /* the stalls: low counters and their goods */
-  const stalls = [];
-  row.forEach((a, i) => {
-    if (i % 3 === 0) return;
-    stalls.push(a);
-  });
-  const bm = inst(G.boxUp, mats.timber, stalls.length, false, true);
-  const gm = inst(G.box, [mats.clothSaffron, mats.plasterOchre, mats.clothCream][0], stalls.length, false, false);
-  stalls.forEach((a, i) => {
-    put(bm, i, a.x - a.side * 0.9, gy, a.z, 1.5, 0.9, 2.6);
-    put(gm, i, a.x - a.side * 0.85, gy + 0.98, a.z, 0.5, 0.38, 1.0, rnd() * 3);
-  });
-  bm.instanceMatrix.needsUpdate = true;
-  gm.instanceMatrix.needsUpdate = true;
-  group.add(bm, gm);
-
-  /* lamp posts along the bazaar, lit at night (the sky sets their light) */
-  const lampPosts = [];
-  for (let i = 0; i < (phone ? 4 : 8); i++){
-    const z = z0 + (z1 - z0) * (i + 0.5) / (phone ? 4 : 8);
-    for (const side of [-1, 1]){
-      lampPosts.push([side < 0 ? B.x0 - 1.4 : B.x1 + 1.4, z]);
-    }
-  }
-  const lp = inst(G.lampPost, mats.timber, lampPosts.length, false, false);
-  const lampMat = new THREE.MeshBasicMaterial({ color: '#ffcf7a' });
-  (g0 => { if (g0) g0.push(lampMat); })(ctx.lampMats || (ctx.lampMats = []));
-  const lh = inst(G.lampHead, lampMat, lampPosts.length, false, false);
-  lampPosts.forEach((p, i) => {
-    put(lp, i, p[0], gy, p[1], 1, 3.5, 1);
-    put(lh, i, p[0], gy + 3.75, p[1], 1, 1, 1);
-  });
-  lp.instanceMatrix.needsUpdate = true; lh.instanceMatrix.needsUpdate = true;
-  group.add(lp, lh);
-  group.userData.lamps = lh;
-}
-
-/* ---------------- the plaza and the Mauryan pillar ---------------- */
-function plaza(group, G, mats, gy, phone){
-  const P = PLAN, Z = P.plaza;
-  const court = new THREE.Mesh(
-    new THREE.CircleGeometry(Z.r, 48),
-    new THREE.MeshLambertMaterial({ map: courtTex('#d3b282', '#a8875a', 51) }));
-  court.rotation.x = -Math.PI / 2;
-  court.position.set(Z.x, gy + 0.03, Z.z);
-  court.receiveShadow = true;
-  group.add(court);
-
-  /* a low kerb of stone round the plaza */
-  const kerb = new THREE.Mesh(new THREE.TorusGeometry(Z.r, 0.22, 6, 48), mats.stone);
-  kerb.rotation.x = Math.PI / 2;
-  kerb.position.set(Z.x, gy + 0.1, Z.z);
-  group.add(kerb);
-
-  /* the pillar: a polished sandstone column, a bell capital and the chakra */
-  const pil = new THREE.Group();
-  pil.position.set(Z.x, gy, Z.z);
-  pil.scale.setScalar(1.42);
-  const shaft = new THREE.Mesh(G.pillarShaft, mats.sandstone);
-  shaft.castShadow = true; shaft.receiveShadow = true;
-  pil.add(shaft);
-  const abacus = new THREE.Mesh(G.abacus, mats.sandstone);
-  abacus.position.y = 13.47;
-  pil.add(abacus);
-  const wheel = new THREE.Group();
-  wheel.position.y = 15.4;
-  wheel.add(new THREE.Mesh(G.chakraRim, mats.goldMat || sandstoneMat(mats)));
-  wheel.add(new THREE.Mesh(G.chakraHub, sandstoneMat(mats)));
-  for (let i = 0; i < 8; i++){
-    const sp = new THREE.Mesh(G.chakraSpoke, sandstoneMat(mats));
-    sp.rotation.z = i * Math.PI / 8;
-    wheel.add(sp);
-  }
-  pil.add(wheel);
-  group.add(pil);
-  group.userData.pillarWheel = wheel;
-
-  /* a low plinth under the pillar */
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.5, 0.8, 8), mats.stoneDark);
-  plinth.position.set(Z.x, gy + 0.4, Z.z);
-  plinth.receiveShadow = true;
-  group.add(plinth);
-}
-function sandstoneMat(mats){ return mats.sandstone; }
-
-/* ---------------- the torana, the carved gateway ---------------- */
-function torana(group, G, mats, gy){
-  const T = PLAN.torana;
-  const gate = new THREE.Group();
-  gate.position.set(T.x, gy, T.z);
-  group.add(gate);
-
-  /* two posts, each with a plinth, a shaft and a capital */
-  for (const side of [-1, 1]){
-    const post = new THREE.Group();
-    post.position.z = side * T.half;
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 1.5), mats.stone);
-    plinth.position.y = 0.45;
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.05, 6.4, 1.05), mats.sandstone);
-    shaft.position.y = 0.9 + 3.2;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.5, 1.3), mats.sandstone);
-    band.position.y = 1.4;
-    const capital = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 1.7), mats.stone);
-    capital.position.y = 7.3;
-    [plinth, shaft, band, capital].forEach(m => { m.castShadow = true; m.receiveShadow = true; post.add(m); });
-    gate.add(post);
-  }
-  /* three curved crossbeams, the architraves of a Sanchi torana */
-  const beamMat = mats.sandstone;
-  const heights = [7.8, 9.15, 10.5];
-  heights.forEach((hy, bi) => {
-    const span = T.half + 0.7 + bi * 0.42;
-    const curve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(0, hy, -span), new THREE.Vector3(0, hy + 0.85 + bi * 0.1, 0),
-      new THREE.Vector3(0, hy, span));
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.26, 8, false), beamMat);
-    tube.castShadow = true;
-    gate.add(tube);
-    /* the scrolled ends and the little lotus finial at the crown */
-    for (const side of [-1, 1]){
-      const curl = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.14, 6, 12), beamMat);
-      curl.position.set(0, hy, side * (span + 0.1));
-      curl.rotation.y = Math.PI / 2;
-      gate.add(curl);
+      /* a teak balcony on the upper floor of some houses */
+      if (r() < 0.55 && h > 11){
+        const by = P.quay.y + 5 * Math.floor(h / 5 - 1) + 0.2;
+        add('wood', T(box(w * 0.78, 0.35, 1.5, 2, 1), cx, by, z + d / 2 + 0.75), col('#7a4e2c'));
+        add('wood', T(box(w * 0.78, 1.1, 0.16, 1.1, 1.1), cx, by + 0.7, z + d / 2 + 1.45), col('#5c391f'));
+        for (let k = 0; k < 4; k++) add('wood', T(box(0.18, 2.4, 0.18, 1, 1), cx - w * 0.36 + k * w * 0.24, by + 1.3, z + d / 2 + 1.4), col('#5c391f'));
+      }
     }
   });
-  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 6), beamMat);
-  fin.position.set(0, 10.9, 0);
-  gate.add(fin);
-}
 
-/* ---------------- the ghat steps ---------------- */
-function ghat(group, G, mats, gy, phone){
-  const P = PLAN, Gh = P.ghat;
-  const steps = 7;
-  const run = (P.bank - P.riverEdge) / steps;
-  const rise = gy / steps;
-  const mesh = inst(G.boxUp, mats.stone, steps, false, true);
-  for (let i = 0; i < steps; i++){
-    const x = P.bank - i * run - run / 2;
-    const h = gy - i * rise;
-    put(mesh, i, x, 0, (Gh.z0 + Gh.z1) / 2, run + 0.02, h, Gh.z1 - Gh.z0);
+  /* far roofs toward the horizon, simple and soft in the haze */
+  for (let i = 0; i < (phone ? 60 : 120); i++){
+    const x = (r() - 0.5) * 900, z = -140 - r() * 120, w = 6 + r() * 10, h = 8 + r() * 14, d = 8 + r() * 6;
+    if (Math.abs(x - 80) < 34 && z > -175) continue;
+    add('facade', T(box(w, h, d, w, 5), x, P.quay.y + h / 2, z), tints[Math.floor(r() * tints.length)]);
+    add('tile', T(box(w + 0.8, 0.8, d + 0.8, 4, 4), x, P.quay.y + h + 0.4, z));
   }
-  mesh.instanceMatrix.needsUpdate = true;
-  group.add(mesh);
 
-  /* the landing at the foot of the steps, where the shrine stands */
-  const land = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, Gh.z1 - Gh.z0), mats.stoneDark);
-  land.position.set(P.riverEdge + 0.8, 0.25, (Gh.z0 + Gh.z1) / 2);
-  land.receiveShadow = true; land.castShadow = !phone;
-  group.add(land);
-}
-
-/* ---------------- trees along the river and in the courts ---------------- */
-function trees(group, G, mats, gy, phone){
-  const P = PLAN;
-  const spots = [];
-  const along = phone ? 8 : 16;
-  for (let i = 0; i < along; i++){
-    const z = -72 + i * (144 / along) + R(-2, 2);
-    const x1 = P.bank - 0.9 + R(-0.3, 0.3);
-    if (!inSight(x1, z, 5, 5)) spots.push([x1, z, R(3.2, 5.4)]);
-    if (i % 2 === 0){
-      const x2 = P.bank + R(1.6, 3.4), z2 = z + R(-1.4, 1.4);
-      if (!inSight(x2, z2, 5, 5)) spots.push([x2, z2, R(2.8, 4.2)]);
+  /* ---------- the stupa ---------- */
+  {
+    const sx = 80, sz = -158, R = 19, y0 = P.quay.y;
+    add('white', T(new THREE.CylinderGeometry(R + 2.5, R + 3.5, 5, 48), sx, y0 + 2.5, sz), col('#efe9dc'));
+    const dome = new THREE.SphereGeometry(R, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+    dome.scale(1, 0.92, 1);
+    add('white', T(dome, sx, y0 + 5, sz), col('#fbf9f3'));
+    add('white', T(box(6, 3.6, 6, 2, 2), sx, y0 + 5 + R * 0.92 + 1.8, sz), col('#f3ead8'));
+    add('wood', T(box(7, 0.6, 7, 2, 1), sx, y0 + 5 + R * 0.92 + 3.7, sz), col('#7a4e2c'));
+    add('wood', T(new THREE.CylinderGeometry(0.3, 0.3, 9, 8), sx, y0 + 5 + R * 0.92 + 8, sz), col('#7a4e2c'));
+    for (let k = 0; k < 3; k++) add('pot', T(new THREE.CylinderGeometry(3 - k * 0.8, 3.2 - k * 0.8, 0.4, 24), sx, y0 + 5 + R * 0.92 + 6 + k * 2.6, sz), col('#d6a640'));
+    /* the vedika railing: posts and three cross-bars */
+    for (let k = 0; k < 72; k++){
+      const a = k / 72 * Math.PI * 2;
+      add('stone', T(box(0.6, 3.4, 0.6, 1, 2), sx + Math.cos(a) * (R + 7), y0 + 1.7, sz + Math.sin(a) * (R + 7)), col('#e9dcc4'));
     }
-  }
-  const extra = phone ? 8 : 22;
-  for (let i = 0; i < extra; i++){
-    const x = R(P.walls.x0 + 3, P.walls.x1 - 3), z = R(P.walls.z0 + 3, P.walls.z1 - 3);
-    if (blocked(x, z, 2.4, 2.4) || inSight(x, z, 5, 5)) continue;
-    if (nearStreet(x, z, 1.2)) continue;
-    spots.push([x, z, R(2.6, 4.6)]);
-  }
-  const trunks = inst(G.treeTunk, mats.timberDark, spots.length, !phone, true);
-  const canopies = inst(G.canopy, new THREE.MeshLambertMaterial({ color: '#3f6b3f', flatShading: true }),
-                         spots.length * 3, !phone, false);
-  spots.forEach((s, i) => {
-    const h = s[2];
-    put(trunks, i, s[0], gy, s[1], 1, h, 1);
+    for (const y of [1.0, 2.0, 3.0]){
+      const t = new THREE.TorusGeometry(R + 7, 0.18, 4, 96); t.rotateX(Math.PI / 2);
+      add('stone', T(t, sx, y0 + y, sz), col('#e9dcc4'));
+    }
+    /* the torana: two posts and three architraves, facing the river */
+    const tz = sz + R + 7.5;
+    for (const s of [-1, 1]) add('stone', T(box(1.1, 11, 1.1, 1, 3), sx + s * 4.2, y0 + 5.5, tz), col('#e4cfa8'));
     for (let k = 0; k < 3; k++){
-      const a = k * 2.1 + i;
-      const rr = h * (0.5 - k * 0.07);
-      put(canopies, i * 3 + k, s[0] + Math.cos(a) * h * 0.2, gy + h * (0.95 + k * 0.22), s[1] + Math.sin(a) * h * 0.2,
-          rr, rr * 0.82, rr, a);
+      add('stone', T(box(12.5 - k * 0.3, 0.9, 1.1, 3, 1), sx, y0 + 11.5 + k * 2.1, tz), col('#e8d4ae'));
+      for (const s of [-1, 1]) add('stone', T(new THREE.CylinderGeometry(0.62, 0.62, 1.1, 12).rotateX(Math.PI / 2), sx + s * (6.3 - k * 0.15), y0 + 11.5 + k * 2.1, tz), col('#d9c39c'));
     }
-  });
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  group.add(trunks, canopies);
-}
+  }
 
-export { buildGeometry };
+  /* ---------- the Ashokan pillar ---------- */
+  {
+    const { x, z } = P.pillar, y0 = P.quay.y, h = 19;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.86, h, 32), M.polished);
+    shaft.position.set(x, y0 + 0.5 + h / 2, z); shaft.castShadow = true;
+    scene.add(shaft);
+    add('stone', T(box(3, 1, 3, 1, 1), x, y0 + 0.5, z), col('#e6d6b6'));
+    /* the bell capital: an inverted lotus */
+    const pts = [];
+    for (let i = 0; i <= 12; i++){ const t = i / 12; pts.push(new THREE.Vector2(0.7 + 0.75 * Math.pow(t, 1.6) - 0.15 * Math.sin(t * Math.PI), t * 2.2)); }
+    pts.reverse();
+    const bell = new THREE.LatheGeometry(pts, 28);
+    const bm = new THREE.Mesh(bell, M.polished); bm.position.set(x, y0 + 0.5 + h - 0.1, z); scene.add(bm);
+    add('stone', T(new THREE.CylinderGeometry(1.25, 1.25, 0.7, 28), x, y0 + h + 2.85, z), col('#e8d2a8'));
+    /* the lion, seated, facing the river */
+    const lion = col('#e3c99a');
+    const body = new THREE.SphereGeometry(0.62, 14, 10); body.scale(0.9, 1.1, 1.3);
+    add('stone', T(body, x, y0 + h + 3.85, z - 0.1), lion);
+    const mane = new THREE.SphereGeometry(0.62, 14, 10); mane.scale(1.05, 1.05, 0.9);
+    add('stone', T(mane, x, y0 + h + 4.55, z + 0.35), lion);
+    const head = new THREE.SphereGeometry(0.36, 12, 8); head.scale(1, 1, 1.15);
+    add('stone', T(head, x, y0 + h + 4.6, z + 0.82), lion);
+    for (const s of [-1, 1]) add('stone', T(box(0.26, 1.1, 0.3, 1, 1), x + s * 0.34, y0 + h + 3.75, z + 0.68), lion);
+  }
+
+  /* ---------- trees ---------- */
+  const frondG = [], trunkG = [];
+  function palm(x, y, z, h, lean, seed){
+    const q = rng(seed);
+    const top = new THREE.Vector3(x + Math.sin(lean) * h * 0.25, y + h, z + Math.cos(lean) * h * 0.08);
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, y, z), new THREE.Vector3(x + Math.sin(lean) * h * 0.05, y + h * 0.55, z), top);
+    trunkG.push(tint(new THREE.TubeGeometry(curve, 10, 0.32, 7), col('#8a7358')));
+    const n = 11;
+    for (let i = 0; i < n; i++){
+      const yaw = i / n * Math.PI * 2 + q() * 0.4, droop = 0.25 + q() * 0.55, len = 4.2 + q() * 1.6;
+      const g = new THREE.PlaneGeometry(1.5, len, 1, 8);
+      g.translate(0, len / 2, 0);
+      const p = g.attributes.position;
+      for (let k = 0; k < p.count; k++){ const v = p.getY(k) / len; p.setZ(k, -Math.pow(v, 2) * len * droop); }
+      g.rotateX(-Math.PI / 2 + 0.55);
+      g.rotateY(yaw);
+      g.translate(top.x, top.y, top.z);
+      g.computeVertexNormals();
+      frondG.push(tint(g, col(['#ffffff', '#e8f2d6', '#d7e6c2'][i % 3])));
+    }
+  }
+  const leafG = [];
+  function canopy(x, y, z, size, flowers, seed){
+    const q = rng(seed);
+    trunkG.push(tint(T(new THREE.CylinderGeometry(size * 0.08, size * 0.13, size * 0.9, 7), x, y + size * 0.45, z), col('#6e5a42')));
+    const greens = ['#3f6f2a', '#4e8231', '#355f25', '#5a8c36'];
+    for (let i = 0; i < 6; i++){
+      const g = new THREE.IcosahedronGeometry(size * (0.42 + q() * 0.25), 1);
+      g.scale(1, 0.82, 1);
+      leafG.push(tint(T(g, x + (q() - 0.5) * size * 0.9, y + size * (0.95 + q() * 0.5), z + (q() - 0.5) * size * 0.7), col(greens[i % 4])));
+    }
+    for (let i = 0; i < flowers; i++){
+      const g = new THREE.IcosahedronGeometry(size * (0.12 + q() * 0.08), 0);
+      const a = q() * 6.28;
+      leafG.push(tint(T(g, x + Math.cos(a) * size * 0.55, y + size * (1.05 + q() * 0.45), z + Math.sin(a) * size * 0.45 + size * 0.2), col(q() < 0.6 ? '#e0552a' : '#f08a2a')));
+    }
+  }
+  /* palms along the bank and the ghat ends */
+  for (let i = 0; i < 26; i++){
+    const side = i % 2 ? 1 : -1;
+    const x = side < 0 ? P.ghat.x0 - 6 - r() * 150 : P.ghat.x1 + 6 + r() * 150;
+    palm(x, 0.6 + r() * 1.6, P.water - 2.5 - r() * 4, 9 + r() * 6, (r() - 0.5) * 0.9, 100 + i);
+  }
+  for (const x of [-60, -44, 32, 46, 58]) palm(x, P.quay.y, -65 + r() * 2, 11 + r() * 4, (r() - 0.5) * 0.6, 200 + x);
+  /* ashoka trees in the city, and a banyan by the left of the ghats */
+  for (const [x, z] of treeSpots) canopy(x, P.quay.y, z, 4.2 + r() * 2, 5, 300 + Math.round(x));
+  for (let i = 0; i < 14; i++) canopy(-280 + r() * 560, P.quay.y, -76 - r() * 50, 3.6 + r() * 2.2, 4, 400 + i);
+  canopy(-58, P.quay.y, -61, 7.5, 0, 77);
+  canopy(-66, P.quay.y, -59, 6.2, 0, 78);
+  /* the far tree line */
+  for (let i = 0; i < (phone ? 70 : 140); i++){
+    const x = (r() - 0.5) * 1400, z = -230 - r() * 90;
+    const g = new THREE.IcosahedronGeometry(9 + r() * 9, 0); g.scale(1, 0.7, 1);
+    leafG.push(tint(T(g, x, P.quay.y + 5, z), col(['#3d5a2a', '#4a6a30', '#35502a'][i % 3])));
+  }
+
+  /* ---------- merge, one mesh per material ---------- */
+  for (const k in G){
+    if (!G[k].length) continue;
+    const m = new THREE.Mesh(mergeGeometries(G[k]), M[k]);
+    m.castShadow = k !== 'quay';
+    m.receiveShadow = true;
+    scene.add(m);
+  }
+  const trunks = new THREE.Mesh(mergeGeometries(trunkG), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const fronds = new THREE.Mesh(mergeGeometries(frondG), M.frond);
+  const leaves = new THREE.Mesh(mergeGeometries(leafG), M.leaf);
+  for (const m of [trunks, fronds, leaves]){ m.castShadow = true; m.receiveShadow = true; scene.add(m); }
+
+  /* ---------- banners on the gatehouse and towers ---------- */
+  const bannerMat = (c) => {
+    const m = new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.8 });
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uT = bannerT;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat k = uv.x; transformed.z += sin(position.x * 2.2 - uT * 3.0 + position.y) * 0.35 * k; transformed.y -= k * k * 0.25;');
+    };
+    return m;
+  };
+  const bannerT = { value: 0 };
+  const bMats = [bannerMat(0xd9822b), bannerMat(0xa62a2a), bannerMat(0xe0b040)];
+  const poleG = [];
+  const flags = [[P.gate.x - 11.6, 32.2], [P.gate.x + 11.6, 32.2], [P.gate.x, 23.5], [-88, 26.5], [44, 26.5], [128, 26.5], [-170, 26.5]];
+  flags.forEach(([x, y], i) => {
+    poleG.push(tint(T(new THREE.CylinderGeometry(0.08, 0.1, 4.2, 6), x, y, W.z), col('#4a2e18')));
+    const g = new THREE.PlaneGeometry(2.6, 1.0, 10, 2);
+    g.translate(1.3, 0, 0);
+    const m = new THREE.Mesh(g, bMats[i % 3]); m.position.set(x, y + 1.4, W.z); m.rotation.y = -0.4;
+    scene.add(m);
+  });
+  scene.add(new THREE.Mesh(mergeGeometries(poleG), new THREE.MeshStandardMaterial({ vertexColors: true })));
+
+  /* ---------- lamps for the night: quay lamps, torches, and the glow over the ghat ---------- */
+  const flame = glowTex('rgba(255,236,180,1)', 'rgba(255,140,40,0.55)');
+  const halo = glowTex('rgba(255,180,90,0.5)', 'rgba(255,110,30,0.08)');
+  const lights = [];
+  for (const p of lampSpots.concat(torches)){
+    const a = new THREE.Sprite(new THREE.SpriteMaterial({ map: flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    a.scale.setScalar(0.9); a.position.copy(p);
+    const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    b.scale.setScalar(6); b.position.copy(p);
+    scene.add(a, b); lights.push({ a, b, ph: r() * 6.28 });
+  }
+  /* two real lights to warm the ghat and the quay at night */
+  const ghatLight = new THREE.PointLight(0xffa050, 0, 90, 1.4); ghatLight.position.set(-8, 9, -58);
+  const gateLight = new THREE.PointLight(0xff9a48, 0, 70, 1.4); gateLight.position.set(P.gate.x, 12, -64);
+  scene.add(ghatLight, gateLight);
+
+  ctx.onTick.push(c => {
+    const L = c.light, t = c.time / 1000;
+    const glow = Math.max(L.night, L.dusk * 0.7);
+    M.facade.emissiveIntensity = 1.4 * glow;
+    bannerT.value = t;
+    for (const l of lights){
+      const f = 0.85 + 0.15 * Math.sin(t * 7 + l.ph);
+      l.a.material.opacity = glow * f; l.b.material.opacity = glow * 0.85 * f;
+      l.a.visible = l.b.visible = glow > 0.02;
+    }
+    ghatLight.intensity = 900 * glow;
+    gateLight.intensity = 600 * glow;
+  });
+}

@@ -1,250 +1,212 @@
 /* ============================================================
    RAGA CLOCK — the sky and the light of the hour
-   The Sky shader of three.js follows the sun put where the clock's
-   own sunrise and sunset calculation says it is, so the light of the
-   city answers the real time and follows the clock when it is turned.
-   One directional sun with soft shadows, a hemisphere light, and fog
-   that shifts through the day: pale rose mist at dawn, clear gold at
-   midday, orange and violet at dusk, deep blue at night. By night the
-   moon and stars come out and the city is lit by warm lamps, whose
-   windows and torch heads are emissive things for the bloom to catch.
+   The sun is placed from the clock's own sunrise and sunset, so the
+   river's light answers the real time and follows the wheel when it
+   is turned. The Sky shader paints the day; a deep indigo dome and
+   stars take over at night, with the moon above the city. The sky
+   is also rendered into an environment map, so every polished
+   surface (the gilding on Saraswati, the Mauryan pillar, the water)
+   reflects the colour of the hour.
+
+   Every other part of the scene reads ctx.light, set here first:
+   { dir, el, day, night, dusk } with day/night/dusk in 0..1.
    ============================================================ */
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { glowTex } from './util.js';
+import { glowTex, moonTex, rng } from './util.js';
 
-/* the sky's own settings, shared by all hours */
-const SKY = {
-  turbidity: [4, 8],      // dawn / midday
-  rayleigh: 2.2,
-  mieCoefficient: 0.004,
-  mieDirectionalG: 0.82,
-  maxElevation: 62,       // degrees above the horizon at noon
-  minNightElevation: -26  // how far the sun dips at midnight
+const SKY = { maxEl: 58, minEl: -38, turbidity: 2.6, rayleigh: 1.3, mie: 0.0045, mieG: 0.82 };
+const MOON_DIR = new THREE.Vector3(0.42, 0.34, -1).normalize();
+
+const C = (h) => new THREE.Color(h);
+/* fog and ambient colours through the day */
+const TONE = {
+  dayFog: C('#a9c1d8'), duskFog: C('#d8977a'), nightFog: C('#121a36'), dawnFog: C('#d9b6b0'),
+  daySky: C('#9fc2e4'), nightSky: C('#1c2a5a'), ground: C('#4c5a2c'), nightGround: C('#10162b')
 };
 
-/* fog density by the hour: thickest in the dawn mist, clearest at midday,
-   and rising again through the night toward the next dawn */
-const FOG = { rise: 0.0070, noon: 0.0020, set: 0.0036, night: 0.0036, dawn: 0.0080 };
-
-function fogAt(c){
-  const now = c.now.getTime();
-  const ds = c.cyc.sunrise.getTime(), de = c.cyc.sunset.getTime(), en = c.cyc.end.getTime();
-  const sm = t => t * t * (3 - 2 * t);
-  if (now >= ds && now < de){
-    const p = (now - ds) / Math.max(1, de - ds);
-    return p < 0.5 ? FOG.rise - (FOG.rise - FOG.noon) * sm(p / 0.5)
-                   : FOG.noon + (FOG.set - FOG.noon) * Math.pow((p - 0.5) / 0.5, 1.6);
-  }
-  const q = Math.min(1, Math.max(0, (now - de) / Math.max(1, en - de)));
-  return FOG.night + (FOG.dawn - FOG.night) * Math.pow(q, 1.3);
-}
-
-const col = (r, g, b) => new THREE.Color().setRGB(r, g, b);
-
-/* the palette of the hour, the same one the page uses */
-function paletteOf(c){
-  if (!c.cyc || !window.RC || !window.RC.cycleBounds) return null;
-  const b = window.RC.cycleBounds(c.cyc).b;
-  let i = 7;
-  for (let k = 0; k < 8; k++){ if (c.frac < b[k + 1]){ i = k; break; } }
-  const within = Math.min(1, Math.max(0, (c.frac - b[i]) / Math.max(1e-6, b[i + 1] - b[i])));
-  return window.RC.paletteAt((i + within) / 8);
-}
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function buildSky(ctx){
   const { scene, renderer, phone } = ctx;
 
-  /* --- the sky dome --- */
+  /* --- the day sky --- */
   const sky = new Sky();
-  sky.scale.setScalar(700);
+  sky.scale.setScalar(2000);
+  sky.renderOrder = -3;
   const u = sky.material.uniforms;
-  u.turbidity.value = 5;
+  u.turbidity.value = SKY.turbidity;
   u.rayleigh.value = SKY.rayleigh;
-  u.mieCoefficient.value = SKY.mieCoefficient;
-  u.mieDirectionalG.value = SKY.mieDirectionalG;
+  u.mieCoefficient.value = SKY.mie;
+  u.mieDirectionalG.value = SKY.mieG;
   scene.add(sky);
 
-  /* --- one sun with soft shadows, a hemisphere light and a low fill --- */
-  const sunLight = new THREE.DirectionalLight(0xfff0dc, 3.0);
-  sunLight.castShadow = true;
-  const ss = phone ? 1024 : 2048;
-  sunLight.shadow.mapSize.set(ss, ss);
-  sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 260;
-  sunLight.shadow.camera.left = -96;
-  sunLight.shadow.camera.right = 96;
-  sunLight.shadow.camera.top = 110;
-  sunLight.shadow.camera.bottom = -52;
-  sunLight.shadow.bias = -0.0006;
-  sunLight.shadow.normalBias = 0.45;
-  sunLight.shadow.radius = phone ? 3 : 2.2;
-  sunLight.shadow.blurSamples = phone ? 4 : 8;
-  scene.add(sunLight);
-  scene.add(sunLight.target);
-  sunLight.target.position.set(-10, 0, -4);
+  /* --- the night dome: indigo above, a faint warm band at the horizon --- */
+  const nightMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+    uniforms: { uOp: { value: 0 } },
+    vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec3 vP; uniform float uOp;
+      void main(){
+        float h = clamp(vP.y, -0.2, 1.0);
+        vec3 top = vec3(0.020, 0.030, 0.085), mid = vec3(0.050, 0.070, 0.180), low = vec3(0.13, 0.10, 0.16);
+        vec3 c = mix(low, mid, smoothstep(-0.02, 0.12, h));
+        c = mix(c, top, smoothstep(0.12, 0.75, h));
+        gl_FragColor = vec4(c, uOp);
+      }`
+  });
+  const night = new THREE.Mesh(new THREE.SphereGeometry(1900, 32, 16), nightMat);
+  night.renderOrder = -2;
+  scene.add(night);
 
-  const hemi = new THREE.HemisphereLight(0xbcd3ff, 0x6e5236, 0.55);
-  scene.add(hemi);
-
-  const fill = new THREE.DirectionalLight(0x9fb6e8, 0.28);
-  fill.position.set(60, 30, 30);
-  scene.add(fill);
-
-  /* --- the moon: a disc across the sky, out only by night --- */
-  const moonMat = new THREE.MeshBasicMaterial({ color: 0xf4ecd4, fog: false, transparent: true, opacity: 0 });
-  const moon = new THREE.Mesh(new THREE.SphereGeometry(13, 24, 18), moonMat);
-  moon.frustumCulled = false;
-  scene.add(moon);
-
-  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTex('rgba(210,225,255,0.55)', 'rgba(160,185,255,0.18)'),
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
-  moonGlow.scale.setScalar(120);
-  moonGlow.frustumCulled = false;
-  scene.add(moonGlow);
-
-  /* --- stars: a dome of points that shows by night --- */
-  const starGeo = new THREE.BufferGeometry();
-  const N = phone ? 380 : 900;
-  const pos = new Float32Array(N * 3);
-  let seed = 7771;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  /* --- stars --- */
+  const r = rng(91), N = phone ? 700 : 1400, sp = new Float32Array(N * 3), ss = new Float32Array(N);
   for (let i = 0; i < N; i++){
-    const a = rnd() * Math.PI * 2;
-    const e = Math.pow(rnd(), 0.7) * Math.PI * 0.48;     // upper hemisphere only
-    const r = 300 + rnd() * 120;
-    pos[i * 3] = Math.cos(a) * Math.cos(e) * r;
-    pos[i * 3 + 1] = Math.sin(e) * r + 18;
-    pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
+    const a = r() * Math.PI * 2, y = 0.06 + Math.pow(r(), 0.7) * 0.94, k = Math.sqrt(1 - y * y);
+    sp[i * 3] = Math.cos(a) * k * 1700; sp[i * 3 + 1] = y * 1700; sp[i * 3 + 2] = Math.sin(a) * k * 1700;
+    ss[i] = 0.6 + r() * r() * 2.6;
   }
-  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const starMat = new THREE.PointsMaterial({
-    color: 0xfff4dc, size: 2.3, sizeAttenuation: true, transparent: true, opacity: 0,
-    depthWrite: false, fog: false });
-  const stars = new THREE.Points(starGeo, starMat);
-  stars.frustumCulled = false;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+  sg.setAttribute('size', new THREE.BufferAttribute(ss, 1));
+  const starMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    uniforms: { uOp: { value: 0 }, uT: { value: 0 } },
+    vertexShader: `attribute float size; varying float vS; uniform float uT;
+      void main(){ vS = size; vec4 mv = modelViewMatrix * vec4(position,1.0);
+        gl_PointSize = size * (0.8 + 0.2 * sin(uT * 1.7 + position.x)); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform float uOp; varying float vS;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(vec3(1.0, 0.96, 0.86) * a, a * uOp * min(1.0, vS * 0.5)); }`
+  });
+  const stars = new THREE.Points(sg, starMat);
+  stars.renderOrder = -1;
   scene.add(stars);
 
-  scene.fog = new THREE.FogExp2(0xc9a37a, 0.0028);
-  scene.background = null;
+  /* --- the moon, high over the city on the right --- */
+  const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex(), transparent: true, depthWrite: false, fog: false }));
+  moon.scale.setScalar(46);
+  moon.position.copy(MOON_DIR).multiplyScalar(1500);
+  const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(220,228,255,0.55)', 'rgba(140,160,230,0.12)'),
+    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+  moonGlow.scale.setScalar(260);
+  moonGlow.position.copy(moon.position);
+  scene.add(moon, moonGlow);
 
-  const sunDir = new THREE.Vector3();
-  /* the orb and the sky's tint, shared with the river */
-  const orbDir = new THREE.Vector3(0.3, 0.9, 0.2);
-  const orbCol = new THREE.Color(1, 0.9, 0.7);
-  const skyTint = new THREE.Color(0.4, 0.5, 0.7);
-  ctx.orbDir = orbDir; ctx.orbCol = orbCol; ctx.skyTint = skyTint;
+  /* --- lights --- */
+  const sun = new THREE.DirectionalLight(0xfff2dc, 3);
+  sun.castShadow = !phone;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { near: 20, far: 500, left: -110, right: 110, top: 70, bottom: -50 });
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.6;
+  sun.target.position.set(0, 0, -40);
+  scene.add(sun, sun.target);
+
+  const moonLight = new THREE.DirectionalLight(0xa9b8ff, 0);
+  moonLight.position.copy(MOON_DIR).multiplyScalar(300);
+  scene.add(moonLight);
+
+  const hemi = new THREE.HemisphereLight(0x9fc2e4, 0x4c5a2c, 0.6);
+  scene.add(hemi);
+
+  scene.fog = new THREE.Fog(0xbccbd8, 160, 1100);
+
+  /* --- the environment map, rendered from a sky of its own --- */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envSky = new Sky();
+  envSky.scale.setScalar(1000);
+  envSky.material.uniforms = sky.material.uniforms;
+  const envNight = new THREE.Mesh(new THREE.SphereGeometry(900, 24, 12), nightMat);
+  /* a broad warm floor so reflections show a riverbank, not a void */
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(800, 24), new THREE.MeshBasicMaterial({ color: 0x5a5236 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -40;
+  /* the Sky shader is very bright; a veil keeps the reflected light in proportion */
+  const veil = new THREE.Mesh(new THREE.SphereGeometry(600, 16, 8), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, transparent: true, opacity: 0.72, depthWrite: false }));
+  veil.renderOrder = 5;
+  envScene.add(envSky, envNight, floor, veil);
+  let envRT = null, lastEnvDir = new THREE.Vector3(9, 9, 9), lastEnvT = -1e9;
+  function updateEnv(dir, force){
+    const now = performance.now();
+    if (!force && (dir.angleTo(lastEnvDir) < 0.01 || now - lastEnvT < 700)) return;
+    lastEnvDir.copy(dir); lastEnvT = now;
+    floor.material.color.copy(TONE.ground).lerp(TONE.nightGround, ctx.light ? ctx.light.night : 0).multiplyScalar(0.9);
+    const rt = pmrem.fromScene(envScene, 0.02, 1, 3000);
+    if (envRT) envRT.dispose();
+    envRT = rt;
+    scene.environment = rt.texture;
+    ctx.envMap = rt.texture;
+  }
+
+  const dir = new THREE.Vector3(), warm = new THREE.Color(), tmp = new THREE.Color();
+  ctx.light = { dir, el: 30, day: 1, night: 0, dusk: 0, fog: scene.fog.color };
 
   ctx.onTick.push(c => {
     if (!c.cyc) return;
-    const cyc = c.cyc;
-    const now = c.now;
-    const b = window.RC ? window.RC.cycleBounds(cyc).b : [0, .125, .25, .375, .5, .625, .75, .875, 1];
-    const dayStart = cyc.sunrise.getTime(), dayEnd = cyc.sunset.getTime();
-    const isDay = now >= cyc.sunrise && now < cyc.sunset;
-
-    /* where the sun stands: its arc by day, its dip by night */
-    let elev, azim;
-    if (isDay){
-      const p = (now - dayStart) / Math.max(1, dayEnd - dayStart);
-      elev = Math.sin(p * Math.PI) * SKY.maxElevation;
-      azim = 90 + p * 180;                      // rises in the east, sets in the west
+    const now = c.now.getTime();
+    const rise = c.cyc.sunrise.getTime(), set = c.cyc.sunset.getTime(), end = c.cyc.end.getTime();
+    let phi, el;
+    if (now >= rise && now < set){
+      const p = (now - rise) / Math.max(1, set - rise);
+      phi = Math.PI * p;
+      el = SKY.maxEl * Math.sin(Math.PI * p);
+      /* a soft start so the first and last half hour stay low and gold */
+      el = el - 2;
     } else {
-      const p = (now - dayEnd) / Math.max(1, cyc.end - dayEnd);
-      elev = -6 - Math.sin(p * Math.PI) * (-SKY.minNightElevation - 6);
-      azim = 270 + p * 180;
+      const from = now >= set ? set : set - (end - rise);  // before sunrise: last night's sunset
+      const q = Math.min(1, Math.max(0, (now - from) / Math.max(1, end - set)));
+      phi = Math.PI + Math.PI * q;
+      el = SKY.minEl * Math.sin(Math.PI * q) - 2;
     }
-    const phi = THREE.MathUtils.degToRad(90 - elev);
-    const theta = THREE.MathUtils.degToRad(azim);
-    sunDir.setFromSphericalCoords(1, phi, theta);
-    u.sunPosition.value.copy(sunDir);
+    const e = THREE.MathUtils.degToRad(el);
+    /* east is to the left; at midday the sun stands behind the viewer, lighting the city's faces */
+    dir.set(-Math.cos(phi) * Math.cos(e) * 1.2, Math.sin(e), 0.42 * Math.sin(phi) * Math.cos(e) + 0.12).normalize();
 
-    /* the sun light: low and warm at the horizon, white at noon */
-    const e01 = Math.min(1, Math.max(0, elev / SKY.maxElevation));
-    const warm = 1 - e01;
-    if (isDay){
-      sunLight.color.setRGB(1, 0.86 + 0.12 * e01, 0.72 + 0.25 * e01);
-      sunLight.intensity = 0.5 + 2.6 * Math.pow(e01, 0.7);
-      fill.intensity = 0.22;
-      fill.color.setRGB(0.62, 0.72, 0.9);
-    } else {
-      /* by night the moon is the light: cool and low */
-      sunLight.color.setRGB(0.62, 0.74, 1.0);
-      sunLight.intensity = 0.95;
-      fill.intensity = 0.3;
-      fill.color.setRGB(0.58, 0.68, 0.94);
-    }
-    sunLight.position.copy(sunDir).multiplyScalar(120);
-    sunLight.position.y = Math.max(6, sunLight.position.y);
+    const L = c.light;
+    L.el = el;
+    L.day = sm(-5, 10, el);
+    L.night = 1 - sm(-12, -1, el);
+    L.dusk = sm(-9, 0, el) * (1 - sm(4, 16, el));
+    L.dawn = phi < Math.PI ? L.dusk : 0;
 
-    /* the sky's settings through the day */
-    u.turbidity.value = isDay ? 4 + 3 * e01 : 8;
-    u.rayleigh.value = isDay ? 2.4 - 0.8 * e01 : 0.9;
-    u.mieCoefficient.value = isDay ? 0.005 : 0.007;
+    /* the sky */
+    u.sunPosition.value.copy(dir).multiplyScalar(1000);
+    u.rayleigh.value = SKY.rayleigh + L.dusk * 1.6;
+    u.turbidity.value = SKY.turbidity + L.dusk * 3;
+    nightMat.uniforms.uOp.value = Math.min(0.96, L.night * 1.05);
+    starMat.uniforms.uOp.value = L.night;
+    starMat.uniforms.uT.value = c.time / 1000;
+    moon.material.opacity = L.night;
+    moonGlow.material.opacity = L.night * 0.9;
+    moon.visible = moonGlow.visible = L.night > 0.01;
 
-    /* hemisphere and fog colours follow the page's palette */
-    const pal = paletteOf(c);
-    if (pal){
-      const rgb = s => { const m = (s || '').match(/\d+/g); return m ? m.map(Number) : [128, 100, 80]; };
-      const hor = rgb(pal.B), sky2 = rgb(pal.A), gnd = rgb(pal.D);
-      const night = isDay ? 0 : 1;
-      hemi.color.setRGB(sky2[0] / 255 * 0.9 + 0.1, sky2[1] / 255 * 0.9 + 0.1, sky2[2] / 255 * 0.9 + 0.12);
-      hemi.groundColor.setRGB(gnd[0] / 255 * 0.8, gnd[1] / 255 * 0.8, gnd[2] / 255 * 0.8);
-      hemi.intensity = isDay ? 0.5 + 0.25 * e01 : 0.42;
-      scene.fog.color.setRGB(hor[0] / 255 * (0.86 + 0.14 * (1 - night)),
-                             hor[1] / 255 * (0.86 + 0.08 * (1 - night)),
-                             hor[2] / 255 * (0.9 + 0.06 * (1 - night)));
-    }
-    scene.fog.density = fogAt(c);
+    /* the sun: gold low, white high */
+    warm.set(0xffa860).lerp(tmp.set(0xfff4e4), sm(4, 30, el));
+    sun.color.copy(warm);
+    sun.intensity = 2.3 * L.day;
+    sun.position.copy(sun.target.position).addScaledVector(dir, 300);
+    sun.castShadow = !phone && L.day > 0.05;
+    moonLight.intensity = 0.55 * L.night;
 
-    /* --- night things --- */
-    /* stars come out as the sun goes down */
-    let starsAmt = 0;
-    if (!isDay){
-      const p = (now - dayEnd) / Math.max(1, cyc.end - dayEnd);
-      starsAmt = Math.min(1, p * 6) * (1 - Math.max(0, (p - 0.86) / 0.14) * 0.85);
-    } else {
-      const p = (now - dayStart) / Math.max(1, dayEnd - dayStart);
-      starsAmt = Math.max(0, 0.35 - p * 1.6);
-    }
-    starMat.opacity = starsAmt * 0.95;
-    stars.rotation.y = c.time * 0.000002;
+    hemi.color.copy(TONE.daySky).lerp(TONE.nightSky, L.night).lerp(tmp.set(0xffb08a), L.dusk * 0.5);
+    hemi.groundColor.copy(TONE.ground).lerp(TONE.nightGround, L.night);
+    hemi.intensity = 0.42 * L.day + 0.5 * L.night + 0.3 * L.dusk;
 
-    /* the moon rides opposite the sun, in the night's sky */
-    const melev = Math.max(8, Math.min(46, -elev * 0.8 + 6));
-    const mazim = azim - 180;
-    const mphi = THREE.MathUtils.degToRad(90 - melev), mtheta = THREE.MathUtils.degToRad(mazim);
-    const mv = new THREE.Vector3().setFromSphericalCoords(250, mphi, mtheta);
-    moon.position.copy(mv);
-    moonGlow.position.copy(mv);
-    const moonAmt = isDay ? 0 : Math.min(1, (now - dayEnd) / 600000 + 0.35);
-    moonMat.opacity = moonAmt;
-    moonGlow.material.opacity = moonAmt * 0.7;
+    /* fog, coloured by the hour */
+    const fog = scene.fog.color;
+    fog.copy(TONE.dayFog).lerp(L.dawn > L.dusk * 0.5 && phi < Math.PI ? TONE.dawnFog : TONE.duskFog, L.dusk).lerp(TONE.nightFog, L.night);
+    scene.fog.near = 160 + 160 * L.day;
+    scene.fog.far = 800 + 900 * L.day;
 
-    /* what the river reflects: the sun's colour by day, the moon's by night */
-    if (isDay){
-      orbDir.copy(sunDir);
-      orbCol.setRGB(1, 0.86 + 0.12 * e01, 0.72 + 0.25 * e01);
-    } else {
-      orbDir.copy(mv).normalize();
-      orbCol.setRGB(0.62, 0.74, 1.0);
-    }
-    skyTint.copy(hemi.color);
+    renderer.toneMappingExposure = 0.46 + 0.06 * L.day + 0.2 * L.night;
 
-    /* --- the lamps: dim by day, warm and bright at dusk --- */
-    let lamp = 0;
-    if (!isDay) lamp = Math.min(1, (now - dayEnd) / 900000 + 0.55);
-    else lamp = Math.max(0, 0.25 - ((now - dayStart) / Math.max(1, dayEnd - dayStart)) * 1.2);
-    if (c.lampMats){
-      for (let i = 0; i < c.lampMats.length; i++){
-        const m = c.lampMats[i];
-        /* lamps burn brighter than the page: over 1, so the bloom catches them */
-        m.color.setRGB((0.22 + 1.0 * lamp) * 2.2, (0.15 + 0.72 * lamp) * 2.0, (0.07 + 0.36 * lamp) * 1.7);
-      }
-    }
+    updateEnv(dir, false);
+  });
 
-    /* tone mapping: a little deeper at night */
-    renderer.toneMappingExposure = isDay ? 0.68 + 0.1 * e01 : 0.9;
+  /* the first environment straight away */
+  ctx.onTick.push(function first(c){
+    updateEnv(dir, true);
+    c.onTick.splice(c.onTick.indexOf(first), 1);
   });
 }

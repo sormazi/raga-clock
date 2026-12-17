@@ -1,374 +1,337 @@
 /* ============================================================
-   RAGA CLOCK — the shrine of Saraswati
-   The visual heart of the city, at the foot of the ghat steps: a
-   white lotus throne on a carved stone platform at the water's
-   edge, a veena resting across it, a palm-leaf manuscript beside
-   it, a soft halo that is strongest at night, oil lamps (diyas)
-   flickering along the steps, and the hamsa, the white swan,
-   gliding slowly on the river near the shrine. Touching the
-   shrine opens a card that tells who she is and why she stands
-   at the heart of this page.
+   RAGA CLOCK — Saraswati on the river
+   The second hero of the page. Her murti floats on a great lotus in
+   the middle of the river, facing the viewer: white marble, with the
+   fine work (crown, jewellery, the veena's carving, the borders of
+   her sari) gilded. The gilding is found from the sculpture itself:
+   where the surface turns sharply, as in filigree and ornament, it
+   is gold; where it is smooth, as in her face and drapery, it is
+   marble. She keeps her own lights and a studio reflection, so she
+   gleams at noon and glows at midnight. At night a ring of floating
+   diyas surrounds her, and the hamsa, her swan, circles the lotus.
+
+   Model: "Saraswati Res" by Song.Borin, CC BY 4.0 (see About).
+   The files are 1 unit tall, base at y = 0, centred, facing +Z.
    ============================================================ */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { materials, glowTex } from './util.js';
-import { PLAN } from './city.js';
+import { glowTex, rng } from './util.js';
 
-/* where the shrine stands, in the plan's metres (see city.js PLAN) */
-export const SHRINE = {
-  x: PLAN.shrineSite.x,      // the platform at the water's edge, at the foot of the ghat
-  z: PLAN.shrineSite.z,
-  top: 0.85,                 // the top of the carved platform, above the water
-  seat: 1.45,                // where the figure sits upon the lotus
-  reach: 5.8                 // how near a touch counts as touching the shrine
+/* her size and place, in metres. The lotus is built in the model's own units
+   and scaled by the same height, so the two always fit. */
+const H = 7.6;                      // the murti's height
+const LOTUS_Y = 0.22;               // the lotus floats with its base just above the water
+const SEAT = 0.125;                 // the top of the seed pod, in model units, where her base sits
+export const IDOL = {
+  height: H,
+  z: 28,                            // how far out on the river from the scene's origin
+  base: LOTUS_Y + SEAT * H,
+  get mid(){ return this.base + H * 0.5; },
+  get top(){ return this.base + H; },
+  turn: -0.14                       // a slight three-quarter turn, so she reads as sculpture
 };
 
-/* Saraswati on the lotus: how tall she stands, in metres, from the seat. The
-   model files are 1 unit tall with the base at y = 0, centred, facing +Z. */
-export const SARASWATI_HEIGHT = 3.4;
-/* the desktop model for wide screens and many cores, the mobile one for phones */
-const SARASWATI_MODELS = {
-  full: 'assets/models/saraswati.glb',
-  mobile: 'assets/models/saraswati-mobile.glb'
-};
+const MODELS = { full: 'assets/models/saraswati.glb', mobile: 'assets/models/saraswati-mobile.glb' };
+const GOLD = new THREE.Color('#e7b54a');
+const MARBLE = new THREE.Color('#ebe2d2');
+const ROCK = new THREE.Color('#e3d8c8');
 
-const Y_AXIS = new THREE.Vector3(0, 1, 0), Z_AXIS = new THREE.Vector3(0, 0, 1);
-const M4 = new THREE.Matrix4(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion();
-const VA = new THREE.Vector3(), SA = new THREE.Vector3();
+const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/* one instance of a petal: turned by yaw, leaning outward by lean, of the given size */
-function place(mesh, i, x, y, z, size, yaw, lean){
-  QA.setFromAxisAngle(Y_AXIS, yaw);
-  QB.setFromAxisAngle(Z_AXIS, lean);
-  QA.multiply(QB);
-  VA.set(x, y, z); SA.set(size, size, size);
-  M4.compose(VA, QA, SA);
-  mesh.setMatrixAt(i, M4);
+/* ---------------- the lotus ---------------- */
+/* one petal, length along +y, cupped across its width, curling at the tip */
+function petal(len, wid, cup, curl, inner){
+  const g = new THREE.PlaneGeometry(1, 1, 8, 14);
+  const p = g.attributes.position;
+  const col = new Float32Array(p.count * 3);
+  const base = new THREE.Color(inner ? '#fff4f0' : '#fbe6ea');
+  const tip = new THREE.Color(inner ? '#f2a7c1' : '#e0608f');
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++){
+    const u = p.getX(i), v = p.getY(i) + 0.5;           // u in -0.5..0.5, v in 0..1
+    const w = Math.pow(Math.sin(Math.PI * Math.pow(v, 0.8)), 0.85) * (1 - 0.1 * v);
+    const x = u * wid * w;
+    const z = -Math.pow(u * 2, 2) * cup * wid * w + curl * len * v * v;
+    p.setXYZ(i, x, v * len, z);
+    c.copy(base).lerp(tip, Math.pow(v, 1.7));
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
-/* SARASWATI — the model loading.
-   The mobile model is loaded on phones (narrower than 700px) and on machines
-   with four cores or fewer; the full model otherwise. Both are meshopt-compressed
-   GLBs; a failure is quiet and the veena and manuscript stand in. */
-function loadSaraswati(ctx, group, onLoad){
-  const cores = navigator.hardwareConcurrency || 8;
-  const url = (window.innerWidth < 700 || cores <= 4) ? SARASWATI_MODELS.mobile : SARASWATI_MODELS.full;
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-  loader.load(url, gltf => {
-    try {
-      placeSaraswati(gltf.scene, ctx, group);
-      if (onLoad) onLoad();
-    } catch (e) {}
-  }, undefined, () => { /* no model: the veena and manuscript stand in */ });
-}
-
-/* THE ONE PLACE her material, facing, size and shadows are set.
-   She is put on the existing lotus at the shrine, her base at the seat, centred
-   on it and turned to face the camera. A plain ivory MeshStandardMaterial
-   stands in for the final materials and lighting another developer will make. */
-function placeSaraswati(model, ctx, group){
-  const S = SHRINE, cam = ctx.camera.position;
-  const mat = new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.35, metalness: 0 });
-  model.traverse(o => {
-    if (!o.isMesh) return;
-    o.material = mat;
-    o.castShadow = true;
-    o.receiveShadow = true;
+function lotusGeometry(){
+  const parts = [];
+  const rings = [
+    /* count, length, width, radius, open (deg from vertical), y, cup, curl, inner */
+    [18, 0.36, 0.19, 0.30, 70, 0.015, 0.34, 0.10, false],
+    [16, 0.31, 0.18, 0.28, 56, 0.035, 0.38, 0.14, false],
+    [14, 0.25, 0.17, 0.26, 40, 0.06, 0.42, 0.18, true],
+    [12, 0.18, 0.15, 0.245, 24, 0.085, 0.44, 0.2, true]
+  ];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  rings.forEach(([n, len, wid, rad, open, y, cup, curl, inner], ri) => {
+    for (let i = 0; i < n; i++){
+      const yaw = (i + (ri % 2) * 0.5) / n * Math.PI * 2;
+      const g = petal(len, wid, cup, curl, inner);
+      e.set(THREE.MathUtils.degToRad(open), yaw, 0, 'YXZ');
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(Math.sin(yaw) * rad, y, Math.cos(yaw) * rad), q, new THREE.Vector3(1, 1, 1));
+      g.applyMatrix4(m);
+      parts.push(g);
+    }
   });
-  model.rotation.set(0, Math.atan2(cam.x - S.x, cam.z - S.z), 0);    // +Z toward the camera
-  const box = new THREE.Box3().setFromObject(model);
-  const size = new THREE.Vector3();
-  box.getSize(size);
-  const k = size.y > 0.001 ? SARASWATI_HEIGHT / size.y : 1;
-  model.scale.setScalar(k);
-  box.setFromObject(model);
-  model.position.set(-(box.min.x + box.max.x) / 2, S.seat - box.min.y, -(box.min.z + box.max.z) / 2);
-  group.add(model);
+  return mergeGeometries(parts);
+}
+
+/* ---------------- the gilding ---------------- */
+/* for each vertex: how sharply the surface turns around it (mean 1 - n·n' over its
+   neighbours), smoothed twice; the sharpest parts become gold. The lowest part of the
+   sculpture is its rock seat, kept as plain stone. */
+function markGilding(geo){
+  const pos = geo.attributes.position, nor = geo.attributes.normal, idx = geo.index;
+  const n = pos.count;
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++){ const y = pos.getY(i); if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  const N = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++){
+    const x = nor.getX(i), y = nor.getY(i), z = nor.getZ(i), l = Math.hypot(x, y, z) || 1;
+    N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l;
+  }
+  const sum = new Float32Array(n), cnt = new Float32Array(n);
+  const I = idx ? idx.array : null, T = I ? I.length : n;
+  const edge = (a, b) => {
+    const d = 1 - (N[a * 3] * N[b * 3] + N[a * 3 + 1] * N[b * 3 + 1] + N[a * 3 + 2] * N[b * 3 + 2]);
+    sum[a] += d; sum[b] += d; cnt[a]++; cnt[b]++;
+  };
+  for (let t = 0; t < T; t += 3){
+    const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2;
+    edge(a, b); edge(b, c); edge(c, a);
+  }
+  let k = new Float32Array(n);
+  for (let i = 0; i < n; i++) k[i] = cnt[i] ? sum[i] / cnt[i] : 0;
+  for (let pass = 0; pass < 2; pass++){
+    const s2 = new Float32Array(n), c2 = new Float32Array(n);
+    for (let t = 0; t < T; t += 3){
+      const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2;
+      s2[a] += k[b] + k[c]; c2[a] += 2; s2[b] += k[a] + k[c]; c2[b] += 2; s2[c] += k[a] + k[b]; c2[c] += 2;
+    }
+    const k2 = new Float32Array(n);
+    for (let i = 0; i < n; i++) k2[i] = (k[i] + (c2[i] ? s2[i] / c2[i] : k[i])) * 0.5;
+    k = k2;
+  }
+  const sorted = Float32Array.from(k).sort();
+  const lo = sorted[Math.floor(n * 0.56)], hi = sorted[Math.floor(n * 0.8)];
+  const mark = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++){
+    const h = (pos.getY(i) - minY) / (maxY - minY);
+    const rock = 1 - sm(0.15, 0.23, h);
+    mark[i * 2] = sm(lo, hi, k[i]) * (1 - rock);
+    mark[i * 2 + 1] = rock;
+  }
+  geo.setAttribute('aMark', new THREE.BufferAttribute(mark, 2));
+}
+
+function idolMaterial(env){
+  const mat = new THREE.MeshPhysicalMaterial({
+    color: MARBLE, roughness: 0.42, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.25,
+    envMap: env, envMapIntensity: 1.0
+  });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uGold = { value: GOLD };
+    sh.uniforms.uRock = { value: ROCK };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aMark;\nvarying vec2 vMark;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMark = aMark;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uGold;\nuniform vec3 uRock;\nvarying vec2 vMark;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uRock, vMark.y);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uGold, vMark.x);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.22, vMark.x);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1.0, vMark.x);')
+      /* marble takes little from the studio, gold takes a great deal: contrast, and a gleam */
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#if defined( RE_IndirectSpecular )\nradiance *= mix(0.55, 1.7, vMark.x);\n#endif\niblIrradiance *= mix(0.5, 0.35, vMark.x);');
+  };
+  return mat;
+}
+
+/* ---------------- the hamsa ---------------- */
+function swan(){
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xfbf8f2, roughness: 0.6 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 14), white);
+  body.scale.set(0.95, 0.62, 1.7);
+  body.position.y = 0.2;
+  const wing = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 10), white);
+  wing.scale.set(1.05, 0.5, 1.4); wing.position.set(0, 0.42, -0.1);
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.35, 0.55), new THREE.Vector3(0, 0.95, 0.75),
+    new THREE.Vector3(0, 1.45, 0.62), new THREE.Vector3(0, 1.62, 0.78)]);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.1, 8), white);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), white);
+  head.position.set(0, 1.66, 0.82); head.scale.set(0.9, 0.9, 1.2);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xe8862c, roughness: 0.5 }));
+  beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.62, 1.04);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), white);
+  tail.rotation.x = -Math.PI / 2 - 0.5; tail.position.set(0, 0.42, -0.9);
+  g.add(body, wing, neck, head, beak, tail);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+
+/* ---------------- the diyas ---------------- */
+function diyas(count, flameTex, glowT){
+  const g = new THREE.Group();
+  const clay = new THREE.MeshStandardMaterial({ color: 0x9a4a2a, roughness: 0.8 });
+  const bowl = new THREE.CylinderGeometry(0.32, 0.18, 0.16, 12);
+  const list = [];
+  const r = rng(12);
+  for (let i = 0; i < count; i++){
+    const a = Math.PI * (0.1 + 0.8 * (i / (count - 1))) + (r() - 0.5) * 0.12;   // an arc in front of her
+    const rad = 7.2 + r() * 3.2;
+    const d = new THREE.Group();
+    d.position.set(Math.cos(a) * rad * 1.15, 0.12, Math.sin(a) * rad * 0.62 + 1.2);
+    const b = new THREE.Mesh(bowl, clay); d.add(b);
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    f.scale.set(0.32, 0.55, 1); f.position.y = 0.36; d.add(f);
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    h.scale.setScalar(2.6); h.position.y = 0.32; d.add(h);
+    list.push({ d, f, h, ph: r() * 6.28, sp: 0.8 + r() * 0.6 });
+    g.add(d);
+  }
+  return { group: g, list };
 }
 
 export function buildShrine(ctx){
-  const { scene, phone } = ctx;
-  const mats = materials();
-  const S = SHRINE;
-  const P = PLAN;
+  const { scene, renderer, phone } = ctx;
+  const root = new THREE.Group();
+  root.position.set(0, 0, IDOL.z);
+  scene.add(root);
 
-  const group = new THREE.Group();
-  group.position.set(S.x, 0, S.z);
-  scene.add(group);
+  /* a studio reflection of her own, so the gold always has light to give back */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const studio = pmrem.fromScene(new RoomEnvironment(renderer), 0.03).texture;
 
-  /* ---------- the carved stone platform at the water's edge ---------- */
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.52, 8.4), mats.sandstone);
-  plinth.position.y = 0.26;
-  plinth.receiveShadow = true; plinth.castShadow = !phone;
-  group.add(plinth);
+  /* the lotus, in model units, scaled to her height */
+  const lotus = new THREE.Group();
+  lotus.scale.setScalar(H);
+  lotus.position.y = LOTUS_Y;
+  const petals = new THREE.Mesh(lotusGeometry(), new THREE.MeshPhysicalMaterial({
+    vertexColors: true, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x7a2a40, emissiveIntensity: 0.22, sheen: 0.5, sheenColor: new THREE.Color('#ffc4d6'),
+    sheenRoughness: 0.6, envMap: studio, envMapIntensity: 0.2
+  }));
+  petals.castShadow = true; petals.receiveShadow = true;
+  const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.07, 36),
+    new THREE.MeshStandardMaterial({ color: 0xd9b24a, roughness: 0.5, metalness: 0.35, envMap: studio, envMapIntensity: 0.6 }));
+  pod.position.y = SEAT - 0.035;
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), new THREE.MeshStandardMaterial({ color: 0x356b30, roughness: 0.6 }));
+  pad.rotation.x = -Math.PI / 2; pad.position.y = -LOTUS_Y / H + 0.004;
+  lotus.add(petals, pod, pad);
+  root.add(lotus);
 
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.33, 6.8), mats.stone);
-  deck.position.y = 0.52 + 0.165;
-  deck.receiveShadow = true; deck.castShadow = !phone;
-  group.add(deck);
+  /* the halo behind her head and a soft aura around the whole murti */
+  const haloTex = glowTex('rgba(255,236,190,0.95)', 'rgba(255,190,90,0.22)');
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  halo.scale.setScalar(H * 0.62);
+  halo.position.set(0, IDOL.base + H * 0.86, -1.4);
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,214,150,0.5)', 'rgba(255,170,80,0.08)'),
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  aura.scale.setScalar(H * 2.3);
+  aura.position.set(0, IDOL.base + H * 0.5, -2.2);
+  root.add(aura, halo);
 
-  /* ---------- one lotus petal, a carved shape extruded thin ---------- */
-  const petal = (() => {
-    const s = new THREE.Shape();
-    s.moveTo(0, 0);
-    s.bezierCurveTo(0.46, 0.14, 0.56, 0.70, 0, 1);
-    s.bezierCurveTo(-0.56, 0.70, -0.46, 0.14, 0, 0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.03,
-      bevelSize: 0.028, bevelSegments: 2, curveSegments: 6 });
-    g.translate(0, 0, -0.035);
-    return g;
-  })();
+  /* her lights: a warm key from the front, a cool rim from behind, a low glow from the lamps */
+  const key = new THREE.SpotLight(0xffe2b8, 0, 60, 0.42, 0.85, 1.6);
+  key.position.set(-9, 15, 17);
+  key.target.position.set(0, IDOL.mid, 0);
+  key.castShadow = !phone;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.bias = -0.0006;
+  const rim = new THREE.SpotLight(0xbcd0ff, 0, 50, 0.5, 0.9, 1.6);
+  rim.position.set(6, 14, -12);
+  rim.target.position.set(0, IDOL.mid + 1, 0);
+  const low = new THREE.PointLight(0xffa452, 0, 26, 1.6);
+  low.position.set(0, 1.6, 6);
+  root.add(key, key.target, rim, rim.target, low);
 
-  /* the lotus moulding carved round the shoulder of the plinth */
-  const band = [];
-  for (let s = 0; s < 4; s++){
-    const a = -s * Math.PI / 2;
-    const ox = Math.cos(a), oz = Math.sin(a), tx = -Math.sin(a), tz = Math.cos(a);
-    for (let k = -2; k <= 2; k++){
-      band.push([ox * 3.46 + tx * k * 1.04, 0.55, oz * 3.46 + tz * k * 1.04, -a, -1.2, 0.6]);
-    }
-  }
-  const bandMesh = new THREE.InstancedMesh(petal, mats.stoneDark, band.length);
-  bandMesh.frustumCulled = false; bandMesh.receiveShadow = true;
-  band.forEach((p, i) => place(bandMesh, i, p[0], p[1], p[2], p[5], p[3], p[4]));
-  bandMesh.instanceMatrix.needsUpdate = true;
-  group.add(bandMesh);
+  /* the diyas */
+  const lamps = diyas(phone ? 10 : 16,
+    glowTex('rgba(255,250,220,1)', 'rgba(255,160,40,0.7)'),
+    glowTex('rgba(255,190,90,0.55)', 'rgba(255,120,30,0.10)'));
+  root.add(lamps.group);
 
-  /* ---------- the white lotus throne: three rings of petals ---------- */
-  const petalMat = new THREE.MeshLambertMaterial({ color: 0xf8f1e0, emissive: 0xfff2d8,
-    emissiveIntensity: 0.06, side: THREE.DoubleSide });
-  const rings = [
-    [18, 2.10, 1.32, 0.96, 2.00, 0.00],    // count, radius, base y, lean, size, phase
-    [14, 1.60, 1.32, 0.70, 1.75, 0.21],
-    [10, 1.10, 1.32, 0.42, 1.45, 0.00]
-  ];
-  const petals = [];
-  for (const [n, r, y, lean, size, phase] of rings){
-    for (let i = 0; i < n; i++){
-      const a = phase + (i / n) * Math.PI * 2;
-      petals.push([Math.cos(a) * r, y, Math.sin(a) * r, -a, -lean, size]);
-    }
-  }
-  const lotusMesh = new THREE.InstancedMesh(petal, petalMat, petals.length);
-  lotusMesh.frustumCulled = false;
-  lotusMesh.castShadow = !phone; lotusMesh.receiveShadow = true;
-  petals.forEach((p, i) => place(lotusMesh, i, p[0], p[1], p[2], p[5], p[3], p[4]));
-  lotusMesh.instanceMatrix.needsUpdate = true;
-  group.add(lotusMesh);
+  /* the swan */
+  const hamsa = swan();
+  hamsa.scale.setScalar(1.25);
+  root.add(hamsa);
 
-  const cup = new THREE.Mesh(new THREE.CylinderGeometry(1.62, 1.3, 0.56, 28), petalMat);
-  cup.position.y = S.top + 0.28;
-  cup.castShadow = !phone; cup.receiveShadow = true;
-  group.add(cup);
+  /* the murti */
+  let idol = null, idolMat = null;
+  const cores = navigator.hardwareConcurrency || 8;
+  const url = (window.innerWidth < 700 || cores <= 4 || phone) ? MODELS.mobile : MODELS.full;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  loader.load(url, gltf => {
+    idolMat = idolMaterial(studio);
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      o.geometry = o.geometry.clone();
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      markGilding(o.geometry);
+      o.material = idolMat;
+      o.castShadow = true; o.receiveShadow = true;
+    });
+    idol = gltf.scene;
+    idol.scale.setScalar(H);
+    idol.rotation.y = IDOL.turn;
+    idol.position.y = IDOL.base;
+    root.add(idol);
+  }, undefined, () => {});
 
-  /* ---------- the veena resting across the throne ---------- */
-  const veena = new THREE.Group();
-  veena.position.set(S.x + 0.1, 2.68, S.z + 0.3);
-  veena.rotation.y = 0.55;
-  veena.rotation.z = 0.03;
-  scene.add(veena);
-  const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a4a28, emissive: 0x2a1608, emissiveIntensity: 0.5 });
-  const goldMat = new THREE.MeshLambertMaterial({ color: 0xd9a84c, emissive: 0x4a3008, emissiveIntensity: 0.5 });
-  const gourdMat = new THREE.MeshLambertMaterial({ color: 0xc08a4a, emissive: 0x3a2208, emissiveIntensity: 0.4 });
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 5.0, 10), woodMat);
-  neck.rotation.z = Math.PI / 2;
-  veena.add(neck);
-  const pegbox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.3), woodMat);
-  pegbox.position.set(-2.7, 0.06, 0); pegbox.rotation.z = 0.55;
-  veena.add(pegbox);
-  for (const [gx, gr] of [[1.35, 0.72], [2.3, 0.6]]){
-    const g = new THREE.Mesh(new THREE.SphereGeometry(gr, 16, 12), gourdMat);
-    g.position.set(gx, -0.34, 0);
-    veena.add(g);
-  }
-  const frets = [];
-  for (let i = 0; i < 12; i++){
-    const g = new THREE.BoxGeometry(0.055, 0.09, 0.26);
-    g.translate(-2.0 + i * 0.27, 0.12, 0);
-    frets.push(g);
-  }
-  veena.add(new THREE.Mesh(mergeGeometries(frets), goldMat));
-  const strings = [];
-  for (const sz of [-0.075, -0.025, 0.025, 0.075]){
-    const g = new THREE.BoxGeometry(4.2, 0.016, 0.016);
-    g.translate(-0.2, 0.2, sz);
-    strings.push(g);
-  }
-  veena.add(new THREE.Mesh(mergeGeometries(strings), goldMat));
-  const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.3), goldMat);
-  bridge.position.set(1.05, 0.12, 0);
-  veena.add(bridge);
-
-  /* ---------- the palm-leaf manuscript beside the throne ---------- */
-  const leaf = new THREE.Group();
-  leaf.position.set(S.x + 2.55, S.top, S.z + 2.45);
-  leaf.rotation.y = -0.4;
-  group.add(leaf);
-  const leafMat = new THREE.MeshLambertMaterial({ color: 0xd8c184, emissive: 0x3a3018, emissiveIntensity: 0.4 });
-  const leafGeo = new THREE.BoxGeometry(1.7, 0.045, 0.4);
-  for (let k = 0; k < 4; k++){
-    const lf = new THREE.Mesh(leafGeo, leafMat);
-    lf.position.y = 0.025 + k * 0.048;
-    lf.rotation.y = (k - 1.5) * 0.06;
-    lf.castShadow = !phone; lf.receiveShadow = true;
-    leaf.add(lf);
-  }
-  const inkMat = new THREE.MeshLambertMaterial({ color: 0x2e1c0c });
-  const marks = [];
-  const ltop = 0.025 + 4 * 0.048 + 0.008;
-  for (let l = 0; l < 2; l++){
-    const g = new THREE.BoxGeometry(1.15, 0.012, 0.03);
-    g.translate(-0.15, ltop, (l - 0.5) * 0.16);
-    marks.push(g);
-    for (let k = 0; k < 5; k++){
-      const h = new THREE.BoxGeometry(0.05, 0.012, 0.085);
-      h.translate(-0.68 + k * 0.24, ltop + 0.004, (l - 0.5) * 0.16);
-      marks.push(h);
-    }
-  }
-  leaf.add(new THREE.Mesh(mergeGeometries(marks), inkMat));
-  const cord = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.45),
-    new THREE.MeshLambertMaterial({ color: 0x8a3a26 }));
-  cord.position.set(0.56, 0.12, 0);
-  leaf.add(cord);
-
-  /* ---------- the soft halo: always visible, strongest at night ---------- */
-  const haloMat = new THREE.SpriteMaterial({
-    map: glowTex('rgba(255,244,214,0.85)', 'rgba(255,214,150,0.30)'),
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.36, fog: false });
-  const halo = new THREE.Sprite(haloMat);
-  halo.position.set(S.x + 0.5, 3.05, S.z + 0.9);
-  halo.scale.setScalar(15);
-  scene.add(halo);
-
-  /* one real warm light at the shrine: dim by day, bright by night */
-  const glowLight = new THREE.PointLight(0xffc47a, 10, 36, 2);
-  glowLight.position.set(S.x + 1.0, 4.0, S.z + 1.4);
-  scene.add(glowLight);
-
-  /* ---------- the diyas: oil lamps flickering along the steps ---------- */
-  const spots = [];
-  const landX = P.riverEdge + 0.7;                   // on the landing at the water's edge
-  for (const dz of [-26, -18, -10, 8, 16, 24]) spots.push([landX, 0.5, S.z + dz]);
-  spots.push([-49.5, 0.629, S.z - 9], [-49.5, 0.629, S.z + 9]);   // on the lower steps, either side
-  for (const dz of [-3.1, 3.1]){                              // at the four corners of the deck
-    spots.push([S.x - 3.0, S.top, S.z + dz], [S.x + 3.0, S.top, S.z + dz]);
-  }
-  const bowl = new THREE.LatheGeometry([
-    new THREE.Vector2(0.02, 0), new THREE.Vector2(0.10, 0), new THREE.Vector2(0.17, 0.045),
-    new THREE.Vector2(0.17, 0.095), new THREE.Vector2(0.13, 0.10)
-  ], 10);
-  const bowlMat = new THREE.MeshLambertMaterial({ color: 0xa85832, emissive: 0x4a1c0a, emissiveIntensity: 0.6 });
-  const bowls = new THREE.InstancedMesh(bowl, bowlMat, spots.length);
-  bowls.frustumCulled = false;
-  const flameMat = new THREE.SpriteMaterial({
-    map: glowTex('rgba(255,232,160,0.95)', 'rgba(255,150,50,0.45)'),
-    blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false });
-  const flames = [];
-  spots.forEach((s, i) => {
-    place(bowls, i, s[0], s[1], s[2], 1.5, i * 1.1, 0);
-    const f = new THREE.Sprite(flameMat);
-    f.position.set(s[0], s[1] + 0.36, s[2]);
-    f.scale.setScalar(1.8);
-    scene.add(f);
-    flames.push(f);
+  /* tapping her opens the card about her */
+  const blocked = el => el && el.closest && el.closest('button, a, input, select, label, .panel, .sheet, .overlay, .chakra-wrap, .keys, .more-drawer');
+  document.addEventListener('click', e => {
+    if (blocked(e.target)) return;
+    if (window.RC3D && window.RC3D.hitIdol(e.clientX, e.clientY) && window.RC && window.RC.showShrineCard) window.RC.showShrineCard();
   });
-  bowls.instanceMatrix.needsUpdate = true;
-  group.add(bowls);
-
-  /* ---------- the hamsa: the white swan gliding on the river ---------- */
-  const swan = new THREE.Group();
-  swan.position.set(-62, 0.04, S.z);
-  scene.add(swan);
-  const swanMat = new THREE.MeshLambertMaterial({ color: 0xf7f3e8, emissive: 0xa8a496, emissiveIntensity: 0.45 });
-  const beakMat = new THREE.MeshLambertMaterial({ color: 0xd88a3a, emissive: 0x3a1e08, emissiveIntensity: 0.4 });
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), swanMat);
-  body.scale.set(1.5, 0.72, 0.85); body.position.set(0, 0.26, 0);
-  swan.add(body);
-  for (const sgn of [1, -1]){
-    const w = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), swanMat);
-    w.scale.set(1.15, 0.5, 0.4);
-    w.position.set(-0.12, 0.44, sgn * 0.24);
-    w.rotation.x = -sgn * 0.32;
-    swan.add(w);
-  }
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 8), swanMat);
-  tail.position.set(-0.66, 0.36, 0); tail.rotation.z = Math.PI / 2 + 0.35;
-  swan.add(tail);
-  const neckCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.32, 0.4, 0), new THREE.Vector3(0.74, 0.74, 0),
-    new THREE.Vector3(0.82, 1.12, 0), new THREE.Vector3(0.66, 1.42, 0),
-    new THREE.Vector3(0.86, 1.56, 0)
-  ]);
-  swan.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 14, 0.085, 6, false), swanMat));
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), swanMat);
-  head.position.set(0.89, 1.57, 0);
-  swan.add(head);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 6), beakMat);
-  beak.position.set(1.04, 1.54, 0); beak.rotation.z = -Math.PI / 2 - 0.25;
-  swan.add(beak);
-  swan.scale.setScalar(1.7);
-  swan.traverse(o => { if (o.isMesh){ o.castShadow = !phone; o.receiveShadow = true; } });
-
-  /* ---------- Saraswati on the throne ---------- */
-  loadSaraswati(ctx, group, () => { veena.visible = false; });
-
-  /* ---------- touching the shrine opens the card ---------- */
-  const hot = new THREE.Mesh(new THREE.SphereGeometry(S.reach, 8, 6),
-    new THREE.MeshBasicMaterial({ visible: false }));
-  hot.position.set(0, 2.6, 0);
-  group.add(hot);
-  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const el = ctx.renderer.domElement;
-  let px = 0, py = 0, pt = 0, over = false;
-  function pick(e){
-    ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-    ray.setFromCamera(ndc, ctx.camera);
-    return ray.intersectObject(hot, false).length > 0;
-  }
-  el.addEventListener('pointerdown', e => { px = e.clientX; py = e.clientY; pt = performance.now(); });
-  el.addEventListener('pointerup', e => {
-    if (Math.abs(e.clientX - px) > 9 || Math.abs(e.clientY - py) > 9 || performance.now() - pt > 700) return;
-    if (pick(e) && window.RC && window.RC.showShrineCard) window.RC.showShrineCard();
-  });
-  el.addEventListener('pointermove', e => {
-    if (e.buttons) return;
-    const hit = pick(e);
-    if (hit !== over){ over = hit; el.style.cursor = hit ? 'pointer' : ''; }
+  document.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse') return;
+    const on = !blocked(e.target) && window.RC3D && window.RC3D.hitIdol(e.clientX, e.clientY);
+    document.body.classList.toggle('over-idol', !!on);
   }, { passive: true });
 
-  /* ---------- the hour of the shrine ---------- */
-  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   ctx.onTick.push(c => {
-    if (!c.cyc) return;
-    const t = c.time / 1000;
-    const now = c.now, cyc = c.cyc;
-    const night = (now >= cyc.sunrise && now < cyc.sunset) ? 0 : 1;
-
-    /* the halo: always there, strongest at night */
-    haloMat.opacity = 0.28 + 0.42 * night + 0.035 * Math.sin(t * 1.1);
-    halo.scale.setScalar(14.5 + 0.5 * Math.sin(t * 0.9) + 1.0 * night);
-    glowLight.intensity = 9 + 55 * night;
-    petalMat.emissiveIntensity = 0.05 + 0.32 * night;
-
-    /* the lamps: every flame gutters on its own rhythm */
-    for (let i = 0; i < flames.length; i++){
-      const ph = i * 1.7;
-      const k = 0.84 + 0.18 * Math.sin(t * 7.3 + ph) + 0.08 * Math.sin(t * 13.1 + ph * 2.3);
-      flames[i].scale.setScalar(1.8 * k * (0.78 + 0.26 * night));
+    const L = c.light, t = c.time / 1000;
+    const glow = Math.max(L.night, L.dusk * 0.8);
+    /* the lotus rides the river */
+    root.position.y = Math.sin(t * 0.6) * 0.06;
+    root.rotation.z = Math.sin(t * 0.43) * 0.004;
+    /* she gleams: the studio light is always there; her own lamps rise at night */
+    if (idolMat){
+      idolMat.envMapIntensity = 0.7 + 0.3 * L.day;
+      idolMat.emissive.setRGB(1, 0.86, 0.66).multiplyScalar(0.008 * glow);
     }
-
-    /* the hamsa glides slowly on the river near the shrine */
-    if (!still){
-      const a = t * 0.052;
-      const rx = 8.5, rz = 13, cx = -62.5, cz = S.z + 0.5;
-      swan.position.set(cx + Math.cos(a) * rx, 0.04 + 0.035 * Math.sin(t * 0.8), cz + Math.sin(a) * rz);
-      swan.rotation.y = Math.atan2(-Math.cos(a) * rz, -Math.sin(a) * rx);
-      swan.rotation.z = 0.03 * Math.sin(t * 0.6);
+    key.intensity = 45 * L.day + 150 * glow;
+    rim.intensity = 40 + 170 * L.night;
+    low.intensity = 30 * glow;
+    halo.material.opacity = 0.18 + 0.5 * glow;
+    aura.material.opacity = 0.05 + 0.22 * glow;
+    halo.scale.setScalar(H * (0.62 + 0.02 * Math.sin(t * 0.9)));
+    /* the lamps, lit from dusk to dawn */
+    lamps.group.visible = glow > 0.02;
+    lamps.group.rotation.y = t * 0.01;
+    for (const l of lamps.list){
+      const f = 0.85 + 0.15 * Math.sin(t * 9 * l.sp + l.ph) * Math.sin(t * 5.3 + l.ph);
+      l.f.material.opacity = glow * f;
+      l.h.material.opacity = glow * 0.8 * f;
+      l.d.position.y = 0.1 + Math.sin(t * 0.9 + l.ph) * 0.05;
     }
+    /* the swan circles slowly, never crossing in front of her face */
+    const a = t * 0.045 + 0.9;
+    hamsa.position.set(Math.cos(a) * 12.5, 0.05, Math.sin(a) * 5 - 5.5);
+    hamsa.rotation.y = Math.atan2(-Math.sin(a) * 12.5, Math.cos(a) * 5);   // facing the way it swims
   });
 }

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Noto+Nastaliq+Urdu:wght@400;500;600&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=10">
+<link rel="stylesheet" href="css/app.css?v=11">
 <script type="importmap">
 {
   "imports": {
@@ -45,6 +45,9 @@
       <button class="chip" id="moreBtn" aria-expanded="false" aria-controls="moreDrawer" hidden>More</button>
     </div>
   </header>
+
+  <!-- where the camera frames Saraswati: kept empty on purpose -->
+  <div class="scene-window" id="sceneWindow" aria-hidden="true"></div>
 
   <!-- ======== THE CHAKRA ======== -->
   <section class="hero" aria-label="The raga of this moment">
@@ -163,7 +166,7 @@
       </div>
       <div class="ctl" id="paintCtl">
         <span class="lbl" id="paintLbl">Painted look</span>
-        <button class="btn on" id="paintBtn" aria-pressed="true" aria-labelledby="paintLbl"><span class="gl"></span>On</button>
+        <button class="btn" id="paintBtn" aria-pressed="false" aria-labelledby="paintLbl"><span class="gl"></span>Off</button>
       </div>
     </div>
     <div class="rail"></div>
@@ -280,8 +283,9 @@
       <h3>The chakra</h3>
       <p>The clock face is the Ashoka chakra of the Sarnath capital — twenty-four spokes, one for each hour. The Mauryan emperors set it on pillars and railings across North India in the third century BCE; here it is a clock, with the hours written in Devanagari numerals around the rim.</p>
       <p>Outside the hours run the eight <em>prahars</em>, the watches of the Hindustani day, counted from sunrise rather than from midnight. This clock splits your real sunrise-to-sunset into four day watches and sunset-to-next-sunrise into four night watches, so they stretch in summer and shrink in winter. Each watch carries the ragas composed for its light.</p>
-      <h3>The gateway and the river</h3>
-      <p>The page looks through a carved gateway of the kind raised at Sanchi in the Mauryan age, into Pataliputra on the river Saraswati. Saraswati is the goddess of wisdom and of music: she sits on her lotus by the water with the veena, a book (the <em>pustaka</em>) and her swan, the <em>hamsa</em>. The city keeps the hour with you — bathers at the ghats at dawn, weavers and bullock carts in the morning, the crowded market and its elephant at midday, lamps and musicians at dusk, the watchman and the mist before dawn.</p>
+      <h3>The river and the city</h3>
+      <p>You are on the river at Pataliputra, the Mauryan capital, in the third century BCE. Saraswati floats on a great lotus in the water: a murti of white marble with her crown, jewels and veena gilded. She is the goddess of knowledge and of music, so she sits at the heart of a page about ragas, and she keeps her own light, gleaming by day and glowing among floating lamps at night.</p>
+      <p>Across the water the city rises from its ghats: a market quay under striped cotton awnings, the sal-wood palisade on its stone plinth with angled buttresses and watchtowers (archaeologists found its timbers at Bulandi Bagh, and Megasthenes counted 570 towers), a gatehouse with carved lintels and banners, townhouses of lime plaster with terracotta friezes and lattice gavaksha windows, a whitewashed stupa with its railing and gateway, and a polished Ashokan pillar. The city keeps the hour with you: bathers on the steps at dawn, the crowded quay by day, a barge crossing under sail, lamps in every window after dusk, and almost no one by midnight. Tap Saraswati to read about her.</p>
       <h3>Muhurta and ghati</h3>
       <p>Before the clock, the day was measured in <em>muhurtas</em>: thirty to a day and night, forty-eight minutes each, counted from sunrise. Each has a name — the first is Rudra, and the muhurta before sunrise is Brahma, the hour the tradition sets aside for practice. A <em>ghati</em> is twenty-four minutes, sixty to a day, the measure still used to time a concert.</p>
       <h3>Notes, thaats, komal and tivra</h3>
@@ -297,7 +301,7 @@
       <h3>Credits</h3>
       <p>Saraswati model: <em>Saraswati Res</em> by Song.Borin (<a href="https://sketchfab.com/3d-models/saraswati-res-58420a53f88f40e68100f336590a0919" target="_blank" rel="noopener">sketchfab.com</a>), licensed CC BY 4.0. Modified: merged, rescaled and compressed for the web.</p>
       <p>Tanpura recording: a recorded tanpura at Sa = C♯, two eighty-second loops (Pa–Sa and Ma–Sa), edited for Raga Clock.</p>
-      <p style="margin-top:20px;font-size:14px;color:var(--dim)">The gateway, the city and its people are drawn in code, as are the pakad, the tabla and the type. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
+      <p style="margin-top:20px;font-size:14px;color:var(--dim)">The river, the city and its people are built in code, as are the pakad, the tabla and the type. Raga data follows the Bhatkhande tradition. Muhurta names follow the standard thirty-name list.</p>
     </div>
   </div>
 </div>
@@ -313,9 +317,10 @@
       <button class="close" data-close aria-label="Close">✕</button>
     </div>
     <div class="prose">
-      <p>Saraswati is the goddess of knowledge, learning and music. She is shown seated on a white lotus with the veena, a book (the <em>pustaka</em>) and the hamsa, her swan.</p>
+      <p>Saraswati is the goddess of knowledge, learning and music. She is shown seated on a white lotus, playing the veena, with a book (the <em>pustaka</em>) and a rosary (the <em>mala</em>) in her other hands and the hamsa, her swan, beside her.</p>
       <p>In the Rigveda she is also a river, the mother of rivers: <em>ambitame naditame devitame sarasvati</em> (Rigveda 2.41.16).</p>
-      <p>Her shrine sits at the heart of this city because the page is itself a piece of learning: the clock finds the raga of the hour by the old reckoning of sunrise, sunset and prahar, and Saraswati is the goddess of both the music and the knowledge that keep it.</p>
+      <p>Here she floats on the river at the heart of the scene because the page is itself a piece of learning: the clock finds the raga of the hour by the old reckoning of sunrise, sunset and prahar, and Saraswati is the goddess of both the music and the knowledge that keep it.</p>
+      <p style="font-size:14px;color:var(--dim)">The murti is "Saraswati Res" by Song.Borin, CC BY 4.0, gilded and lit for this page.</p>
     </div>
   </div>
 </div>
@@ -391,11 +396,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script type="module" src="js/scene/scene.js?v=22"></script>
-<script src="js/data.js?v=19"></script>
+<script type="module" src="js/scene/scene.js?v=23"></script>
+<script src="js/data.js?v=20"></script>
 <script src="js/solar.js?v=18"></script>
 <script src="js/audio.js?v=18"></script>
 <script src="js/chakra.js?v=18"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>

@@ -162,7 +162,7 @@ const RAGAS = {
     notes:['S','r','G','M','D','N'],
     aroha:"S G M D N S'", avaroha:"S' N D G M D G M G r S",
     pakad:["S'",'N','D','G','M','D','G','M','G'],
-    vadi:'D', samvadi:'G', drone:'M',
+    vadi:'D', samvadi:'G', drone:'N',
     mood:'Clear, waiting, before morning' },
 
   lalit:{ dev:'ललित', urd:'للت', en:'Lalit', prahar:8, thaat:'Purvi',
@@ -410,7 +410,7 @@ const state = {
   preview: null,            // raga under the cursor on the rim
   started: false,
   spinV: 0,
-  painted: true              // the painted look: bloom, the brush and the vignette
+  painted: false             // the painted look: bloom, the brush and the vignette
 };
 
 const TONICS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];

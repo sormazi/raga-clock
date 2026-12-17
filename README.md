@@ -1,6 +1,6 @@
 # Raga Clock
 
-Raga Clock tells you which Hindustani classical raga belongs to this moment. Its face is the Ashoka chakra of the Sarnath capital, twenty-four spokes for the twenty-four hours, ringed by the eight prahars counted from your local sunrise. Above it the page looks through a carved Sanchi-style gateway into Mauryan Pataliputra on the river Saraswati, where the goddess sits on her lotus with the veena, the pustaka and her hamsa, and the city keeps the hour with you.
+Raga Clock tells you which Hindustani classical raga belongs to this moment. Its face is the Ashoka chakra of the Sarnath capital, twenty-four spokes for the twenty-four hours, ringed by the eight prahars counted from your local sunrise. Behind it the page looks across the river at Mauryan Pataliputra, its ghats, timber walls, gatehouse, painted townhouses, stupa and Ashokan pillar, while a gilded marble murti of Saraswati, goddess of knowledge and music, floats on a lotus in the water. The city's light and life keep the hour with you.
 
 **Live site:** https://sormazi.github.io/raga-clock/
 
@@ -16,7 +16,7 @@ Saraswati model: "Saraswati Res" by Song.Borin (https://sketchfab.com/3d-models/
 
 Tanpura recording: a recorded tanpura at Sa = C♯, two eighty-second loops (Pa–Sa and Ma–Sa), edited for Raga Clock.
 
-The gateway, the city of Pataliputra and the chakra are drawn in code (Three.js and SVG); the bansuri pakad and the teentaal tabla are synthesised with the Web Audio API, and the interface type is set in Cormorant Garamond, Tiro Devanagari Hindi and Noto Nastaliq Urdu. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
+The river, the city of Pataliputra and the chakra are built in code (Three.js and SVG); the bansuri pakad and the teentaal tabla are synthesised with the Web Audio API, and the interface type is set in Cormorant Garamond, Tiro Devanagari Hindi and Noto Nastaliq Urdu. Raga data follows the Bhatkhande tradition, cross-checked against Bor and Rao's *The Raga Guide*; the thirty muhurtas follow the standard list given for Wikipedia's *Muhurta* article, corroborated by the Vedic and Puranic glossaries on Wisdom Library.
 
 ## Licence
 
