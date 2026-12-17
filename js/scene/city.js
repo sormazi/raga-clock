@@ -1162,6 +1162,142 @@ export function buildCity(ctx){
     leafG.push(tint(T(g, x, P.quay.y + 5, z), col(['#3d5a2a', '#4a6a30', '#35502a'][i % 3])));
   }
 
+  /* ---------- the quays: more ghats, piers, warehouses, hoists, goods ---------- */
+  {
+    const y0 = P.quay.y;
+    /* two more flights of stepped ghats along the bank */
+    for (const [gx0, gx1] of [[-152, -112], [84, 124]]){
+      const n = P.ghat.steps, rise = P.ghat.top / n, run = P.ghat.depth / n, w = gx1 - gx0;
+      for (let i = 0; i < n; i++){
+        const y = (i + 1) * rise;
+        add('stone', T(box(w, y + 1, run + 0.02, 3, 1.2), (gx0 + gx1) / 2, (y - 1) / 2, P.water - run * (i + 0.5)), col(i % 2 ? '#e8dcc4' : '#efe4d0'));
+      }
+      for (const x of [gx0 - 1, gx1 + 1]) add('stone', T(box(2, P.ghat.top + 1.4, P.ghat.depth + 1.2, 2, 2), x, P.ghat.top / 2, P.water - P.ghat.depth / 2), col('#e2d2b6'));
+      lampSpots.push(new THREE.Vector3(gx0 - 1, P.ghat.top + 1.9, P.water - 0.8), new THREE.Vector3(gx1 + 1, P.ghat.top + 1.9, P.water - 0.8));
+    }
+    /* timber piers on piles, out into the river */
+    const piers = [-196, -84, 66, 152, 210];
+    for (const px of piers){
+      add('plank', T(box(3.2, 0.35, 16, 1, 4).rotateY(Math.PI / 2).rotateY(-Math.PI / 2), px, 1.7, P.water + 6), col('#d6b48a'));
+      for (let k = 0; k < 5; k++) for (const s2 of [-1, 1])
+        add('wood', T(new THREE.CylinderGeometry(0.2, 0.24, 3.4, 6), px + s2 * 1.4, 0.2, P.water - 1 + k * 3.6), col('#4a3020'));
+      lampField.push([px + 1.4, 2.9, P.water + 13.5, 1.3]);
+    }
+    /* two-storey brick warehouses on the quay, against the wall */
+    for (const wx of [-236, -212, -188, -100, 76, 104, 178, 202, 228]){
+      const L = 16 + lr() * 4, D = 6.2, H = 8.4;
+      const wz = P.wall.z + 2.8 + D / 2 + 1.2;
+      add('plaster', T(box(L, H, D, 2, 2), wx, y0 + H / 2, wz), col(lr() < 0.5 ? '#9c523b' : '#a95f44'));
+      add('stone', T(box(L + 0.3, 0.5, D + 0.3, 2, 1), wx, y0 + 0.25, wz), col('#cdb894'));
+      for (let k = -1; k <= 1; k++) add('wood', T(box(2.4, 3.2, 0.2, 1, 1), wx + k * L * 0.3, y0 + 1.6, wz + D / 2 + 0.02), col('#2a1a10'));
+      add('wood', T(box(L - 1, 0.3, 1.4, 2, 1), wx, y0 + 4.6, wz + D / 2 + 0.7), col('#5a3a22'));
+      add('wood', T(box(L - 1, 0.9, 0.12, 2, 1), wx, y0 + 5.2, wz + D / 2 + 1.35), col('#3b281b'));
+      for (let k = -2; k <= 2; k++) add('wood', T(box(1.1, 1.6, 0.15, 1, 1), wx + k * L * 0.19, y0 + 6.5, wz + D / 2 + 0.02), col('#3b281b'));
+      const rs = new THREE.Shape([new THREE.Vector2(-D / 2 - 0.7, 0), new THREE.Vector2(D / 2 + 0.7, 0), new THREE.Vector2(0, D * 0.34)]);
+      const re = extrude(rs, L + 0.8, 0.25);
+      for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', col('#9c523b')]]){ g.translate(0, 0, -(L + 0.8) / 2); g.rotateY(Math.PI / 2); g.translate(wx, y0 + H, wz); add(k, g, cc); }
+      if (lr() < 0.6) lampField.push([wx, y0 + 3.4, wz + D / 2 + 0.6, 1.2]);
+      /* goods before the door: pots of red ware and black polished ware, timber */
+      for (let k = 0; k < 9; k++){
+        const gx = wx - L / 2 + 1 + lr() * (L - 2), gz = wz + D / 2 + 1.6 + lr() * 2.6;
+        add('pot', T(new THREE.SphereGeometry(0.42, 8, 6).scale(1, 1.2, 1), gx, y0 + 0.5, gz), col(lr() < 0.75 ? '#a64b32' : '#1c1d1f'));
+      }
+      if (lr() < 0.6) for (let k = 0; k < 6; k++)
+        add('wood', T(new THREE.CylinderGeometry(0.22, 0.22, 5, 6).rotateZ(Math.PI / 2), wx + L / 2 - 3, y0 + 0.25 + Math.floor(k / 3) * 0.42, wz + D / 2 + 1.4 + (k % 3) * 0.46), col('#8a6040'));
+    }
+    /* cargo hoists on the piers: a post, a slanting boom, a rope and a bale */
+    for (const px of [-196, -84, 66, 152]){
+      const hx = px - 1.4, hz = P.water + 4;
+      add('wood', T(box(0.4, 7, 0.4, 1, 3), hx, 1.7 + 3.5, hz), col('#5a3a22'));
+      const boom = box(0.28, 7, 0.28, 1, 3); boom.rotateX(1.0); boom.translate(hx, 1.7 + 6.4, hz + 2.6);
+      add('wood', boom, col('#6a4528'));
+      add('wood', T(box(0.06, 3, 0.06, 1, 1), hx, 1.7 + 6.2, hz + 5.6), col('#2a1a10'));
+      add('wood', T(box(1.2, 1, 1.2, 1, 1), hx, 1.7 + 4.2, hz + 5.6), col('#c9a27a'));
+    }
+  }
+
+  /* ---------- the fleet: flat-bottomed cargo barges and swan-prowed boats ---------- */
+  const fleet = [];
+  {
+    const boatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    function hullGeo(L, B, H, c){
+      const g = box(L, H, B, 2, 1);
+      const pa = g.attributes.position;
+      for (let v = 0; v < pa.count; v++){
+        const x = pa.getX(v), y = pa.getY(v);
+        if (y > 0) pa.setX(v, x * 1.08);                         // flared sheer
+        if (Math.abs(x) > L * 0.4 && y < 0) pa.setX(v, x * 0.8);  // a raked, flat-bottomed punt
+      }
+      g.computeVertexNormals();
+      return tint(g, col(c));
+    }
+    function barge(seed){
+      const q = rng(seed), parts = [];
+      const L = 11 + q() * 5, B = 3.2 + q() * 0.6;
+      parts.push(T(hullGeo(L, B, 1.2, q() < 0.5 ? '#5e3c22' : '#6b4527'), 0, 0.3, 0));
+      parts.push(tint(T(box(L * 0.98, 0.12, B * 0.9, 2, 1), 0, 0.95, 0), col('#a7835a')));
+      const n = 3 + Math.floor(q() * 4);
+      for (let k = 0; k < n; k++){
+        const kind = q();
+        const x = -L * 0.32 + k * (L * 0.64 / Math.max(1, n - 1));
+        if (kind < 0.4) parts.push(tint(T(box(1.3, 1.0, 1.3, 1, 1), x, 1.5, (q() - 0.5) * 1.2), col('#c9a27a')));
+        else if (kind < 0.75) parts.push(tint(T(new THREE.SphereGeometry(0.5, 8, 6).scale(1, 1.2, 1), x, 1.5, (q() - 0.5) * 1.4), col(q() < 0.7 ? '#a64b32' : '#1c1d1f')));
+        else parts.push(tint(T(new THREE.SphereGeometry(0.6, 8, 6).scale(1.2, 0.7, 0.9), x, 1.35, (q() - 0.5) * 1.2), col('#e8d8b0')));
+      }
+      /* a thatched hood aft */
+      const hood = new THREE.CylinderGeometry(1.4, 1.4, 2.6, 10, 1, true, 0, Math.PI);
+      hood.rotateZ(Math.PI / 2); hood.rotateX(Math.PI / 2); hood.rotateY(Math.PI / 2);
+      parts.push(tint(T(hood, L * 0.32, 1.1, 0), col('#b8945a')));
+      parts.push(tint(T(box(0.12, 3.6, 0.12, 1, 1), -L * 0.45, 2.4, 0), col('#4a3020')));   // the pole
+      return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
+    }
+    function swan(seed){
+      const q = rng(seed), parts = [];
+      const L = 10 + q() * 3;
+      parts.push(T(hullGeo(L, 2.4, 1.0, '#7a2a1c'), 0, 0.3, 0));
+      parts.push(tint(T(box(L * 0.95, 0.2, 2.6, 2, 1), 0, 0.85, 0), col('#d4a43a')));
+      /* the swan's neck and head at the prow, gilded */
+      const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(L * 0.45, 0.8, 0), new THREE.Vector3(L * 0.6, 2.2, 0), new THREE.Vector3(L * 0.55, 3.6, 0), new THREE.Vector3(L * 0.63, 4.2, 0)]);
+      parts.push(tint(new THREE.TubeGeometry(curve, 10, 0.24, 6, false), col('#e0b44a')));
+      parts.push(tint(T(new THREE.SphereGeometry(0.42, 8, 6), L * 0.64, 4.25, 0), col('#f1d27a')));
+      parts.push(tint(T(new THREE.ConeGeometry(0.15, 0.6, 6).rotateZ(-Math.PI / 2), L * 0.72, 4.2, 0), col('#c8741f')));
+      parts.push(tint(T(new THREE.ConeGeometry(0.5, 1.6, 6).rotateZ(0.6), -L * 0.52, 1.4, 0), col('#e0b44a')));   // the tail
+      /* a small pavilion amidships */
+      for (const dx of [-1.4, 1.4]) for (const dz of [-0.9, 0.9]) parts.push(tint(T(box(0.12, 1.8, 0.12, 1, 1), dx, 1.8, dz), col('#d4a43a')));
+      parts.push(tint(T(box(3.4, 0.25, 2.4, 1, 1), 0, 2.8, 0), col('#a8302c')));
+      parts.push(tint(T(new THREE.ConeGeometry(1.9, 1.0, 4).rotateY(Math.PI / 4).scale(1, 1, 0.75), 0, 3.4, 0), col('#d4a43a')));
+      return mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g));
+    }
+    const moored = [[-196, -1, 'b'], [-84, 1, 'b'], [66, -1, 's'], [152, 1, 'b'], [210, -1, 'b'], [-132, 0, 'b']];
+    const moving = [[-260, -26, 1, 'b', 1.4], [180, -34, -1, 's', 1.1], [40, -18, -1, 'b', 0.9], [-380, -40, 1, 'b', 1.7]];
+    const list = phone ? { moored: moored.slice(0, 4), moving: moving.slice(0, 2) } : { moored, moving };
+    list.moored.forEach(([x, side, kind], i) => {
+      const m = new THREE.Mesh(kind === 's' ? swan(70 + i) : barge(50 + i), boatMat);
+      if (side) { m.position.set(x + side * 4.2, 0, P.water + 7); m.rotation.y = Math.PI / 2 + (lr() - 0.5) * 0.1; }
+      else { m.position.set(x, 0, P.water + 3.2); m.rotation.y = (lr() - 0.5) * 0.08; }
+      m.castShadow = true; scene.add(m);
+      fleet.push({ m, bob: lr() * 6.28 });
+    });
+    list.moving.forEach(([x, z, dir, kind, speed], i) => {
+      const m = new THREE.Mesh(kind === 's' ? swan(90 + i) : barge(80 + i), boatMat);
+      m.position.set(x, 0, z); m.rotation.y = dir > 0 ? 0 : Math.PI;
+      m.castShadow = true; scene.add(m);
+      fleet.push({ m, bob: lr() * 6.28, dir, speed, x0: x });
+    });
+  }
+  ctx.onTick.push(c => {
+    const t = c.time / 1000;
+    for (const b of fleet){
+      b.m.position.y = 0.08 * Math.sin(t * 1.3 + b.bob);
+      b.m.rotation.z = 0.015 * Math.sin(t * 0.9 + b.bob);
+      if (b.dir){
+        let x = b.x0 + b.dir * b.speed * t;
+        x = ((x + 420) % 840 + 840) % 840 - 420;          // round again past the river's bend
+        b.m.position.x = x;
+      }
+    }
+  });
+
   /* ---------- merge, one mesh per material ---------- */
   awnG.forEach((list, i) => {
     if (!list.length) return;
