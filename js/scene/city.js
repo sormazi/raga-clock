@@ -30,7 +30,8 @@ export const PLAN = {
   wall: { z: -71, base: 6, top: 13.5 },
   gate: { x: -28, half: 3.6 },
   stalls: { x0: -42, x1: 24, z: -62 },
-  pillar: { x: 36, z: -61 }
+  pillar: { x: 60, z: -116 },               // in the plaza before the monastery's gate
+  stupa: { x: 80, z: -174 }
 };
 
 /* ---------------- textures, all painted here ---------------- */
@@ -297,9 +298,12 @@ export function buildCity(ctx){
     house: () => { const dark = lr() < 0.36; return [lr(), dark ? 0 : 0.28 + lr() * 0.4, lr() < 0.34 ? 0.55 + lr() * 0.45 : 0]; },
     shop: () => [lr(), lr() < 0.3 ? 0 : 0.3 + lr() * 0.35, lr() < 0.55 ? 0.7 + lr() * 0.3 : 0.15],
     palace: () => [lr(), 0.5, 0.9],
-    gallery: () => [lr(), 0.9, 1]
+    gallery: () => [lr(), 0.9, 1],
+    vihara: () => [lr(), 0.3, 0.75]
   };
+  let ghost = false;          // true while a house is laid out but not built (the plaza)
   const add = (k, geo, color, lit) => {
+    if (ghost) return;
     const g = tint(geo, color || WHITE);
     if (k === 'facade'){
       const v = (lit || LIT.house)(), n = g.attributes.position.count, a = new Float32Array(n * 3);
@@ -488,7 +492,13 @@ export function buildCity(ctx){
       x += w + 0.6 + r() * 2.6;
       if (ri < 2 && Math.abs(cx - P.gate.x) < 6) { treeSpots.push([cx, row.z]); continue; }   // the street behind the gate
       if (r() < 0.1){ treeSpots.push([cx, row.z - 2]); continue; }
-      const h = row.h[0] + r() * (row.h[1] - row.h[0]);
+      let h = row.h[0] + r() * (row.h[1] - row.h[0]);
+      /* before the Kukkutarama the back two rows give way to its plaza, and the
+         front two stay low, so the court reads from the river (the random stream
+         runs on unchanged, so the rest of the city keeps its layout) */
+      const plaza = cx > 36 && cx < 124;
+      ghost = plaza && ri >= 2;
+      if (plaza && ri < 2) h = Math.min(h, 11.5);
       const d = row.d[0] + r() * (row.d[1] - row.d[0]);
       const z = row.z + (r() - 0.5) * 3;
       const c = tints[Math.floor(r() * tints.length)];
@@ -519,6 +529,7 @@ export function buildCity(ctx){
         add('wood', T(box(w * 0.78, 1.1, 0.16, 1.1, 1.1), cx, by + 0.7, z + d / 2 + 1.45), col('#5c391f'));
         for (let k = 0; k < 4; k++) add('wood', T(box(0.18, 2.4, 0.18, 1, 1), cx - w * 0.36 + k * w * 0.24, by + 1.3, z + d / 2 + 1.4), col('#5c391f'));
       }
+      ghost = false;
     }
   });
 
@@ -529,7 +540,7 @@ export function buildCity(ctx){
      more sides, with a moat beyond it. */
   const CITY = { x0: -300, x1: 300, z0: -128, z1: -400 };
   const reserved = [
-    [80, -158, 34, 34],        // the stupa
+    [80, -172, 48, 45],        // the Kukkutarama: stupa, court, vihara, the pillar's plaza
     [-140, -215, 42, 33],      // the pillared hall, its ponds and trees
     [-232, -215, 72, 8],       // the ceremonial canal from the west moat to the hall
     [40, -285, 52, 38],        // the royal precinct
@@ -746,43 +757,158 @@ export function buildCity(ctx){
   wallRun(CITY.x0, CITY.z1, CITY.x1, CITY.z1);
   wallRun(CITY.x1, CITY.z1, CITY.x1, P.wall.z);
 
-  /* ---------- the stupa ---------- */
+  /* ---------- the Kukkutarama (Ashokarama) ----------
+     A paved court: the whitewashed stupa on a raised drum terrace with its own
+     railing, a square harmika and three golden chhatras; the ground vedika with
+     four carved toranas at the cardinal points; a lotus tank; small votive
+     stupas; and a two-storey cloistered vihara of brick, plaster and dark
+     timber on three sides. The court opens to the south, where the Ashokan
+     pillar stands in its plaza. */
   {
-    const sx = 80, sz = -158, R = 19, y0 = P.quay.y;
-    add('white', T(new THREE.CylinderGeometry(R + 2.5, R + 3.5, 5, 48), sx, y0 + 2.5, sz), col('#efe9dc'));
-    const dome = new THREE.SphereGeometry(R, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2);
-    dome.scale(1, 0.92, 1);
-    add('white', T(dome, sx, y0 + 5, sz), col('#fbf9f3'));
-    add('white', T(box(6, 3.6, 6, 2, 2), sx, y0 + 5 + R * 0.92 + 1.8, sz), col('#f3ead8'));
-    add('wood', T(box(7, 0.6, 7, 2, 1), sx, y0 + 5 + R * 0.92 + 3.7, sz), col('#7a4e2c'));
-    add('wood', T(new THREE.CylinderGeometry(0.3, 0.3, 9, 8), sx, y0 + 5 + R * 0.92 + 8, sz), col('#7a4e2c'));
-    for (let k = 0; k < 3; k++) add('pot', T(new THREE.CylinderGeometry(3 - k * 0.8, 3.2 - k * 0.8, 0.4, 24), sx, y0 + 5 + R * 0.92 + 6 + k * 2.6, sz), col('#d6a640'));
-    /* the vedika railing: posts and three cross-bars */
-    for (let k = 0; k < 72; k++){
-      const a = k / 72 * Math.PI * 2;
-      add('stone', T(box(0.6, 3.4, 0.6, 1, 2), sx + Math.cos(a) * (R + 7), y0 + 1.7, sz + Math.sin(a) * (R + 7)), col('#e9dcc4'));
+    const sx = P.stupa.x, sz = P.stupa.z, y0 = P.quay.y, R = 16.5;
+    const CW = 92, CD = 84, cz = sz + 2;                     // the court
+    add('stone', T(box(CW, 0.16, CD, 3, 3), sx, y0 + 0.08, cz), col('#e6d5b4'));
+    /* the drum terrace: a raised round platform with its own railing and a stair */
+    const DR = R + 4.2, DH = 3.4;
+    add('white', T(new THREE.CylinderGeometry(DR, DR + 0.6, DH, 56), sx, y0 + DH / 2, sz), col('#efe8da'));
+    add('white', T(new THREE.CylinderGeometry(DR + 0.35, DR + 0.35, 0.35, 56), sx, y0 + DH + 0.17, sz), col('#f7f2e8'));
+    for (let k = 0; k < 64; k++){
+      const a = k / 64 * Math.PI * 2;
+      add('stone', T(box(0.32, 1.3, 0.32, 1, 1), sx + Math.cos(a) * (DR - 0.3), y0 + DH + 0.65, sz + Math.sin(a) * (DR - 0.3)), col('#eadfca'));
     }
-    for (const y of [1.0, 2.0, 3.0]){
-      const t = new THREE.TorusGeometry(R + 7, 0.18, 4, 96); t.rotateX(Math.PI / 2);
+    { const t = new THREE.TorusGeometry(DR - 0.3, 0.12, 4, 80); t.rotateX(Math.PI / 2); add('stone', T(t, sx, y0 + DH + 1.25, sz), col('#eadfca')); }
+    for (let k = 0; k < 6; k++) add('white', T(box(4, DH * (k + 1) / 6, 1.1, 1, 1), sx, y0 + DH * (k + 1) / 12, sz + DR + 0.5 + (5 - k) * 1.1), col(k % 2 ? '#ece3d3' : '#f4eee2'));
+    /* the anda */
+    const dome = new THREE.SphereGeometry(R, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+    dome.scale(1, 0.9, 1);
+    add('white', T(dome, sx, y0 + DH, sz), col('#fbf9f3'));
+    /* the harmika: a railed square box on the crown */
+    const hy = y0 + DH + R * 0.9;
+    add('white', T(box(5.4, 1.0, 5.4, 2, 1), sx, hy + 0.3, sz), col('#f3ead8'));
+    for (let i = 0; i < 4; i++) for (let k = -3; k <= 3; k++){
+      const off = k * 0.8, e = 2.6;
+      const x = i < 2 ? sx + off : sx + (i === 2 ? -e : e), z = i < 2 ? sz + (i === 0 ? -e : e) : sz + off;
+      add('stone', T(box(0.22, 2.2, 0.22, 1, 1), x, hy + 1.9, z), col('#eadfca'));
+    }
+    for (const y of [1.3, 2.9]) for (const [w, d, dx, dz] of [[5.4, 0.25, 0, -2.6], [5.4, 0.25, 0, 2.6], [0.25, 5.4, -2.6, 0], [0.25, 5.4, 2.6, 0]])
+      add('stone', T(box(w, 0.28, d, 1, 1), sx + dx, hy + y, sz + dz), col('#efe5cf'));
+    /* the yashti and three golden chhatras */
+    add('wood', T(new THREE.CylinderGeometry(0.22, 0.26, 9, 8), sx, hy + 5.5, sz), col('#7a4e2c'));
+    for (let k = 0; k < 3; k++){
+      const rr = 2.8 - k * 0.75, yy = hy + 4.2 + k * 2.3;
+      add('pot', T(new THREE.CylinderGeometry(rr * 0.35, rr, 0.55, 24), sx, yy, sz), col('#dcae3e'));
+    }
+    add('pot', T(new THREE.SphereGeometry(0.45, 10, 8), sx, hy + 10.3, sz), col('#e6bb4a'));
+    /* the ground vedika, broken at the four gates */
+    const VR = DR + 6.5;
+    for (let k = 0; k < 96; k++){
+      const a = k / 96 * Math.PI * 2;
+      if (Math.min(...[0, 0.5, 1, 1.5, 2].map(q => Math.abs(a - q * Math.PI))) < 0.075) continue;
+      add('stone', T(box(0.55, 3.1, 0.55, 1, 2), sx + Math.cos(a) * VR, y0 + 1.55, sz + Math.sin(a) * VR), col('#e9dcc4'));
+    }
+    for (const y of [0.95, 1.85, 2.75]){
+      const t = new THREE.TorusGeometry(VR, 0.17, 4, 120); t.rotateX(Math.PI / 2);
       add('stone', T(t, sx, y0 + y, sz), col('#e9dcc4'));
     }
-    /* oil lamps along the circumambulation path, between the drum and the railing */
-    for (let k = 0; k < 40; k++){
-      const a = k / 40 * Math.PI * 2;
-      lampField.push([sx + Math.cos(a) * (R + 5), y0 + 0.6, sz + Math.sin(a) * (R + 5), 1.7]);
+    add('stone', T(new THREE.CylinderGeometry(VR - 0.3, VR - 0.3, 0.2, 64), sx, y0 + 0.2, sz), col('#ddcba8'));
+    /* the four toranas, facing out at the cardinal points: two posts with
+       capitals, three curved architraves with scrolled ends */
+    for (let q = 0; q < 4; q++){
+      const ang = q * Math.PI / 2;
+      const tg = [];
+      const push = (g, c) => tg.push([g, c]);
+      for (const s2 of [-1, 1]){
+        push(box(1.05, 9.5, 1.05, 1, 3).translate(s2 * 3.6, 4.75, 0), col('#e4cfa8'));
+        push(box(1.5, 1.2, 1.5, 1, 1).translate(s2 * 3.6, 10.0, 0), col('#d9c39c'));
+      }
+      for (let k = 0; k < 3; k++){
+        const y = 10.9 + k * 1.85, L = 11.2 - k * 0.4;
+        const arch = box(L, 0.75, 0.9, 3, 1);
+        const pa = arch.attributes.position;
+        for (let v = 0; v < pa.count; v++) pa.setY(v, pa.getY(v) + 0.32 * Math.pow(Math.abs(pa.getX(v)) / (L / 2), 2));
+        push(arch.translate(0, y, 0), col(k === 1 ? '#ead6b2' : '#e3cda4'));
+        for (const s2 of [-1, 1]) push(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 12).rotateX(Math.PI / 2).translate(s2 * (L / 2 + 0.25), y + 0.32, 0), col('#d6bf96'));
+        if (k < 2) for (const xx of [-1.8, 0, 1.8]) push(box(0.32, 1.1, 0.32, 1, 1).translate(xx, y + 0.92, 0), col('#e4cfa8'));
+      }
+      push(new THREE.CylinderGeometry(0.35, 0.6, 1.2, 10).translate(0, 16.9, 0), col('#d6bf96'));
+      for (const [g, c] of tg){
+        g.rotateY(Math.PI / 2 - ang);
+        g.translate(sx + Math.cos(ang) * (VR + 0.2), y0, sz + Math.sin(ang) * (VR + 0.2));
+        add('stone', g, c);
+      }
     }
-    /* the torana: two posts and three architraves, facing the river */
-    const tz = sz + R + 7.5;
-    for (const s of [-1, 1]) add('stone', T(box(1.1, 11, 1.1, 1, 3), sx + s * 4.2, y0 + 5.5, tz), col('#e4cfa8'));
-    for (let k = 0; k < 3; k++){
-      add('stone', T(box(12.5 - k * 0.3, 0.9, 1.1, 3, 1), sx, y0 + 11.5 + k * 2.1, tz), col('#e8d4ae'));
-      for (const s of [-1, 1]) add('stone', T(new THREE.CylinderGeometry(0.62, 0.62, 1.1, 12).rotateX(Math.PI / 2), sx + s * (6.3 - k * 0.15), y0 + 11.5 + k * 2.1, tz), col('#d9c39c'));
+    /* oil lamps along the paths: the ground path inside the vedika, and the terrace */
+    for (let k = 0; k < 44; k++){
+      const a = k / 44 * Math.PI * 2;
+      lampField.push([sx + Math.cos(a) * (VR - 2.2), y0 + 0.6, sz + Math.sin(a) * (VR - 2.2), 1.5]);
+      if (k % 2 === 0) lampField.push([sx + Math.cos(a) * (DR - 1.4), y0 + DH + 0.6, sz + Math.sin(a) * (DR - 1.4), 1.2]);
     }
+    /* votive stupas in the court */
+    for (const [dx, dz] of [[-34, -26], [34, -26], [-34, 22], [34, 22], [-22, 30], [22, 30]]){
+      const vx = sx + dx, vz = cz + dz;
+      add('white', T(new THREE.CylinderGeometry(1.9, 2.1, 1.0, 20), vx, y0 + 0.5, vz), col('#efe8da'));
+      const d2 = new THREE.SphereGeometry(1.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+      add('white', T(d2, vx, y0 + 1.0, vz), col('#f8f5ee'));
+      add('pot', T(new THREE.CylinderGeometry(0.15, 0.55, 0.3, 10), vx, y0 + 2.8, vz), col('#d4a43a'));
+      add('wood', T(new THREE.CylinderGeometry(0.06, 0.06, 1.2, 5), vx, y0 + 3.2, vz), col('#7a4e2c'));
+    }
+    /* the lotus tank, east of the stupa */
+    pond(sx + 31, cz + 2, 14, 22, y0 + 0.2, phone ? 10 : 18);
+    /* the vihara: two storeys of cells on the west, north and east, a timber
+       veranda on posts facing the court, a tiled roof */
+    const ridge = (cx, y, cz2, len, dep, alongZ) => {
+      const rs = new THREE.Shape([new THREE.Vector2(-dep / 2 - 0.8, 0), new THREE.Vector2(dep / 2 + 0.8, 0), new THREE.Vector2(0, dep * 0.34)]);
+      const re = extrude(rs, len + 1.2, 0.25);
+      for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', col('#ead9b8')]]){
+        g.translate(0, 0, -(len + 1.2) / 2);
+        if (!alongZ) g.rotateY(Math.PI / 2);
+        g.translate(cx, y, cz2); add(k, g, cc);
+      }
+    };
+    const VD = 8, VH = 9.6, x0 = sx - CW / 2, x1 = sx + CW / 2, z0 = cz - CD / 2, z1 = cz + CD / 2;
+    const wings = [
+      { cx: x0 + VD / 2, cz: (z0 + z1) / 2 - 2, len: CD - 4, alongZ: true, inward: 1 },
+      { cx: x1 - VD / 2, cz: (z0 + z1) / 2 - 2, len: CD - 4, alongZ: true, inward: -1 },
+      { cx: sx, cz: z0 + VD / 2, len: CW, alongZ: false, inward: 1 }
+    ];
+    for (const w of wings){
+      const W2 = w.alongZ ? VD : w.len, D2 = w.alongZ ? w.len : VD;
+      add('facade', T(box(W2, VH, D2, w.alongZ ? 4 : W2 / Math.round(W2 / 4), 4.8), w.cx, y0 + VH / 2, w.cz), col('#e4c49a'), LIT.vihara);
+      /* the veranda: posts on two storeys, a floor between, the eave above */
+      const vx = w.alongZ ? w.cx + w.inward * (VD / 2 + 1.6) : null, vz = w.alongZ ? null : w.cz + w.inward * (VD / 2 + 1.6);
+      for (let t = -w.len / 2 + 1.5; t <= w.len / 2 - 1.5; t += 3.6){
+        const px = w.alongZ ? vx : w.cx + t, pz = w.alongZ ? w.cz + t : vz;
+        add('wood', T(box(0.36, VH - 0.2, 0.36, 1, 3), px, y0 + (VH - 0.2) / 2, pz), col('#4a3020'));
+      }
+      const sw = w.alongZ ? 3.4 : w.len, sd = w.alongZ ? w.len : 3.4;
+      const sxx = w.alongZ ? w.cx + w.inward * (VD / 2 + 1.6) : w.cx, szz = w.alongZ ? w.cz : w.cz + w.inward * (VD / 2 + 1.6);
+      add('wood', T(box(sw, 0.4, sd, 2, 2), sxx, y0 + VH / 2, szz), col('#5a3a22'));
+      add('wood', T(box(w.alongZ ? 0.15 : w.len, 1.0, w.alongZ ? w.len : 0.15, 1.1, 1.1),
+        w.alongZ ? sxx + w.inward * 1.6 : sxx, y0 + VH / 2 + 0.7, w.alongZ ? szz : szz + w.inward * 1.6), col('#3b281b'));
+      add('tile', T(box(sw + 0.6, 0.3, sd + 0.6, 2, 2).rotateZ(w.alongZ ? -w.inward * 0.22 : 0).rotateX(w.alongZ ? 0 : w.inward * 0.22),
+        sxx, y0 + VH + 0.1, szz), WHITE);
+      ridge(w.cx, y0 + VH, w.cz, w.len, VD, w.alongZ);
+    }
+    /* the south side: a low wall with the gate on the stupa's axis */
+    for (const sgn of [-1, 1]){
+      const len = CW / 2 - 7;
+      add('plaster', T(box(len, 2.6, 1.2, 4, 2.6), sx + sgn * (7 + len / 2), y0 + 1.3, z1 - 0.6), col('#e1c7a0'));
+      add('tile', T(box(len + 0.4, 0.35, 1.8, 3, 1), sx + sgn * (7 + len / 2), y0 + 2.75, z1 - 0.6), WHITE);
+    }
+    /* the plaza between the river houses and the gate, paved, with the pillar
+       on a stepped square and trees at its edges */
+    add('stone', T(box(86, 0.14, 30, 3, 3), sx, y0 + 0.07, z1 + 14), col('#e2cfac'));
+    for (let t = -38; t <= 38; t += 12.6) ashokaTrees.push([sx + t, z1 + 27]);
+    for (let t = -36; t <= 36; t += 9) lampField.push([sx + t, y0 + 1.2, z1 + 2.2, 1.2]);
+    const { x: plx, z: plz } = P.pillar;
+    for (let k = 0; k < 3; k++) add('stone', T(box(14 - k * 3, 0.35, 14 - k * 3, 3, 1), plx, y0 + 0.17 + k * 0.35, plz), col(k % 2 ? '#e2cfac' : '#ead9b8'));
+    for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) lampField.push([plx + dx, y0 + 1.6, plz + dz, 1.6]);
+    ashokaTrees.push([plx - 11, plz - 3]);
   }
 
   /* ---------- the Ashokan pillar ---------- */
   {
-    const { x, z } = P.pillar, y0 = P.quay.y, h = 19;
+    const { x, z } = P.pillar, y0 = P.quay.y + 1.05, h = 19;      // on the plaza's top step
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.86, h, 32), M.polished);
     shaft.position.set(x, y0 + 0.5 + h / 2, z); shaft.castShadow = true;
     scene.add(shaft);
