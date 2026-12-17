@@ -1,14 +1,16 @@
 /* ============================================================
    RAGA CLOCK — audio
-   The drone is a recorded tanpura: two 80-second loops at Sa = C♯,
-   Pa–Sa and Ma–Sa, fetched and decoded after Begin, each looping
-   through its own gain and crossfaded over three seconds when the
-   raga's drone pattern changes. The synthesised tanpura (four plucked
-   strings) remains as the fallback for any other tonic, or if the
-   loops fail. The pakad is a synthesised bansuri; the tabla teentaal.
-   On iPhone the silent switch mutes plain Web Audio, so on Begin the
-   clock claims the media channel: audioSession.type 'playback' and a
-   silent looping <audio> element played from the tap.
+   The drone is a recorded tanpura in ten keys: files at
+   assets/audio/tanpura/<key>-<tuning>.m4a, 80-second loops at the same
+   loudness. The tonic's file is loaded on demand, when the tanpura starts
+   or the tonic changes; a missing key uses the nearest existing key of its
+   tuning, shifted at most two semitones by playbackRate. A tonic change
+   crossfades over 1.5 s; a change of the raga's tuning over 3 s; both keep
+   looping. The synthesised tanpura is the fallback only if no recording
+   will load. Fine tuning (state.cents, -50..+50) is each source's detune.
+   Tabla plays any tala in RC.TALAS from one function per bol. On iPhone
+   the silent switch is turned off for the page by the media channel: an
+   audioSession of 'playback' and a silent looping <audio> element.
    ============================================================ */
 window.RC = window.RC || {};
 (function (RC) {
@@ -27,21 +29,34 @@ const Audio = (() => {
   const SYNTH_LEVEL = 0.16;
 
   /* ---------- the recorded tanpura ----------
-     Two 80-second loops at Sa = C♯ (Pa–Sa and Ma–Sa). Each loops through
-     its own gain, mostly dry with only a little reverb. The raga's drone
-     pattern picks the loop: Pa–Sa ragas and the Ni–Sa ragas take Pa–Sa,
-     Ma–Sa ragas take Ma–Sa. A change of pattern crossfades the two over
-     three seconds; both keep looping, so the drone never stops or restarts.
-     Tonics B to D♯ (two semitones either side of C♯) change the playback
-     rate; any other tonic, or a fault in the files, falls back to the
-     synthesised tanpura. */
-  const LOOPS = {
-    pa: 'assets/audio/tanpura-csharp-pa.m4a',
-    ma: 'assets/audio/tanpura-csharp-ma.m4a'
+     Files live at assets/audio/tanpura/<key>-<tuning>.m4a: 80-second loops
+     at the same loudness, each recorded at its key. TANPURA_FILES is the
+     manifest — one line to change when a file is added. A tonic loads only
+     the file it needs, on demand, when the tanpura starts or the tonic
+     changes: the nearest existing key of the same tuning, at most two
+     semitones away, shifted with playbackRate. A Ma–Sa raga whose key has
+     no "ma" file within two semitones plays that key's Pa–Sa recording.
+     The synthesised tanpura is the fallback only if no recording will load. */
+  const TANPURA_KEYS = ['c','cs','d','ds','e','f','fs','g','gs','a','as','b'];
+  const TANPURA_FILES = {
+    c:  { pa: true,  ma: false },
+    cs: { pa: true,  ma: true  },
+    d:  { pa: true,  ma: false },
+    ds: { pa: true,  ma: false },
+    e:  { pa: true,  ma: false },
+    f:  { pa: true,  ma: false },
+    fs: { pa: true,  ma: false },
+    g:  { pa: true,  ma: false },
+    gs: { pa: false, ma: false },
+    a:  { pa: true,  ma: false },
+    as: { pa: true,  ma: false },
+    b:  { pa: false, ma: false }
   };
-  const LOOP_LEVEL = 0.6;         // the loop's level into the drone bus
-  const LOOP_REVERB = 0.14;        // the recordings are mostly dry
-  const RT_TONICS = [11, 0, 1, 2, 3];     // B, C, C♯, D, D♯
+  const TANPURA_PATH = (k, t) => 'assets/audio/tanpura/' + TANPURA_KEYS[k] + '-' + t + '.m4a';
+  const LOOP_LEVEL = 0.6;          // the loop's level into the drone bus
+  const LOOP_REVERB = 0.14;         // the recordings are mostly dry
+  const TONIC_FADE = 1.5;            // crossfade when the tonic changes
+  const TUNING_FADE = 3;              // crossfade when the raga's tuning changes
   const SILENCE = 'data:audio/wav;base64,\n' +
     'UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICA' +
     'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
@@ -57,12 +72,14 @@ const Audio = (() => {
     'gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA' +
     'gICAgICAgICAgICAgICAgA==';
 
-  let loops = null;                // { pa: { src, gain }, ma: { src, gain } }
-  let loopsLoading = false, loopsReady = false, loopsFailed = false;
-  let loopA = null;                // the loop sounding now: 'pa' or 'ma'
-  let wantDrone = false;           // the drone should sound (or will, once loaded)
-  let synthOn = false;             // the synthesised tanpura is the one sounding
-  let droneLineOn = false;         // the raga panel's drone line says "recording"
+
+  const slots = {};                  // 'cs-pa' -> { id, key, tuning, buf, src, gain, loading, failed }
+  let active = null;                  // the slot that should sound
+  let wantDrone = false;              // the drone should sound (or will, once loaded)
+  let synthOn = false;               // the synthesised tanpura is the one sounding
+  let droneLineOn = false;            // the raga panel's drone line shows the recording
+  let loopsFailed = false;            // no recording would load at all
+  let lastTuning = null;              // the tuning of the last raga shown
   let unlockEl = null;
 
   function noiseBuf(seconds, decay){
@@ -139,117 +156,145 @@ const Audio = (() => {
     droneBus.connect(wet);
 
     unlock();
-    loadLoops();
+    if (state.cents == null) state.cents = 0;
     return ctx;
   }
 
+  function anyLoading(){
+    for (const k in slots) if (slots[k].loading) return true;
+    return false;
+  }
   /* the drone button shows that the tanpura is still loading */
   function droneBtnText(){
     const b = document.getElementById('droneBtn');
     if (!b) return;
-    b.classList.toggle('loading', loopsLoading);
-    b.setAttribute('aria-busy', loopsLoading ? 'true' : 'false');
-    const txt = loopsLoading ? 'Loading…' : (wantDrone ? 'On' : 'Off');
+    const loading = anyLoading();
+    b.classList.toggle('loading', loading);
+    b.setAttribute('aria-busy', loading ? 'true' : 'false');
+    const txt = loading ? 'Loading…' : (wantDrone ? 'On' : 'Off');
     if (b.lastChild && b.lastChild.nodeType === 3) b.lastChild.nodeValue = txt;
   }
 
-  function realTonic(){
-    return RT_TONICS.indexOf(state.tonic) >= 0;
-  }
-  /* the loop the raga's drone pattern asks for; Ni–Sa ragas take Pa–Sa */
-  function loopFor(){
+  function wantTuning(){
     const r = RAGAS[state.raga];
     return r && r.drone === 'M' ? 'ma' : 'pa';
   }
-  function setRates(){
-    if (!ctx || !loopsReady) return;
-    const rate = Math.pow(2, (state.tonic - 1) / 12);
-    for (const k of ['pa', 'ma']){
-      try { loops[k].src.playbackRate.setTargetAtTime(rate, ctx.currentTime, 0.04); } catch (e) {}
-    }
+  /* every recording that could play the present tonic, nearest first:
+     the same tuning within two semitones, then (for a Ma–Sa raga) the Pa–Sa */
+  function candidates(){
+    const tuning = wantTuning();
+    const out = [];
+    const push = t => {
+      for (let d = 0; d <= 2; d++){
+        for (const s of (d === 0 ? [0] : [-d, d])){
+          const k = ((state.tonic + s) % 12 + 12) % 12;
+          if (TANPURA_FILES[TANPURA_KEYS[k]][t]) out.push({ key: k, tuning: t, shift: s });
+        }
+      }
+    };
+    push(tuning);
+    if (tuning === 'ma') push('pa');
+    return out;
   }
-  function fadeLoop(k, level, sec){
-    const g = loops[k].gain.gain, t = ctx.currentTime;
+  /* the recorded key's distance from the tonic, in semitones (-6..5) */
+  function shiftTo(s){
+    let d = s.key - state.tonic;
+    d = ((d + 6) % 12 + 12) % 12 - 6;
+    return d;
+  }
+  function slotOf(k, tuning){
+    const id = TANPURA_KEYS[k] + '-' + tuning;
+    let s = slots[id];
+    if (!s) s = slots[id] = { id, key: k, tuning, buf: null, src: null, gain: null, loading: false, failed: false };
+    return s;
+  }
+  function loadSlot(s){
+    if (s.buf) return Promise.resolve(s);
+    if (s.loading) return s.promise;
+    if (s.failed || !ctx) return Promise.resolve(null);
+    s.loading = true;
+    droneBtnText();
+    s.promise = fetch(TANPURA_PATH(s.key, s.tuning))
+      .then(r => { if (!r.ok) throw new Error('tanpura ' + r.status); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+      .then(buf => {
+        s.loading = false;
+        s.buf = buf;
+        s.src = ctx.createBufferSource();
+        s.src.buffer = buf;
+        s.src.loop = true; s.src.loopStart = 0; s.src.loopEnd = buf.duration;
+        s.src.detune.value = state.cents || 0;
+        s.gain = ctx.createGain(); s.gain.gain.value = 0;
+        const send = ctx.createGain(); send.gain.value = LOOP_REVERB;
+        s.src.connect(s.gain); s.gain.connect(dryIn); s.gain.connect(send); send.connect(wet);
+        s.src.start(0);
+        droneBtnText();
+        return s;
+      })
+      .catch(() => { s.loading = false; s.failed = true; droneBtnText(); return null; });
+    return s.promise;
+  }
+  function fadeSlot(s, level, sec){
+    if (!s || !s.gain) return;
+    const g = s.gain.gain, t = ctx.currentTime;
     g.cancelScheduledValues(t);
     g.setValueAtTime(g.value, t);
     g.linearRampToValueAtTime(level, t + sec);
   }
-  function startLoops(sec){
-    if (!ctx || !loopsReady) return;
-    const kind = loopFor();
-    loopA = kind;
-    fadeLoop('pa', kind === 'pa' ? LOOP_LEVEL : 0, sec);
-    fadeLoop('ma', kind === 'ma' ? LOOP_LEVEL : 0, sec);
-    setRates();
+  function rateOf(s){ return Math.pow(2, -shiftTo(s) / 12); }
+  function useSlot(s, fade){
+    try { s.src.playbackRate.setTargetAtTime(rateOf(s), ctx.currentTime, 0.04); } catch (e) {}
+    if (active === s.id) return;
+    const prev = active ? slots[active] : null;
+    active = s.id;
+    if (prev && prev !== s) fadeSlot(prev, 0, fade);
+    fadeSlot(s, LOOP_LEVEL, fade);
+    droneLineOn = true;
+    updateDroneLine();
   }
-  function stopLoops(sec){
-    if (!ctx || !loopsReady) return;
-    fadeLoop('pa', 0, sec);
-    fadeLoop('ma', 0, sec);
-    loopA = null;
-  }
-  function crossfadeLoops(sec){
-    if (!ctx || !loopsReady) return;
-    const kind = loopFor();
-    if (loopA === kind) return;
-    loopA = kind;
-    fadeLoop('pa', kind === 'pa' ? LOOP_LEVEL : 0, sec);
-    fadeLoop('ma', kind === 'ma' ? LOOP_LEVEL : 0, sec);
-  }
-
-  function loadLoops(){
-    if (loopsLoading || loopsReady || loopsFailed || !ctx) return;
-    loopsLoading = true;
-    droneBtnText();
-    const names = ['pa', 'ma'];
-    let left = names.length;
-    const done = (name, buf) => {
-      if (ctx && buf){
-        try {
-          const src = ctx.createBufferSource();
-          src.buffer = buf;
-          src.loop = true; src.loopStart = 0; src.loopEnd = buf.duration;
-          const g = ctx.createGain(); g.gain.value = 0;
-          const send = ctx.createGain(); send.gain.value = LOOP_REVERB;
-          src.connect(g); g.connect(dryIn); g.connect(send); send.connect(wet);
-          loops = loops || {};
-          loops[name] = { src, gain: g };
-          src.start(0);
-        } catch (e) { loops = null; }
-      }
-      if (--left) return;
-      loopsLoading = false;
-      loopsReady = !!(loops && loops.pa && loops.ma);
-      loopsFailed = !loopsReady;
-      if (!loopsReady){
-        for (const k in (loops || {})){ try { loops[k].src.stop(); } catch (e) {} }
-        loops = null;
-      }
-      droneBtnText();
-      if (loopsReady){
-        droneLineOn = true;
-        updateDroneLine();
-        if (wantDrone){ if (realTonic()) startLoops(2); else startSynth(); }
-      } else if (wantDrone){
-        startSynth();
-      }
+  /* the recording for the present tonic: load it on demand, trying each
+     candidate in turn; if none will load, fall back to the synthesis */
+  let targetGen = 0;
+  function makeTarget(fade){
+    if (!ctx || !wantDrone) return;
+    const gen = ++targetGen;
+    const list = candidates();
+    let i = 0;
+    const next = () => {
+      if (gen !== targetGen || !ctx || !wantDrone) return;
+      if (loopsFailed || i >= list.length){ synthFallback(fade); return; }
+      const c = list[i++];
+      const s = slotOf(c.key, c.tuning);
+      if (s.failed){ next(); return; }
+      if (s.buf){ useSlot(s, fade); return; }
+      loadSlot(s).then(ok => {
+        if (gen !== targetGen) return;
+        if (!ok){ next(); return; }
+        useSlot(s, fade);
+      });
     };
-    for (const name of names){
-      fetch(LOOPS[name])
-        .then(r => { if (!r.ok) throw new Error('tanpura ' + r.status); return r.arrayBuffer(); })
-        .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
-        .then(buf => { done(name, buf); }, () => { done(name, null); });
+    next();
+  }
+  function synthFallback(fade){
+    loopsFailed = true;
+    if (active){ fadeSlot(slots[active], 0, fade); active = null; }
+    if (wantDrone) startSynth();
+  }
+  function setRates(){
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    for (const k in slots){
+      const s = slots[k];
+      if (s.src) try { s.src.playbackRate.setTargetAtTime(rateOf(s), t, 0.04); } catch (e) {}
     }
   }
 
-  /* the raga panel's drone line: while the recordings play, say which */
+  /* the raga panel's drone line: the tuning actually playing, nothing more */
   function updateDroneLine(){
     if (!droneLineOn) return;
     const el = document.getElementById('metaDrone');
-    if (!el) return;
-    const r = RAGAS[state.raga];
-    if (!r) return;
-    const want = r.drone === 'M' ? 'Ma–Sa' : 'Pa–Sa';
+    if (!el || !active) return;
+    const want = slots[active].tuning === 'ma' ? 'Ma–Sa' : 'Pa–Sa';
     if (el.textContent !== want) el.textContent = want;
   }
   function watchDroneLine(){
@@ -269,6 +314,21 @@ const Audio = (() => {
   function freqOf(semi, extraOct){
     const f = 440 * Math.pow(2, (state.tonic + semi + (extraOct || 0) * 12 - 9) / 12);
     return f;
+  }
+
+  /* fine tuning: state.cents (-50..+50), every source's detune in cents */
+  function setCents(n){
+    n = Math.max(-50, Math.min(50, Math.round(+n || 0)));
+    state.cents = n;
+    if (ctx){
+      const t = ctx.currentTime;
+      for (const k in slots){
+        const s = slots[k];
+        if (s.src) try { s.src.detune.setTargetAtTime(n, t, 0.03); } catch (e) {}
+      }
+    }
+    if (RC.app && RC.app.save) RC.app.save();
+    return n;
   }
 
   /* ---------- tanpura (the synthesised fallback) ---------- */
@@ -296,6 +356,7 @@ const Audio = (() => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = 'sine';
+      o.detune.value = state.cents || 0;
       const detune = 1 + (i === 1 ? 0.0009 : i === 2 ? -0.0012 : 0) + (Math.random() - 0.5) * 0.0006;
       o.frequency.setValueAtTime(freq * mult * detune, t0);
       g.gain.setValueAtTime(0, t0);
@@ -389,32 +450,27 @@ const Audio = (() => {
     if (!ctx) return rp;
     return rp.then(() => {
       if (!ctx || !wantDrone) return;
-      if (loopsLoading){ droneBtnText(); return; }
-      if (loopsReady && realTonic()) startLoops(2);
-      else if (loopsReady || loopsFailed) startSynth();
-      else droneBtnText();
+      lastTuning = wantTuning();
+      makeTarget(2);                 // fade in over two seconds
     });
   }
 
   function stopDrone(){
     wantDrone = false;
     if (!ctx) return;
-    stopLoops(1.5);
+    targetGen++;
+    if (active){ fadeSlot(slots[active], 0, 1.5); active = null; }
     if (synthOn) stopSynth(1.5);
     droneBtnText();
   }
 
   function retuneDrone(){
     if (!ctx || !wantDrone) return;
-    if (loopsReady && realTonic()){
-      if (synthOn){ stopSynth(1.5); startLoops(2); }
-      else if (loopA === null) startLoops(2);
-      else { crossfadeLoops(3); setRates(); }
-      return;
-    }
-    if (loopsReady) stopLoops(1.5);
-    if (synthOn) duckSynth();
-    else startSynth();
+    const tun = wantTuning();
+    const fade = tun === lastTuning ? TONIC_FADE : TUNING_FADE;
+    lastTuning = tun;
+    if (loopsFailed){ if (synthOn) duckSynth(); else startSynth(); return; }
+    makeTarget(fade);
   }
 
   function setVolume(v){
@@ -442,6 +498,7 @@ const Audio = (() => {
     }
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    src.detune.value = state.cents || 0;
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = freq * 7;
     const g = ctx.createGain();
@@ -470,6 +527,7 @@ const Audio = (() => {
     lp.type = 'lowpass'; lp.frequency.value = freq * 3.4; lp.Q.value = 0.6;
 
     o.type = 'sine'; o2.type = 'triangle';
+    o.detune.value = state.cents || 0; o2.detune.value = state.cents || 0;
     const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = 5.1;
     const vibG = ctx.createGain(); vibG.gain.value = freq * 0.006;
     vib.connect(vibG); vibG.connect(o.frequency); vibG.connect(o2.frequency);
@@ -524,16 +582,37 @@ const Audio = (() => {
     return times;
   }
 
-  /* ---------- tabla ---------- */
+  /* a run of swaras (semis from Sa) on the pakad voice, for the alankars;
+     returns [{ t, semi }] as playPakad does */
+  function playSemis(semis, beatLen){
+    init(); resume();
+    if (!ctx) return [];
+    const bl = beatLen || 0.46;
+    let t = ctx.currentTime + 0.12;
+    const times = [];
+    semis.forEach(semi => {
+      const f = freqOf(semi);
+      fluteNote(f, t, bl * 0.94, null);
+      times.push({ t, semi });
+      t += bl;
+    });
+    return times;
+  }
+
+  /* ---------- tabla ----------
+     Every bol is one function in BOL, so a recorded sample can replace it
+     in one line. In a khali division the bayan is not played. */
   function dayan(when, freqScale){
     const f = freqOf(0) * 2 * (freqScale || 1);
     const o = ctx.createOscillator(); o.type = 'sine';
+    o.detune.value = state.cents || 0;
     o.frequency.setValueAtTime(f * 1.004, when);
     const g = ctx.createGain();
     g.gain.setValueAtTime(0, when);
     g.gain.linearRampToValueAtTime(0.20, when + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0008, when + 0.36);
     const o2 = ctx.createOscillator(); o2.type = 'sine';
+    o2.detune.value = state.cents || 0;
     o2.frequency.setValueAtTime(f * 2.02, when);
     const g2 = ctx.createGain();
     g2.gain.setValueAtTime(0.06, when);
@@ -551,6 +630,7 @@ const Audio = (() => {
   }
   function bayan(when, open){
     const o = ctx.createOscillator(); o.type = 'sine';
+    o.detune.value = state.cents || 0;
     const start = freqOf(0) * 0.42;
     o.frequency.setValueAtTime(start * (open ? 1.25 : 1), when);
     o.frequency.exponentialRampToValueAtTime(start * 0.62, when + (open ? 0.26 : 0.14));
@@ -561,32 +641,69 @@ const Audio = (() => {
     o.connect(g); g.connect(dryIn); g.connect(wet);
     o.start(when); o.stop(when + 0.6);
   }
-  /* teentaal 16:  Dha Dhin Dhin Dha | Dha Dhin Dhin Dha | Dha Tin Tin Ta | Ta Dhin Dhin Dha */
-  const THEKA = [
-    ['dha'],['dhin'],['dhin'],['dha'],
-    ['dha'],['dhin'],['dhin'],['dha'],
-    ['dha'],['tin'],['tin'],['ta'],
-    ['ta'],['dhin'],['dhin'],['dha']
-  ];
-  function stroke(name, when){
-    if (name === 'dha'){ bayan(when, true); dayan(when, 1); }
-    else if (name === 'dhin'){ bayan(when, false); dayan(when, 1); }
-    else if (name === 'tin'){ dayan(when, 1.5); }
-    else if (name === 'ta'){ dayan(when, 1.5); }
-    else { dayan(when, 1); }
+
+  /* one function per bol: w = when, k = khali (no bayan), s = a beat in seconds */
+  const BOL = {
+    dha (w, k){ if (!k) bayan(w, true); dayan(w, 1); },
+    dhin(w, k){ if (!k) bayan(w, false); dayan(w, 1); },
+    dhi (w, k){ if (!k) bayan(w, true); dayan(w, 1.06); },
+    tin (w){ dayan(w, 1.5); },
+    ta  (w){ dayan(w, 1.5); },
+    tu  (w){ dayan(w, 1.45); },
+    na  (w){ dayan(w, 1.28); },
+    ti  (w){ dayan(w, 1.5); },
+    ra  (w){ dayan(w, 1.62); },
+    ki  (w){ dayan(w, 1.55); },
+    ge  (w, k){ if (!k) bayan(w, true); },
+    ka  (w, k){ if (!k) bayan(w, false); },
+    kat (w, k){ if (!k) bayan(w, false); dayan(w + 0.012, 1.45); },
+    dhage   (w, k, s){ BOL.dha(w, k); BOL.ge(w + s * 0.5, k); },
+    tirakita(w, k, s){ BOL.ti(w); BOL.ra(w + s * 0.25); BOL.ki(w + s * 0.5); BOL.ta(w + s * 0.75); }
+  };
+
+  let talaKey = (state.tala && RC.TALAS && RC.TALAS[state.tala]) ? state.tala : 'teentaal';
+  const talaMaps = {};
+  function tala(){ return (RC.TALAS && RC.TALAS[talaKey]) || RC.TALAS.teentaal; }
+  function mapOf(T){
+    if (talaMaps[talaKey]) return talaMaps[talaKey];
+    const m = [];
+    let start = 0;
+    T.vibhag.forEach((size, i) => {
+      const k = T.khali.indexOf(start + 1) >= 0;
+      for (let b = start; b < start + size; b++) m[b] = { vibhag: i, khali: k };
+      start += size;
+    });
+    return (talaMaps[talaKey] = m);
+  }
+  function setTala(key){
+    if (!RC.TALAS || !RC.TALAS[key]) return false;
+    talaKey = key;
+    state.tala = key;
+    beat = 0;
+    beatLoop._next = 0;
+    if (RC.app && RC.app.buildBeats) RC.app.buildBeats();
+    if (RC.app && RC.app.save) RC.app.save();
+    return true;
   }
 
   function beatLoop(){
     if (!ctx || !tablaOn) return;
     const spb = 60 / tempo;
     const now = ctx.currentTime;
+    const T = tala(), M = mapOf(T);
     if (!beatLoop._next || beatLoop._next < now) beatLoop._next = now + 0.06;
     while (beatLoop._next < now + 0.25){
       const b = beat;
-      stroke(THEKA[b][0], beatLoop._next);
-      const cb = b, at = beatLoop._next;
-      setTimeout(() => onBeat(cb), Math.max(0, (at - ctx.currentTime) * 1000));
-      beat = (beat + 1) % 16;
+      const d = T.bols[b];
+      const k = M[b] ? M[b].khali : false;
+      if (d){
+        const fn = BOL[d.en.toLowerCase()];
+        if (fn) fn(beatLoop._next, k, spb);
+      }
+      const ev = { beat: b, sam: b === T.sam - 1, khali: k, vibhag: M[b] ? M[b].vibhag : 0 };
+      const at = beatLoop._next;
+      setTimeout(() => onBeat(ev), Math.max(0, (at - ctx.currentTime) * 1000));
+      beat = (beat + 1) % T.beats;
       beatLoop._next += spb;
     }
     tablaTimer = setTimeout(beatLoop, 90);
@@ -619,13 +736,19 @@ const Audio = (() => {
   watchDroneLine();
 
   return { init, resume, startDrone, stopDrone, retuneDrone, setVolume,
-           playKey, playPakad, startTabla, stopTabla, setTempo, suspend, wake,
+           playKey, playPakad, playSemis, startTabla, stopTabla, setTempo, suspend, wake,
+           setCents, setTala,
+           get tala(){ return talaKey; },
            get ctx(){ return ctx; }, freqOf,
-           get tanpura(){ return { loading: loopsLoading, ready: loopsReady, failed: loopsFailed,
-                                   loop: loopA, want: wantDrone, synth: synthOn,
-                                   unlock: !!unlockEl, level: LOOP_LEVEL }; },
-           get loops(){ return loops; } };
+           get tanpura(){ return { active: active, want: wantDrone, synth: synthOn,
+                                   failed: loopsFailed, loading: anyLoading(),
+                                   unlock: !!unlockEl, level: LOOP_LEVEL,
+                                   tuning: active ? slots[active].tuning : null,
+                                   candidates: candidates().map(c => TANPURA_KEYS[c.key] + '-' + c.tuning) }; },
+           get slots(){ return slots; } };
 })();
 
 RC.Audio = Audio;
+RC.setCents = Audio.setCents;
+RC.setTala = Audio.setTala;
 })(window.RC);

@@ -234,6 +234,66 @@ const PRAHAR_RAGAS = {
 };
 const PRAHAR_NAME = ['Dawn','Morning','Midday','Afternoon','Evening','Night','Late night','Before dawn'];
 
+/* ---------------- talas ----------------
+   Checked against Wikipedia (Teental, Ektal, Jhaptal, Rupak Tala, Keherwa),
+   TablaFocus, Tanpura.online and RāgāKit; sources are named in HANDOFF.md.
+   bols: one entry per beat (composite bols such as DhaGe and TiRaKiTa fill
+   their one beat with several strokes). sam: the first beat (1). khali: the
+   beats where a division is open (the bayan is not played). */
+const TALAS = {
+  teentaal: {
+    en:'Teentaal', dev:'तीनताल', beats:16, vibhag:[4,4,4,4], sam:1, khali:[9],
+    bols:[
+      { en:'Dha',  dev:'धा' }, { en:'Dhin', dev:'धिं' }, { en:'Dhin', dev:'धिं' }, { en:'Dha',  dev:'धा' },
+      { en:'Dha',  dev:'धा' }, { en:'Dhin', dev:'धिं' }, { en:'Dhin', dev:'धिं' }, { en:'Dha',  dev:'धा' },
+      { en:'Dha',  dev:'धा' }, { en:'Tin',  dev:'तिं' }, { en:'Tin',  dev:'तिं' }, { en:'Ta',   dev:'ता' },
+      { en:'Ta',   dev:'ता' }, { en:'Dhin', dev:'धिं' }, { en:'Dhin', dev:'धिं' }, { en:'Dha',  dev:'धा' }
+    ]
+  },
+  ektaal: {
+    en:'Ektaal', dev:'एकताल', beats:12, vibhag:[2,2,2,2,2,2], sam:1, khali:[3,7],
+    bols:[
+      { en:'Dhin', dev:'धिं' }, { en:'Dhin', dev:'धिं' },
+      { en:'DhaGe', dev:'धागे' }, { en:'TiRaKiTa', dev:'तिरकित' },
+      { en:'Tu', dev:'तु' }, { en:'Na', dev:'ना' },
+      { en:'Kat', dev:'कत' }, { en:'Ta', dev:'ता' },
+      { en:'DhaGe', dev:'धागे' }, { en:'TiRaKiTa', dev:'तिरकित' },
+      { en:'Dhi', dev:'धी' }, { en:'Na', dev:'ना' }
+    ]
+  },
+  jhaptaal: {
+    en:'Jhaptaal', dev:'झपताल', beats:10, vibhag:[2,3,2,3], sam:1, khali:[6],
+    bols:[
+      { en:'Dhi', dev:'धी' }, { en:'Na', dev:'ना' },
+      { en:'Dhi', dev:'धी' }, { en:'Dhi', dev:'धी' }, { en:'Na', dev:'ना' },
+      { en:'Tin', dev:'तिं' }, { en:'Na', dev:'ना' },
+      { en:'Dhi', dev:'धी' }, { en:'Dhi', dev:'धी' }, { en:'Na', dev:'ना' }
+    ]
+  },
+  rupak: {
+    en:'Rupak', dev:'रूपक', beats:7, vibhag:[3,2,2], sam:1, khali:[1],
+    bols:[
+      { en:'Tin', dev:'तिं' }, { en:'Tin', dev:'तिं' }, { en:'Na', dev:'ना' },
+      { en:'Dhin', dev:'धिं' }, { en:'Na', dev:'ना' },
+      { en:'Dhin', dev:'धिं' }, { en:'Na', dev:'ना' }
+    ]
+  },
+  keherwa: {
+    en:'Keherwa', dev:'कहरवा', beats:8, vibhag:[4,4], sam:1, khali:[5],
+    bols:[
+      { en:'Dha', dev:'धा' }, { en:'Ge', dev:'गे' }, { en:'Na', dev:'ना' }, { en:'Ti', dev:'ति' },
+      { en:'Na', dev:'ना' }, { en:'Ka', dev:'का' }, { en:'Dhi', dev:'धी' }, { en:'Na', dev:'ना' }
+    ]
+  },
+  dadra: {
+    en:'Dadra', dev:'दादरा', beats:6, vibhag:[3,3], sam:1, khali:[4],
+    bols:[
+      { en:'Dha', dev:'धा' }, { en:'Dhin', dev:'धिं' }, { en:'Na', dev:'ना' },
+      { en:'Dha', dev:'धा' }, { en:'Tin', dev:'तिं' }, { en:'Na', dev:'ना' }
+    ]
+  }
+};
+
 /* ---------------- cities ---------------- */
 const CITIES = [
   { name:'New York', lat: 40.71, lon:  -74.01, tz:'America/New_York' },
@@ -400,6 +460,8 @@ function chromeAt(fraction){
 const state = {
   lat: 40.71, lon: -74.01, place: 'New York', custom: false, tz: 'America/New_York',
   tonic: 1,                 // semitones above C  → C#
+  cents: 0,                  // fine tuning, -50..+50 cents
+  tala: 'teentaal',          // the tabla's tala
   volume: 0.7,
   scrub: null,              // Date when travelling; null = live
   frac: 0,
@@ -432,6 +494,7 @@ RC.RIM = RIM;
 RC.PRAHAR_RAGAS = PRAHAR_RAGAS;
 RC.PRAHAR_NAME = PRAHAR_NAME;
 RC.CITIES = CITIES;
+RC.TALAS = TALAS;
 RC.MUHURTAS = MUHURTAS;
 RC.PALETTES = PALETTES;
 RC.CHROME = CHROME;

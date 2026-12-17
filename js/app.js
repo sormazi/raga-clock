@@ -75,10 +75,26 @@ function buildKeys(){
       '<span class="n eng">' + markWrap(d, d.en) + '</span></button>';
   }).join('');
   $$('.key', box).forEach(k => {
-    k.addEventListener('click', () => {
-      Audio.playKey(+k.dataset.semi);
-      flashKey(+k.dataset.semi);
-    });
+    k.addEventListener('click', () => playSemi(+k.dataset.semi));
+  });
+}
+function playSemi(semi){
+  Audio.playKey(semi);
+  flashKey(semi);
+}
+/* the computer keyboard: A S D F G H J K are Sa to upper Sa (natural notes),
+   W E T Y U are komal Re, komal Ga, tivra Ma, komal Dha and komal Ni */
+const PLAY_KEYS = { a:0, s:2, d:4, f:5, g:7, h:9, j:11, k:24, w:1, e:3, t:6, y:8, u:10 };   // k = upper Sa, as the key's data-semi
+function bindKeyboard(){
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = e.target;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' ||
+               el.isContentEditable)) return;
+    if (e.key.length !== 1) return;
+    const semi = PLAY_KEYS[e.key.toLowerCase()];
+    if (semi === undefined) return;
+    playSemi(semi);
   });
 }
 function flashKey(semi){
@@ -158,6 +174,29 @@ function praharTagText(){
 const ROMAN = ['I','II','III','IV','V','VI','VII','VIII'];
 const roman = n => ROMAN[clamp(n, 1, 8) - 1];
 
+/* ---------------- deep links ----------------
+   A hash of a raga's key (plain ASCII, e.g. #yaman) pins that raga on load
+   and when the hash changes; pinning a raga writes its hash back. */
+function ragaFromHash(){
+  const h = (location.hash || '').replace(/^#/, '');
+  return /^[a-z_]+$/.test(h) && RAGAS[h] ? h : null;
+}
+function setPinned(key){
+  state.pinned = key || null;
+  seasonShown = null;
+  const h = key ? '#' + key : '';
+  if (location.hash !== h){
+    if (key) location.hash = key;
+    else { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+  }
+  lastText = '';
+}
+function applyHash(initial){
+  const key = ragaFromHash();
+  if (key){ if (state.pinned !== key) setPinned(key); return; }
+  if (!initial && state.pinned) setPinned(null);
+}
+
 /* ---------------- season ---------------- */
 let seasonShown = null;
 function updateSeason(d){
@@ -177,17 +216,35 @@ function updateSeason(d){
 function toggleSeason(){
   const s = RC.seasonAt(state.scrub || RC.placeNow(new Date()));
   if (!s) return;
-  state.pinned = state.pinned === s.key ? null : s.key;
-  seasonShown = null;
+  setPinned(state.pinned === s.key ? null : s.key);
   updateSeason(state.scrub || RC.placeNow(new Date()));
   lastText = '';
 }
 
 /* ---------------- the frame ---------------- */
 let raf = null, lastText = '', lastDayKey = '';
+/* if the page averages under 40 frames a second for three seconds, the scene
+   is asked for its low quality (the designer implements RC3D.setQuality) */
+let fpsAcc = 0, fpsFrames = 0, fpsLow = false, fpsT = 0;
+function watchFps(t){
+  if (fpsLow) return;
+  const dt = t - fpsT;
+  fpsT = t;
+  if (dt <= 0 || dt > 300) return;
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc < 3000) return;
+  const fps = fpsFrames * 1000 / fpsAcc;
+  fpsAcc = 0; fpsFrames = 0;
+  if (fps < 40){
+    fpsLow = true;
+    if (window.RC3D && typeof window.RC3D.setQuality === 'function') window.RC3D.setQuality('low');
+    console.log('Raga Clock: ' + fps.toFixed(1) + ' fps — quality set to low');
+  }
+}
 function frame(){
   if (document.hidden){ raf = null; return; }
   const t = performance.now();
+  watchFps(t);
 
   const live = RC.placeNow(new Date());
   const now = state.scrub === null ? live : state.scrub;
@@ -280,7 +337,7 @@ function scrubToFrac(f){
   faceFrac = f;                                 // not one frame behind the pointer
   const cyc = dayCycle();
   state.scrub = new Date(cyc.start.getTime() + f * (cyc.end - cyc.start));
-  state.pinned = null;
+  if (state.pinned) setPinned(null);
   lastText = '';
   lastRaga = null;
 }
@@ -295,7 +352,7 @@ function scrubToHour(h){
 }
 function returnNow(){
   state.scrub = null;
-  state.pinned = null;
+  if (state.pinned) setPinned(null); else state.pinned = null;
   state.preview = null;
   lastText = '';
   lastRaga = null;
@@ -463,9 +520,13 @@ function setTabla(on){
   if (!state.started) return;
   if (on) Audio.startTabla(beatHit); else Audio.stopTabla();
 }
-function beatHit(b){
+function beatHit(ev){
+  const b = (ev && typeof ev === 'object') ? ev.beat : ev;
+  const T = (RC.TALAS && RC.TALAS[state.tala]) || (RC.TALAS && RC.TALAS.teentaal);
   $$('#beats .beat').forEach((el, i) => el.classList.toggle('hit', i === b));
-  const label = b === 0 ? 'Sam' : b === 8 ? 'Khali' : pad2(b + 1);
+  let label = pad2(b + 1);
+  if (b === 0) label = 'Sam';
+  else if (T && T.khali.indexOf(b + 1) >= 0) label = 'Khali';
   $('#beatVal').textContent = label;
 }
 
@@ -484,7 +545,8 @@ function save(){
   try {
     localStorage.setItem('ragaClock', JSON.stringify({
       lat: state.lat, lon: state.lon, place: state.place, custom: state.custom, tz: state.tz,
-      tonic: state.tonic, volume: state.volume, painted2: state.painted
+      tonic: state.tonic, cents: state.cents, tala: state.tala,
+      volume: state.volume, painted2: state.painted
     }));
   } catch (e) {}
 }
@@ -500,6 +562,8 @@ function load(){
       state.tz = o.tz || null;
     }
     if (typeof o.tonic === 'number') state.tonic = o.tonic;
+    if (typeof o.cents === 'number') state.cents = clamp(o.cents, -50, 50);
+    if (typeof o.tala === 'string' && RC.TALAS && RC.TALAS[o.tala]) state.tala = o.tala;
     if (typeof o.volume === 'number') state.volume = o.volume;
     if (typeof o.painted2 === 'boolean') state.painted = o.painted2;   // the new scene starts with the brush off
   } catch (e) {}
@@ -862,23 +926,32 @@ function initTempo(){
 }
 function buildBeats(){
   const box = $('#beats');
-  box.innerHTML = Array.from({ length: 16 }, (_, i) =>
-    '<span class="beat' + (i === 0 ? ' sam' : i === 8 ? ' khali' : '') + '"></span>').join('');
+  const T = (RC.TALAS && RC.TALAS[state.tala]) || (RC.TALAS && RC.TALAS.teentaal) ||
+            { beats: 16, sam: 1, khali: [9], en: 'Teentaal' };
+  box.innerHTML = Array.from({ length: T.beats }, (_, i) =>
+    '<span class="beat' + (i === T.sam - 1 ? ' sam' : '') + (T.khali.indexOf(i + 1) >= 0 ? ' khali' : '') +
+    '"></span>').join('');
+  const lbl = $('#beatsCtl .lbl');
+  if (lbl) lbl.textContent = T.en;
 }
 
 /* ---------------- boot ---------------- */
 function boot(){
   load();
+  if (Audio.setTala && RC.TALAS && RC.TALAS[state.tala]) Audio.setTala(state.tala);
+  if (Audio.setCents) Audio.setCents(state.cents);
   RC.Chakra.build(svg);
   buildKeys();
   buildBeats();
   buildPlaces();
   applyPlace();
   initTonic(); initVolume(); initTempo();
-  bindSheets(); bindScrub(); bindRim(); bindParallax();
+  bindSheets(); bindScrub(); bindRim(); bindParallax(); bindKeyboard();
   initMoves(); bindMore(); placeLayout();
   if (WIDE_MQ.addEventListener){ WIDE_MQ.addEventListener('change', placeLayout); DESK_MQ.addEventListener('change', placeLayout); }
   setPainted(state.painted);
+  applyHash(true);
+  window.addEventListener('hashchange', () => applyHash(false), { passive: true });
 
   $('#beginBtn').addEventListener('click', () => {
     $('#overlay').classList.add('gone');
@@ -962,7 +1035,7 @@ function boot(){
   raf = requestAnimationFrame(frame);
 }
 
-RC.app = { presentRaga, applyPalette };
+RC.app = { presentRaga, applyPalette, buildBeats, flashKey, save };
 RC.showShrineCard = () => openSheet('shrineSheet');
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
