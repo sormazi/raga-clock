@@ -1328,7 +1328,7 @@ function boot(){
     Audio.setVolume(state.volume);
     if (Settings.get('tanpuraOn')) Audio.startDrone();
     if (Settings.get('tablaOn')) Audio.startTabla(beatHit);
-    if (!demoSeen()) startDemo();
+    // the day of ragas no longer starts on the first visit; RC.demo.start() still plays it
   });
 
   /* some browsers keep the context suspended until a gesture; any touch wakes it */
