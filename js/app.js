@@ -155,8 +155,143 @@ function presentRaga(key){
   $('#metaDrone').textContent = droneLabel(r);
   markKeysForRaga(r);
   presentListen(key);
+  if ($('#listenHalo') && $('#listenHalo').dataset.raga !== key) hideHalo();
   fitNave();
   lastRaga = key;
+}
+
+/* ---------------- the pakad, and what follows it ----------------
+   Sing the shown raga's pakad, lighting the keys; returns the seconds until it
+   has finished. With `halo`, the listening card rises beside Saraswati then. */
+let haloTimer = 0;
+function singPakad(halo){
+  const times = Audio.playPakad();
+  if (!times.length) return 0;
+  times.forEach(ev => {
+    const delay = Math.max(0, (ev.t - Audio.ctx.currentTime) * 1000);
+    setTimeout(() => flashKey(ev.semi), delay);
+  });
+  const left = times[times.length - 1].t - Audio.ctx.currentTime + Audio.layaStep() + 0.5;
+  clearTimeout(haloTimer);
+  const sung = state.raga;
+  if (halo) haloTimer = setTimeout(() => { if (state.raga === sung) showHalo(); }, left * 1000 + 500);
+  return left;
+}
+
+/* the halo: placed in the open sky between the clock and Saraswati's head,
+   above her raised hand; where there is no room it is not shown, and the
+   raga panel's own card stands in */
+function placeHalo(){
+  const h = $('#listenHalo'), wrap = $('#chakraWrap');
+  const idol = window.RC3D && window.RC3D.idolScreen ? window.RC3D.idolScreen() : null;
+  if (!DESK_MQ.matches || !idol || !wrap) return false;
+  const span = idol.y - idol.top;                       // crown to the middle of her figure
+  const right = idol.x - span * 0.25 - 14;              // clear of her face and crown
+  const top = Math.max(78, idol.top - span * 0.2);
+  /* the clock is a circle: beside its upper right quarter there is more sky than
+     its square box suggests, so the card may sit over the box's corner */
+  const c = wrap.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2;
+  const r = Math.min(c.width, c.height) / 2;
+  const edgeAt = y => (y >= cy ? cx + r : cx + Math.sqrt(Math.max(0, r * r - (y - cy) * (y - cy))));
+  let w = 232, left = 0, hgt = 0;
+  for (; w >= 150; w -= 6){
+    hgt = w * 9 / 16 + 118;                             // picture, name, Spotify, padding
+    left = Math.max(c.left, edgeAt(top + hgt) + 12);
+    if (right - left >= w) break;
+  }
+  if (w < 150 || top + hgt > idol.y + span * 0.15) return false;
+  h.style.width = w + 'px';
+  h.style.left = Math.round(left + (right - left - w) / 2) + 'px';
+  h.style.top = Math.round(top) + 'px';
+  return true;
+}
+function showHalo(){
+  const key = state.raga, L = RC.LISTEN && RC.LISTEN[key], h = $('#listenHalo');
+  if (!L || demo.on) return;
+  $('#lhThumb').src = 'assets/listen/' + L.yt + '.jpg';
+  $('#lhArtist').textContent = L.artist;
+  $('#lhForm').textContent = RAGAS[key].en + ' · ' + L.form;
+  $('#lhSp').href = 'https://open.spotify.com/track/' + L.spotify;
+  $('#lhSp').title = L.spotifyArtist + ' on Spotify';
+  h.dataset.raga = key;
+  if (!placeHalo()){ document.body.classList.add('halo-in-panel'); return; }
+  document.body.classList.remove('halo-in-panel');
+  h.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => h.classList.add('shown')));
+}
+function hideHalo(){
+  const h = $('#listenHalo');
+  if (!h || h.hidden) return;
+  h.classList.remove('shown');
+  setTimeout(() => { if (!h.classList.contains('shown')) h.hidden = true; }, 700);
+}
+function bindHalo(){
+  RC.halo = { show: showHalo, hide: hideHalo };
+  $('#lhClose').addEventListener('click', hideHalo);
+  $('#lhVideo').addEventListener('click', openListen);
+  window.addEventListener('resize', () => { if (!$('#listenHalo').hidden && !placeHalo()) hideHalo(); });
+}
+
+/* ---------------- the first visit: a day of ragas ----------------
+   The first time someone begins, the clock turns once round the day from the
+   present hour, stopping at each raga in turn to sing its pakad, the tanpura
+   retuning under it: a demonstration and a short concert. Any touch on the
+   clock, the keys, the console or the raga panel, a key press, or Skip ends
+   it; then the clock returns to now and sings the hour's raga. */
+const DEMO_KEY = 'ragaClock.dayOfRagas.v1';
+const DEMO_SPEED = 0.034;          // turns of the face a second, between ragas
+const demo = { on: false, raf: 0, timer: 0, f0: 0, travel: 0 };
+function demoSeen(){ try { return localStorage.getItem(DEMO_KEY) === '1'; } catch (e) { return true; } }
+function startDemo(){
+  if (demo.on) return;
+  demo.on = true;
+  hideHalo();
+  document.body.classList.add('demo');
+  $('#demoPill').hidden = false;
+  returnNow();
+  demo.f0 = faceFrac;               // the present hour, wherever the visitor is
+  demo.travel = 0;
+  demo.timer = setTimeout(demoSing, 900);
+}
+function demoSing(){
+  if (!demo.on) return;
+  const left = singPakad(false);
+  demo.timer = setTimeout(demoGlide, (left + 0.6) * 1000);
+}
+function demoGlide(){
+  if (!demo.on) return;
+  const from = state.raga;
+  let last = performance.now();
+  const step = t => {
+    if (!demo.on) return;
+    demo.travel += Math.min(0.1, (t - last) / 1000) * DEMO_SPEED;
+    last = t;
+    if (demo.travel >= 1){ endDemo(true); return; }
+    scrubToFrac(demo.f0 + demo.travel);
+    if (state.raga && state.raga !== from){ demo.timer = setTimeout(demoSing, 650); return; }
+    demo.raf = requestAnimationFrame(step);
+  };
+  demo.raf = requestAnimationFrame(step);
+}
+function endDemo(completed, sing){
+  if (!demo.on) return;
+  demo.on = false;
+  cancelAnimationFrame(demo.raf); clearTimeout(demo.timer);
+  document.body.classList.remove('demo');
+  $('#demoPill').hidden = true;
+  try { localStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
+  returnNow();
+  /* back at the present hour, its raga is sung once more and the halo follows */
+  if (completed || sing) setTimeout(() => { if (!demo.on) singPakad(true); }, 1400);
+}
+function bindDemo(){
+  RC.demo = { start: startDemo, end: endDemo, get on(){ return demo.on; } };
+  $('#demoPill').addEventListener('click', () => endDemo(false, true));
+  ['#chakraWrap', '.keys', '#soundConsole', '#ragaPanel'].forEach(sel => {
+    const n = $(sel);
+    if (n) n.addEventListener('pointerdown', () => { if (demo.on) endDemo(false); }, true);
+  });
+  document.addEventListener('keydown', e => { if (demo.on && e.key !== 'Shift') endDemo(false); });
 }
 
 /* ---------------- listening: one performance of the raga ----------------
@@ -779,6 +914,8 @@ function bindSheets(){
   if (placeLine) placeLine.addEventListener('click', openPlaceSheet);
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
   $('#listenCard').addEventListener('click', openListen);
+  bindHalo();
+  bindDemo();
 }
 
 /* ---------------- the layout: the raga panel and the More drawer ----------------
@@ -1118,6 +1255,7 @@ function boot(){
     Audio.setVolume(state.volume);
     if (Settings.get('tanpuraOn')) Audio.startDrone();
     if (Settings.get('tablaOn')) Audio.startTabla(beatHit);
+    if (!demoSeen()) startDemo();
   });
 
   /* some browsers keep the context suspended until a gesture; any touch wakes it */
@@ -1127,12 +1265,8 @@ function boot(){
   $('#tablaBtn').addEventListener('click', () => Settings.set('tablaOn', !Settings.get('tablaOn')));
   $('#pakadBtn').addEventListener('click', () => {
     if (!state.started){ $('#beginBtn').click(); return; }
-    const times = Audio.playPakad();
-    if (!times.length) return;
-    times.forEach(ev => {
-      const delay = Math.max(0, (ev.t - Audio.ctx.currentTime) * 1000);
-      setTimeout(() => flashKey(ev.semi), delay);
-    });
+    if (demo.on) endDemo(false);
+    singPakad(true);
   });
   $('#nowBtn').addEventListener('click', returnNow);
   $('#seasonBtn').addEventListener('click', toggleSeason);

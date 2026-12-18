@@ -1081,17 +1081,68 @@ body:not(.tabla-on) .sound-console .beats{opacity:.6}
 .ls-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .ls-credit{margin-top:12px;font-size:13px;color:var(--dim)}
 .ls-credit a{color:var(--gold2)}
-.rp-body #listenPanel .listen{padding-top:2px}
+/* on desktop the listening card lives in the halo beside Saraswati; the panel keeps
+   a compact row only where the window is too narrow for the halo */
+.rp-body #listenPanel{display:none}
+body.halo-in-panel .rp-body #listenPanel{display:block}
+body.halo-in-panel .rp-body #listenPanel .listen{padding-top:2px}
 /* in the desktop raga panel: one compact row at the top, the facts in three columns to make room */
-.rp-body #listenPanel .ph{display:none}
-.rp-body #listenPanel .listen{flex-direction:row;align-items:center;gap:8px;padding:2px 0 4px}
-.rp-body .listen-card{flex:1;min-width:0;padding:5px;gap:10px}
-.rp-body .lc-thumb{width:68px}
-.rp-body .lc-play svg{width:22px;height:22px;padding:4px}
-.rp-body .lc-text b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rp-body .lc-text span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rp-body .lc-spotify{align-self:center;flex:0 0 auto;padding:8px}
-.rp-body .lc-spotify span{display:none}
-.rp-body .lc-spotify svg{width:26px;height:26px}
-.rp-body .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
-.rp-body .facts .fact{padding:6px 8px}.rp-body .facts .fact dd{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.halo-in-panel .rp-body #listenPanel .ph{display:none}
+body.halo-in-panel .rp-body #listenPanel .listen{flex-direction:row;align-items:center;gap:8px;padding:2px 0 4px}
+body.halo-in-panel .rp-body .listen-card{flex:1;min-width:0;padding:5px;gap:10px}
+body.halo-in-panel .rp-body .lc-thumb{width:68px}
+body.halo-in-panel .rp-body .lc-play svg{width:22px;height:22px;padding:4px}
+body.halo-in-panel .rp-body .lc-text b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.halo-in-panel .rp-body .lc-text span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.halo-in-panel .rp-body .lc-spotify{align-self:center;flex:0 0 auto;padding:8px}
+body.halo-in-panel .rp-body .lc-spotify span{display:none}
+body.halo-in-panel .rp-body .lc-spotify svg{width:26px;height:26px}
+body.halo-in-panel .rp-body .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.halo-in-panel .rp-body .facts .fact{padding:6px 8px}.rp-body .facts .fact dd{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------------- the listening halo ----------------
+   a soft disc of gold light in the sky between the clock and Saraswati; it rises
+   after a pakad, breathes gently, and holds one performance of the raga */
+.listen-halo{position:fixed;z-index:6;display:flex;flex-direction:column;gap:10px;
+  padding:14px 14px 12px;border-radius:18px;overflow:visible;
+  background:radial-gradient(120% 90% at 50% 40%, rgba(20,34,78,.78), rgba(10,18,46,.66) 70%);
+  border:1px solid rgba(var(--goldRGB),.55);
+  box-shadow:0 0 0 1px rgba(0,0,0,.25), 0 0 34px -4px rgba(var(--goldRGB),.55), inset 0 1px 0 rgba(var(--gold2RGB),.35);
+  backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+  opacity:0;transform:translateY(10px) scale(.96);transition:opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1);
+  pointer-events:none}
+.listen-halo::before{content:"";position:absolute;inset:-46px;z-index:-1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side, rgba(var(--gold2RGB),.30), rgba(var(--goldRGB),.12) 55%, rgba(var(--goldRGB),0) 100%);
+  animation:haloBreath 5.5s ease-in-out infinite}
+.listen-halo.shown{opacity:1;transform:none;pointer-events:auto}
+@keyframes haloBreath{0%,100%{opacity:.75;transform:scale(.96)}50%{opacity:1;transform:scale(1.04)}}
+.lh-close{position:absolute;top:-10px;right:-10px;width:26px;height:26px;border-radius:50%;font-size:12px;line-height:1;
+  color:var(--gold2);background:rgba(10,18,46,.92);border:1px solid rgba(var(--goldRGB),.6);cursor:pointer}
+.lh-close:hover{background:rgba(30,46,96,.95)}
+.lh-video{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border-radius:10px;overflow:hidden;cursor:pointer;
+  border:1px solid rgba(var(--gold2RGB),.45);background:#000;box-shadow:0 6px 18px -8px #000}
+.lh-video img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .6s ease, filter .6s ease;filter:saturate(.92)}
+.lh-video:hover img{transform:scale(1.04);filter:none}
+.lh-play{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(closest-side, rgba(0,0,0,.25), rgba(0,0,0,0))}
+.lh-play .yt{width:52px;height:37px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6));transition:transform .3s ease}
+.lh-video:hover .lh-play .yt{transform:scale(1.1)}
+.lh-text{display:flex;flex-direction:column;gap:2px;text-align:center;min-width:0}
+.lh-text b{font-family:var(--serif, inherit);font-size:16px;font-weight:600;color:var(--gold2);line-height:1.2}
+.lh-text span{font-size:12.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lh-links{display:flex;gap:8px}
+.lh-link{flex:1;white-space:nowrap;display:flex;align-items:center;justify-content:center;gap:7px;padding:7px 8px;border-radius:999px;
+  font-size:13px;color:var(--ink);text-decoration:none;cursor:pointer;
+  background:rgba(var(--goldRGB),.08);border:1px solid rgba(var(--goldRGB),.42);transition:background .3s, border-color .3s}
+.lh-link:hover{background:rgba(var(--goldRGB),.18);border-color:var(--gold2)}
+.lh-link .yt{width:20px;height:14px}.lh-link .sp{width:18px;height:18px}
+@media (max-height:760px){.lh-text span{display:none}.listen-halo{gap:8px;padding:11px}}
+@media (prefers-reduced-motion:reduce){.listen-halo::before{animation:none}.listen-halo{transition:opacity .4s}}
+
+/* the first visit's day of ragas: a small lamp-lit Skip, nothing else */
+.demo-pill{position:fixed;z-index:7;left:50%;top:max(20px, env(safe-area-inset-top));transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;font-size:13px;letter-spacing:.04em;
+  color:var(--gold2);background:rgba(10,18,46,.78);border:1px solid rgba(var(--goldRGB),.5);cursor:pointer;
+  box-shadow:0 0 20px -6px rgba(var(--goldRGB),.6)}
+.demo-pill[hidden]{display:none}
+.dp-dot{width:7px;height:7px;border-radius:50%;background:var(--gold2);box-shadow:0 0 9px rgba(var(--gold2RGB),.9);animation:dpPulse 1.6s ease-in-out infinite}
+@keyframes dpPulse{50%{opacity:.35}}

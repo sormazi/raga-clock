@@ -210,6 +210,15 @@ export function initWorld(builders){
       const r = Math.abs((1 - top.y) / 2 * window.innerHeight - sy) * 1.05;
       return Math.hypot(clientX - sx, (clientY - sy) * 0.8) < r;
     },
+    /* where she stands on screen, for placing things beside her: the centre of her
+       figure and the top of her crown, in CSS pixels (null while the city is shown) */
+    idolScreen(){
+      if (R.view.t > 0.05) return null;
+      const m = new THREE.Vector3(0, IDOL.mid, IDOL.z).project(camera);
+      const t = new THREE.Vector3(0, IDOL.top, IDOL.z).project(camera);
+      const W = window.innerWidth, H = window.innerHeight;
+      return { x: (m.x + 1) / 2 * W, y: (1 - m.y) / 2 * H, top: (1 - t.y) / 2 * H };
+    },
     get ctx(){ return ctx; },
     /* a check for development: hold the camera at p looking at t ([x, y, z]); null lets go */
     look(p, t){ R.look = p ? { p: new THREE.Vector3(...p), t: new THREE.Vector3(...t) } : null; if (!p) frameCamera(); },
