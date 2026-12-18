@@ -239,7 +239,9 @@ function bindHalo(){
    clock, the keys, the console or the raga panel, a key press, or Skip ends
    it; then the clock returns to now and sings the hour's raga. */
 const DEMO_KEY = 'ragaClock.dayOfRagas.v1';
-const DEMO_SPEED = 0.034;          // turns of the face a second, between ragas
+const DEMO_SPEED = 0.08;           // turns of the face a second, between ragas
+const DEMO_TEMPO = 180;            // drut laya for the round, about three minutes in all;
+                                   // the visitor's own tempo comes back after
 const demo = { on: false, raf: 0, timer: 0, f0: 0, travel: 0 };
 function demoSeen(){ try { return localStorage.getItem(DEMO_KEY) === '1'; } catch (e) { return true; } }
 function startDemo(){
@@ -251,12 +253,13 @@ function startDemo(){
   returnNow();
   demo.f0 = faceFrac;               // the present hour, wherever the visitor is
   demo.travel = 0;
-  demo.timer = setTimeout(demoSing, 900);
+  if (Audio.setTempo) Audio.setTempo(DEMO_TEMPO);
+  demo.timer = setTimeout(demoSing, 700);
 }
 function demoSing(){
   if (!demo.on) return;
   const left = singPakad(false);
-  demo.timer = setTimeout(demoGlide, (left + 0.6) * 1000);
+  demo.timer = setTimeout(demoGlide, (left - 0.2) * 1000);
 }
 function demoGlide(){
   if (!demo.on) return;
@@ -268,7 +271,7 @@ function demoGlide(){
     last = t;
     if (demo.travel >= 1){ endDemo(true); return; }
     scrubToFrac(demo.f0 + demo.travel);
-    if (state.raga && state.raga !== from){ demo.timer = setTimeout(demoSing, 650); return; }
+    if (state.raga && state.raga !== from){ demo.timer = setTimeout(demoSing, 350); return; }
     demo.raf = requestAnimationFrame(step);
   };
   demo.raf = requestAnimationFrame(step);
@@ -278,6 +281,7 @@ function endDemo(completed, sing){
   demo.on = false;
   cancelAnimationFrame(demo.raf); clearTimeout(demo.timer);
   document.body.classList.remove('demo');
+  if (Audio.setTempo) Audio.setTempo(state.tempo);
   $('#demoPill').hidden = true;
   try { localStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
   returnNow();
