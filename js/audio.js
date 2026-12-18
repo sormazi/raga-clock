@@ -217,7 +217,24 @@ const Audio = (() => {
     g.gain.linearRampToValueAtTime(amp, when + 0.004);
     src.connect(g); g.connect(dryIn); g.connect(wet);
     src.start(when);
-    return { src, g, base, t0: when, amp, len: sitar.bufs[m].duration * base / freq };
+    const v = { src, g, base, t0: when, amp, len: sitar.bufs[m].duration * base / freq };
+    sung.push(v);
+    if (sung.length > 64) sung.splice(0, sung.length - 64);
+    return v;
+  }
+  /* the melody voices still sounding or still to come; hushMelody lets them all go at once */
+  const sung = [];
+  function hushMelody(){
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    sung.splice(0).forEach(v => {
+      try {
+        v.g.gain.cancelScheduledValues(now);
+        v.g.gain.setValueAtTime(v.g.gain.value, now);
+        v.g.gain.setTargetAtTime(0.0001, now, 0.08);
+        v.src.stop(now + 0.6);
+      } catch (e) {}
+    });
   }
   /* let a voice ring on to `end`, then let it go */
   function releaseVoice(v, end, tail){
@@ -654,9 +671,9 @@ const Audio = (() => {
     return now + 0.12;
   }
   /* play a line of { semi, meend } on the sitar, in time; returns [{ t, semi }] */
-  function playLine(notes){
+  function playLine(notes, at){
     const step = layaStep();
-    let t = layaStart();
+    let t = at != null ? at : layaStart();
     const times = [];
     let v = null, prevF = null;
     notes.forEach((nt, i) => {
@@ -680,14 +697,16 @@ const Audio = (() => {
     return times;
   }
 
-  function playPakad(){
+  /* the raga's pakad (the shown raga's unless `key` is given), from the next
+     beat, or from audio time `at` when a longer line is being laid down */
+  function playPakad(key, at){
     init(); resume();
     if (!ctx) return [];
-    const r = RAGAS[state.raga];
+    const r = RAGAS[key || state.raga];
     return playLine(r.pakad.map(tok => {
       const meend = tok.startsWith('~');
       return { semi: parseTok(meend ? tok.slice(1) : tok).semi, meend };
-    }));
+    }), at);
   }
 
   /* a run of swaras (semis from Sa) for the alankars, on the same laya;
@@ -837,7 +856,7 @@ const Audio = (() => {
   watchDroneLine();
 
   return { init, resume, startDrone, stopDrone, retuneDrone, setVolume,
-           playKey, playPakad, playSemis, startTabla, stopTabla, setTempo, suspend, wake,
+           playKey, playPakad, playSemis, hushMelody, layaStart, startTabla, stopTabla, setTempo, suspend, wake,
            setCents, setTala, layaStep,
            get laya(){ return { next: beatLoop._next, beat, spb: 60 / tempo, on: tablaOn }; },
            get sitar(){ return { ready: sitarReady(), loaded: Object.keys(sitar.bufs).length }; },

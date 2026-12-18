@@ -157,6 +157,10 @@ function presentRaga(key){
   presentListen(key);
   if ($('#listenHalo') && $('#listenHalo').dataset.raga !== key) hideHalo();
   fitNave();
+  if (demo.on){
+    const n = $('#ragaDev').parentElement;
+    n.classList.remove('nave-swap'); void n.offsetWidth; n.classList.add('nave-swap');
+  }
   lastRaga = key;
 }
 
@@ -239,11 +243,47 @@ function bindHalo(){
    clock, the keys, the console or the raga panel, a key press, or Skip ends
    it; then the clock returns to now and sings the hour's raga. */
 const DEMO_KEY = 'ragaClock.dayOfRagas.v1';
-const DEMO_SPEED = 0.08;           // turns of the face a second, between ragas
-const DEMO_TEMPO = 180;            // drut laya for the round, about three minutes in all;
-                                   // the visitor's own tempo comes back after
-const demo = { on: false, raf: 0, timer: 0, f0: 0, travel: 0 };
+const DEMO_TEMPO = 133;            // madhya laya for the round; the visitor's own tempo comes back after
+const DEMO_TIMES = 2;              // each pakad is sung twice, stated and answered
+const demo = { on: false, raf: 0, timer: 0, T: [], F: [], M: [], keys: [], ev: [], next: 0 };
 function demoSeen(){ try { return localStorage.getItem(DEMO_KEY) === '1'; } catch (e) { return true; } }
+
+/* the raga of the hour at a place on the face, without moving the clock */
+function ragaAtFrac(f){
+  const { b } = RC.cycleBounds(state.cycle);
+  f = wrap01(f);
+  const prahar = RC.praharAt(f, b), i = prahar - 1;
+  return hourRagaKey(prahar, clamp((f - b[i]) / (b[i + 1] - b[i]), 0, 1));
+}
+/* a smooth path through (T, F) that never turns back (Fritsch–Carlson) */
+function monoTangents(T, F){
+  const n = T.length, d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((F[i + 1] - F[i]) / (T[i + 1] - T[i]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++){
+    if (d[i] === 0){ m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], c = m[i + 1] / d[i], h = a * a + c * c;
+    if (h > 9){ const k = 3 / Math.sqrt(h); m[i] = k * a * d[i]; m[i + 1] = k * c * d[i]; }
+  }
+  return m;
+}
+function monoAt(T, F, M, t){
+  if (t <= T[0]) return F[0];
+  const n = T.length;
+  if (t >= T[n - 1]) return F[n - 1];
+  let i = 0; while (t > T[i + 1]) i++;
+  const h = T[i + 1] - T[i], u = (t - T[i]) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * F[i] + (u3 - 2 * u2 + u) * h * M[i] +
+         (-2 * u3 + 3 * u2) * F[i + 1] + (u3 - u2) * h * M[i + 1];
+}
+
+/* The first visit: one unbroken piece. The ragas of the day, from the present
+   hour round to it again, each pakad following the last on the next beat with
+   no rest between; the clock moves on a smooth path that reaches each raga's
+   hour as its pakad begins, so the sky, the light on Saraswati and the
+   tanpura's tuning change under the melody rather than between phrases. The
+   hour's raga closes the piece, and the listening halo follows. */
 function startDemo(){
   if (demo.on) return;
   demo.on = true;
@@ -251,45 +291,74 @@ function startDemo(){
   document.body.classList.add('demo');
   $('#demoPill').hidden = false;
   returnNow();
-  demo.f0 = faceFrac;               // the present hour, wherever the visitor is
-  demo.travel = 0;
   if (Audio.setTempo) Audio.setTempo(DEMO_TEMPO);
-  demo.timer = setTimeout(demoSing, 700);
+  /* the piece is played with the whole ensemble, whatever the toggles say;
+     the visitor's own choice comes back when it ends */
+  if (!state.tablaOn){ Audio.startTabla(beatHit); $('#tablaBtn').classList.add('on'); document.body.classList.add('tabla-on'); }
+  if (!state.tanpuraOn) Audio.startDrone();
+  /* let the tabla's scheduler take up the new laya before the line is laid */
+  demo.timer = setTimeout(planDemo, 900);
 }
-function demoSing(){
+function planDemo(){
   if (!demo.on) return;
-  const left = singPakad(false);
-  demo.timer = setTimeout(demoGlide, (left - 0.2) * 1000);
-}
-function demoGlide(){
-  if (!demo.on) return;
-  const from = state.raga;
-  let last = performance.now();
-  const step = t => {
+  const f0 = faceFrac, k0 = ragaAtFrac(f0);
+  const keys = [k0], F = [f0];
+  let prev = k0;
+  for (let s = 1; s <= 4000; s++){
+    const f = f0 + s / 4000, k = ragaAtFrac(f);
+    if (k !== prev){ keys.push(k); F.push(f); prev = k; }
+  }
+  /* the hour's raga comes round again at the end: its boundary was the last found */
+  if (keys[keys.length - 1] !== k0){ keys.push(k0); F.push(f0 + 1 - 1e-4); }
+  const step = Audio.layaStep(), T = [Audio.layaStart()];
+  const ev = [];
+  keys.forEach((k, i) => {
+    const len = RAGAS[k].pakad.length * step;
+    for (let r = 0; r < DEMO_TIMES; r++) ev.push({ key: k, at: T[i] + r * len });
+    T.push(T[i] + DEMO_TIMES * len);
+  });
+  F.push(f0 + 1);
+  demo.keys = keys; demo.ev = ev; demo.T = T; demo.F = F; demo.M = monoTangents(T, F); demo.next = 0;
+  /* the melody is laid down a few seconds ahead from a timer, so a slow frame
+     or a hidden tab never drops a phrase; if the tab slept past one, it is let go */
+  const lay = () => {
     if (!demo.on) return;
-    demo.travel += Math.min(0.1, (t - last) / 1000) * DEMO_SPEED;
-    last = t;
-    if (demo.travel >= 1){ endDemo(true); return; }
-    scrubToFrac(demo.f0 + demo.travel);
-    if (state.raga && state.raga !== from){ demo.timer = setTimeout(demoSing, 350); return; }
-    demo.raf = requestAnimationFrame(step);
+    const now = Audio.ctx.currentTime;
+    while (demo.next < ev.length && ev[demo.next].at < now - 0.05) demo.next++;
+    while (demo.next < ev.length && ev[demo.next].at - now < 3){
+      const times = Audio.playPakad(ev[demo.next].key, ev[demo.next].at);
+      times.forEach(ev => setTimeout(() => { if (demo.on) flashKey(ev.semi); }, Math.max(0, (ev.t - now) * 1000)));
+      demo.next++;
+    }
+    demo.timer = setTimeout(lay, 250);
   };
-  demo.raf = requestAnimationFrame(step);
+  lay();
+  const tick = () => {
+    if (!demo.on) return;
+    const now = Audio.ctx.currentTime;
+    if (now >= T[T.length - 1]){ endDemo(true); return; }
+    scrubToFrac(monoAt(T, F, demo.M, now));
+    demo.raf = requestAnimationFrame(tick);
+  };
+  demo.raf = requestAnimationFrame(tick);
 }
 function endDemo(completed, sing){
   if (!demo.on) return;
   demo.on = false;
   cancelAnimationFrame(demo.raf); clearTimeout(demo.timer);
   document.body.classList.remove('demo');
+  if (!completed && Audio.hushMelody) Audio.hushMelody();
   if (Audio.setTempo) Audio.setTempo(state.tempo);
+  setTabla(state.tablaOn);
+  if (!state.tanpuraOn) Audio.stopDrone();
   $('#demoPill').hidden = true;
   try { localStorage.setItem(DEMO_KEY, '1'); } catch (e) {}
   returnNow();
-  /* back at the present hour, its raga is sung once more and the halo follows */
-  if (completed || sing) setTimeout(() => { if (!demo.on) singPakad(true); }, 1400);
+  if (completed) setTimeout(showHalo, 900);           // the closing pakad has just ended
+  else if (sing) setTimeout(() => { if (!demo.on) singPakad(true); }, 900);
 }
 function bindDemo(){
-  RC.demo = { start: startDemo, end: endDemo, get on(){ return demo.on; } };
+  RC.demo = { start: startDemo, end: endDemo, get on(){ return demo.on; }, get plan(){ return { keys: demo.keys, T: demo.T, F: demo.F }; } };
   $('#demoPill').addEventListener('click', () => endDemo(false, true));
   ['#chakraWrap', '.keys', '#soundConsole', '#ragaPanel'].forEach(sel => {
     const n = $(sel);

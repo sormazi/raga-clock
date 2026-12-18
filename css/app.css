@@ -1146,3 +1146,9 @@ body.halo-in-panel .rp-body .facts .fact{padding:6px 8px}.rp-body .facts .fact d
 .demo-pill[hidden]{display:none}
 .dp-dot{width:7px;height:7px;border-radius:50%;background:var(--gold2);box-shadow:0 0 9px rgba(var(--gold2RGB),.9);animation:dpPulse 1.6s ease-in-out infinite}
 @keyframes dpPulse{50%{opacity:.35}}
+
+/* during the day of ragas the raga's name dissolves into the next */
+.nave-swap > *{animation:naveIn 1.1s ease-out both}
+@keyframes naveIn{0%{opacity:.12;filter:blur(5px)}100%{opacity:1;filter:none}}
+body.demo #nowBtn{display:none !important}
+@media (prefers-reduced-motion:reduce){.nave-swap > *{animation-duration:.6s}}
