@@ -169,6 +169,8 @@ const Audio = (() => {
      exact pitch with playbackRate; fine tuning is its detune. A meend does not
      pluck again: it slides the sounding string to the next note, as a sitarist
      pulls the string. Until the files arrive the plucked-string synth stands in. */
+  /* the melody voice: 'voice' (the soundfont's voice, 'oohs') or 'sitar' */
+  const MELODY_DIR = 'assets/audio/voice/';
   const SITAR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
   const SITAR_LO = 48, SITAR_HI = 84;
   const sitar = { bufs: {}, loading: false };
@@ -178,7 +180,7 @@ const Audio = (() => {
     sitar.loading = true;
     for (let m = SITAR_LO; m <= SITAR_HI; m++){
       const name = SITAR_NAMES[m % 12] + (Math.floor(m / 12) - 1);
-      fetch('assets/audio/sitar/' + name + '.mp3')
+      fetch(MELODY_DIR + name + '.mp3')
         .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
         .then(decode)
         .then(buf => {

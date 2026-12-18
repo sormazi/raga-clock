@@ -1052,3 +1052,46 @@ body:not(.tabla-on) .sound-console .beats{opacity:.6}
   .sc-play .sc-name{display:none}
   .sc-play{padding:0 12px}
 }
+
+/* ============================================================
+   LISTEN: one performance of the raga
+   ============================================================ */
+.listen{display:flex;flex-direction:column;gap:10px;padding:0 clamp(14px,2vw,20px) clamp(14px,2vw,18px)}
+.listen-card{display:flex;align-items:center;gap:12px;width:100%;padding:8px;text-align:left;border-radius:6px;
+  border:1px solid rgba(var(--goldRGB),.32);color:var(--ink);cursor:pointer;
+  background:linear-gradient(180deg, rgba(var(--goldRGB),.10), rgba(0,0,0,.22));
+  transition:border-color .25s, box-shadow .25s, transform .12s}
+.listen-card:hover{border-color:var(--gold2);box-shadow:0 0 18px -6px rgba(var(--gold2RGB),.6)}
+.listen-card:active{transform:translateY(1px)}
+.lc-thumb{position:relative;flex:0 0 auto;width:112px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;
+  border:1px solid rgba(var(--gold2RGB),.55);box-shadow:0 3px 10px -4px #000}
+.lc-thumb img{display:block;width:100%;height:100%;object-fit:cover;filter:saturate(.85) sepia(.15)}
+.lc-play{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(circle, rgba(0,0,0,.15), rgba(0,0,0,.45))}
+.lc-play svg{width:30px;height:30px;padding:6px;border-radius:50%;fill:#1a1206;background:var(--gold2);box-shadow:0 0 14px rgba(var(--gold2RGB),.7)}
+.lc-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lc-text b{font-weight:600;font-size:15px;color:var(--gold2);line-height:1.2}
+.lc-text span{font-size:13px;color:var(--dim);letter-spacing:.02em}
+.lc-spotify{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;font-size:13px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--dim);text-decoration:none;padding:4px 2px}
+.lc-spotify svg{width:18px;height:18px;fill:rgba(var(--goldRGB),.85);stroke:#14193f;stroke-width:1.7}
+.lc-spotify:hover{color:var(--gold2)}
+.listen-sheet .sheet-in{max-width:900px}
+.ls-frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000;
+  border:1px solid rgba(var(--goldRGB),.45)}
+.ls-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ls-credit{margin-top:12px;font-size:13px;color:var(--dim)}
+.ls-credit a{color:var(--gold2)}
+.rp-body #listenPanel .listen{padding-top:2px}
+/* in the desktop raga panel: one compact row at the top, the facts in three columns to make room */
+.rp-body #listenPanel .ph{display:none}
+.rp-body #listenPanel .listen{flex-direction:row;align-items:center;gap:8px;padding:2px 0 4px}
+.rp-body .listen-card{flex:1;min-width:0;padding:5px;gap:10px}
+.rp-body .lc-thumb{width:68px}
+.rp-body .lc-play svg{width:22px;height:22px;padding:4px}
+.rp-body .lc-text b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-body .lc-text span{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-body .lc-spotify{align-self:center;flex:0 0 auto;padding:8px}
+.rp-body .lc-spotify span{display:none}
+.rp-body .lc-spotify svg{width:26px;height:26px}
+.rp-body .facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rp-body .facts .fact{padding:6px 8px}.rp-body .facts .fact dd{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

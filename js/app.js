@@ -154,8 +154,49 @@ function presentRaga(key){
   $('#metaSamvadi').innerHTML = '<span class="dev">' + NOTES[r.samvadi].dev + '</span> · ' + cap(NOTES[r.samvadi].en);
   $('#metaDrone').textContent = droneLabel(r);
   markKeysForRaga(r);
+  presentListen(key);
   fitNave();
   lastRaga = key;
+}
+
+/* ---------------- listening: one performance of the raga ----------------
+   The card shows a thumbnail kept in assets/listen/; nothing is asked of
+   YouTube until it is pressed. Pressing opens the performance in a sheet
+   (youtube-nocookie) and pauses the page's own sound; closing it stops the
+   video and lets the sound go on. */
+function presentListen(key){
+  const L = RC.LISTEN && RC.LISTEN[key], panel = $('#listenPanel');
+  if (!panel) return;
+  panel.hidden = !L;
+  if (!L) return;
+  $('#listenThumb').src = 'assets/listen/' + L.yt + '.jpg';
+  $('#listenArtist').textContent = L.artist;
+  $('#listenForm').textContent = RAGAS[key].en + ' · ' + L.form;
+  $('#listenSpotify').href = 'https://open.spotify.com/track/' + L.spotify;
+  $('#listenSpotify').title = L.spotifyArtist + ' on Spotify';
+}
+let listenWoke = false;
+function openListen(){
+  const key = state.raga, L = RC.LISTEN && RC.LISTEN[key];
+  if (!L) return;
+  $('#listenTitle').textContent = RAGAS[key].en;
+  $('#listenSub').textContent = RAGAS[key].dev + ' · ' + L.artist;
+  $('#listenCredit').textContent = L.artist + ', ' + L.form + ' (' + L.channel + ')';
+  $('#listenYt').href = 'https://www.youtube.com/watch?v=' + L.yt;
+  $('#listenSp').href = 'https://open.spotify.com/track/' + L.spotify;
+  $('#listenFrame').innerHTML = '<iframe src="https://www.youtube-nocookie.com/embed/' + L.yt +
+    '?autoplay=1&rel=0&modestbranding=1&playsinline=1" title="' + RAGAS[key].en + ', ' + L.artist +
+    '" allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>';
+  listenWoke = !!(Audio.ctx && Audio.ctx.state === 'running');
+  Audio.suspend();
+  openSheet('listenSheet');
+}
+function closeListen(){
+  const f = $('#listenFrame');
+  if (!f || !f.firstChild) return;
+  f.innerHTML = '';
+  if (listenWoke) Audio.wake();
+  listenWoke = false;
 }
 function droneLabel(r){
   const low = r.drone === 'M' ? 'Ma' : r.drone === 'N' ? 'Ni' : 'Pa';
@@ -725,6 +766,7 @@ function openSheet(id){
   if (f) setTimeout(() => f.focus({ preventScroll: true }), 60);
 }
 function closeAll(){
+  closeListen();
   $$('.sheet.open').forEach(s => s.classList.remove('open'));
   document.body.style.overflow = '';
 }
@@ -736,6 +778,7 @@ function bindSheets(){
   const placeLine = $('#placeLine');
   if (placeLine) placeLine.addEventListener('click', openPlaceSheet);
   $('#shareBtn').addEventListener('click', () => { prepareShare(); openSheet('shareSheet'); });
+  $('#listenCard').addEventListener('click', openListen);
 }
 
 /* ---------------- the layout: the raga panel and the More drawer ----------------
@@ -747,7 +790,7 @@ const WIDE_MQ = window.matchMedia('(min-width: 700px)');
 const DESK_MQ = window.matchMedia('(min-width: 1100px)');
 /* to the raga panel: the facts and the phrases. On the desktop the season and
    "find your raga" cards go into the sound console's panel. */
-const TO_PANEL = [['factsPanel', 'rpBody'], ['scalePanel', 'rpBody']];
+const TO_PANEL = [['listenPanel', 'rpBody'], ['factsPanel', 'rpBody'], ['scalePanel', 'rpBody']];
 const TO_CONSOLE = [['seasonCard', 'consoleExtra'], ['findPanel', 'consoleExtra']];
 const marks = {};
 function initMoves(){
