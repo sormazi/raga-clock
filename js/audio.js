@@ -157,7 +157,71 @@ const Audio = (() => {
 
     unlock();
     if (state.cents == null) state.cents = 0;
+    loadSitar();
     return ctx;
+  }
+
+  /* ---------- the sitar: recorded notes ----------
+     One recorded pluck per semitone from C3 to C6 (the MusyngKite soundfont's
+     sitar, CC BY-SA 3.0, via gleitz/midi-js-soundfonts), at assets/audio/sitar/
+     <name><octave>.mp3. They are quiet in the source, so each is scaled to the
+     same peak as it loads. A note plays the nearest recording, moved to the
+     exact pitch with playbackRate; fine tuning is its detune. A meend does not
+     pluck again: it slides the sounding string to the next note, as a sitarist
+     pulls the string. Until the files arrive the plucked-string synth stands in. */
+  const SITAR_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const SITAR_LO = 48, SITAR_HI = 84;
+  const sitar = { bufs: {}, loading: false };
+  function decode(ab){ return new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)); }
+  function loadSitar(){
+    if (sitar.loading || !ctx) return;
+    sitar.loading = true;
+    for (let m = SITAR_LO; m <= SITAR_HI; m++){
+      const name = SITAR_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+      fetch('assets/audio/sitar/' + name + '.mp3')
+        .then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+        .then(decode)
+        .then(buf => {
+          let peak = 0;
+          for (let c = 0; c < buf.numberOfChannels; c++){
+            const d = buf.getChannelData(c);
+            for (let i = 0; i < d.length; i++){ const v = d[i] < 0 ? -d[i] : d[i]; if (v > peak) peak = v; }
+          }
+          const k = peak > 0 ? 0.9 / peak : 1;
+          for (let c = 0; c < buf.numberOfChannels; c++){ const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= k; }
+          sitar.bufs[m] = buf;
+        })
+        .catch(() => {});
+    }
+  }
+  function sitarReady(){ return Object.keys(sitar.bufs).length > 20; }
+  function nearestSample(midi){
+    let best = null, bd = 99;
+    for (const k in sitar.bufs){ const d = Math.abs(k - midi); if (d < bd){ bd = d; best = +k; } }
+    return best;
+  }
+  /* pluck a string: returns the voice, so a meend can carry it on */
+  function sitarVoice(freq, when, amp){
+    const midi = 69 + 12 * Math.log2(freq / 440);
+    const m = nearestSample(Math.round(midi));
+    if (m == null) return null;
+    const base = 440 * Math.pow(2, (m - 69) / 12);
+    const src = ctx.createBufferSource();
+    src.buffer = sitar.bufs[m];
+    src.detune.value = state.cents || 0;
+    src.playbackRate.setValueAtTime(freq / base, when);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(amp, when + 0.004);
+    src.connect(g); g.connect(dryIn); g.connect(wet);
+    src.start(when);
+    return { src, g, base, t0: when, amp, len: sitar.bufs[m].duration * base / freq };
+  }
+  /* let a voice ring on to `end`, then let it go */
+  function releaseVoice(v, end, tail){
+    v.g.gain.setValueAtTime(v.amp, end);
+    v.g.gain.setTargetAtTime(0.0001, end, tail || 0.09);
+    v.src.stop(end + (tail || 0.09) * 6);
   }
 
   function anyLoading(){
@@ -515,6 +579,10 @@ const Audio = (() => {
     init(); resume();
     if (!ctx) return;
     const f = freqOf(semi);
+    if (sitarReady()){
+      const v = sitarVoice(f, ctx.currentTime + 0.01, 0.55);
+      if (v){ releaseVoice(v, ctx.currentTime + 1.8, 0.35); return; }
+    }
     karplus(f, ctx.currentTime + 0.01, 1.5, 0.5);
     karplus(f * 2, ctx.currentTime + 0.01, 0.7, 0.10);
   }
@@ -561,43 +629,71 @@ const Audio = (() => {
     br.start(when); br.stop(when + dur + 0.1);
   }
 
+  /* ---------- the laya: one clock for tabla, pakad and alankars ----------
+     A phrase starts on the tabla's beat grid when the tabla plays (on the
+     next beat, or on sam if sam is at most two beats away), and moves in
+     notes that divide the beat evenly: one note a beat at a quick laya, two
+     or three when the beat is slow, so a note stays near half a second. */
+  function layaStep(){
+    const spb = 60 / tempo;
+    return spb / Math.max(1, Math.round(spb / 0.5));
+  }
+  function layaStart(){
+    const now = ctx.currentTime, spb = 60 / tempo;
+    if (tablaOn && beatLoop._next){
+      const T = tala();
+      const n = Math.ceil((now + 0.08 - beatLoop._next) / spb);     // beats from the next unscheduled one (≤ 0)
+      let t = beatLoop._next + n * spb;
+      const idx = ((beat + n) % T.beats + T.beats) % T.beats;
+      const toSam = ((T.sam - 1) - idx + T.beats) % T.beats;
+      if (toSam <= 2) t += toSam * spb;
+      return t;
+    }
+    return now + 0.12;
+  }
+  /* play a line of { semi, meend } on the sitar, in time; returns [{ t, semi }] */
+  function playLine(notes){
+    const step = layaStep();
+    let t = layaStart();
+    const times = [];
+    let v = null, prevF = null;
+    notes.forEach((nt, i) => {
+      const f = freqOf(nt.semi);
+      times.push({ t, semi: nt.semi });
+      if (!sitarReady()){
+        if (nt.meend && prevF) fluteNote(f, t, step * 1.02, prevF); else karplus(f, t, step * 1.6, 0.42);
+      } else if (nt.meend && v && t + step - v.t0 < v.len - 0.2){
+        /* the meend: the same string, pulled to the next swara */
+        const r0 = prevF / v.base, r1 = f / v.base;
+        v.src.playbackRate.setValueAtTime(r0, t);
+        v.src.playbackRate.exponentialRampToValueAtTime(r1, t + Math.min(0.3, step * 0.6));
+      } else {
+        if (v) releaseVoice(v, t + 0.02, 0.06);
+        v = sitarVoice(f, t, 0.5);
+      }
+      prevF = f;
+      t += step;
+    });
+    if (v) releaseVoice(v, t + step * 0.6, 0.3);
+    return times;
+  }
+
   function playPakad(){
     init(); resume();
     if (!ctx) return [];
     const r = RAGAS[state.raga];
-    const toks = r.pakad;
-    let t = ctx.currentTime + 0.12;
-    let prevF = null;
-    const times = [];
-    const beatLen = 0.46;
-    toks.forEach(tok => {
+    return playLine(r.pakad.map(tok => {
       const meend = tok.startsWith('~');
-      const p = parseTok(meend ? tok.slice(1) : tok);
-      const f = freqOf(p.semi);
-      const dur = beatLen * (meend ? 1.06 : 0.94);
-      fluteNote(f, t, dur, meend ? prevF : null);
-      times.push({ t, semi: p.semi });
-      prevF = f;
-      t += beatLen;
-    });
-    return times;
+      return { semi: parseTok(meend ? tok.slice(1) : tok).semi, meend };
+    }));
   }
 
-  /* a run of swaras (semis from Sa) on the pakad voice, for the alankars;
+  /* a run of swaras (semis from Sa) for the alankars, on the same laya;
      returns [{ t, semi }] as playPakad does */
-  function playSemis(semis, beatLen){
+  function playSemis(semis){
     init(); resume();
     if (!ctx) return [];
-    const bl = beatLen || 0.46;
-    let t = ctx.currentTime + 0.12;
-    const times = [];
-    semis.forEach(semi => {
-      const f = freqOf(semi);
-      fluteNote(f, t, bl * 0.94, null);
-      times.push({ t, semi });
-      t += bl;
-    });
-    return times;
+    return playLine(semis.map(semi => ({ semi, meend: false })));
   }
 
   /* ---------- tabla ----------
@@ -693,7 +789,9 @@ const Audio = (() => {
     const now = ctx.currentTime;
     const T = tala(), M = mapOf(T);
     if (!beatLoop._next || beatLoop._next < now) beatLoop._next = now + 0.06;
-    while (beatLoop._next < now + 0.25){
+    /* look further ahead when the tab is hidden: its timers may wake only once a second */
+    const ahead = document.hidden ? 1.6 : 0.3;
+    while (beatLoop._next < now + ahead){
       const b = beat;
       const d = T.bols[b];
       const k = M[b] ? M[b].khali : false;
@@ -738,7 +836,9 @@ const Audio = (() => {
 
   return { init, resume, startDrone, stopDrone, retuneDrone, setVolume,
            playKey, playPakad, playSemis, startTabla, stopTabla, setTempo, suspend, wake,
-           setCents, setTala,
+           setCents, setTala, layaStep,
+           get laya(){ return { next: beatLoop._next, beat, spb: 60 / tempo, on: tablaOn }; },
+           get sitar(){ return { ready: sitarReady(), loaded: Object.keys(sitar.bufs).length }; },
            get tala(){ return talaKey; },
            get ctx(){ return ctx; }, freqOf,
            get tanpura(){ return { active: active, want: wantDrone, synth: synthOn,
