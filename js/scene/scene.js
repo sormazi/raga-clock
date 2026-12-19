@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { buildSky } from './sky.js';
 import { buildWater } from './water.js';
 import { buildCity } from './city.js';
+import { buildQuarters } from './quarters.js';
 import { buildCityLife } from './citylife.js';
 import { buildDistance } from './distance.js';
 import { buildShrine, IDOL } from './shrine.js';
@@ -261,4 +262,4 @@ export function initWorld(builders){
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => window.RC3D && window.RC3D.reframe());
 }
 
-initWorld([buildSky, buildWater, buildCity, buildShrine, buildPeople, buildCityLife, buildDistance]);
+initWorld([buildSky, buildWater, buildCity, buildQuarters, buildShrine, buildPeople, buildCityLife, buildDistance]);

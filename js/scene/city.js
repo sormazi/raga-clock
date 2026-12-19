@@ -45,6 +45,11 @@ export const LIFE = { paths: [], markets: [], gardens: [] };
 export const LONG = { x0: -950, x1: 1720, sonX: -1110 };
 /* materials shared with the far city (distance.js), filled in by buildCity */
 export const SHARED = {};
+/* the building tools and records that quarters.js borrows (filled in by buildCity):
+   add, box, extrude, vault, vaultShape, vaultRing, tint, T, col, WHITE, free, reserved,
+   CITY, P, LIT, lampField, palaceFlags, ashokaTrees, innerTrees, canopy, pond, M, tints,
+   awnings, awnG, lr, phone, houseSpots (footprints built), courtWells (court spots) */
+export const QUARTERS = {};
 const MARKETS = [[-230, -160, 18, 13], [180, -300, 17, 13], [-80, -150, 15, 11]];
 
 /* ---------------- textures, all painted here ---------------- */
@@ -247,8 +252,8 @@ function slice(geo, start, count){
   return out;
 }
 /* extrude a shape and return its caps and its sides separately (they take different materials) */
-function extrude(shape, depth, uvScale){
-  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 14 });
+function extrude(shape, depth, uvScale, cs){
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: cs || 14 });
   const uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * uvScale, uv.getY(i) * uvScale);
   const gr = g.groups;
@@ -267,10 +272,10 @@ function vaultShape(w, h){
   s.lineTo(-half, 0);
   return s;
 }
-function vaultRing(w, h, t){
+function vaultRing(w, h, t, n){
   const outer = vaultShape(w, h);
   const inner = vaultShape(w - t * 2, h - t);
-  const hole = new THREE.Path(inner.getPoints(24).map(p => new THREE.Vector2(p.x, p.y + 0.001)));
+  const hole = new THREE.Path(inner.getPoints(n || 24).map(p => new THREE.Vector2(p.x, p.y + 0.001)));
   outer.holes.push(hole);
   return outer;
 }
@@ -341,7 +346,8 @@ export function buildCity(ctx){
     if (ghost) return;
     const g = tint(geo, color || WHITE);
     if (k === 'facade'){
-      const v = (lit || LIT.house)(), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      /* `lit` is a picker (LIT.house), or one already picked [seed, share, glow] */
+      const v = typeof lit === 'function' ? lit() : lit || LIT.house(), n = g.attributes.position.count, a = new Float32Array(n * 3);
       for (let i = 0; i < n; i++){ a[i * 3] = v[0]; a[i * 3 + 1] = v[1]; a[i * 3 + 2] = v[2]; }
       g.setAttribute('aLit', new THREE.BufferAttribute(a, 3));
     }
@@ -450,22 +456,28 @@ export function buildCity(ctx){
     for (const g of [ee.sides]){ g.rotateY(Math.PI / 2); g.translate(x0, W.top, W.z); add('tile', g, col('#ffffff')); }
   }
 
-  /* a chaitya vault: tiled sides, a plaster gable with a teak horseshoe frame and finials */
-  function vault(x, y, z, w, h, d, facing){
+  /* a chaitya vault: tiled sides, a plaster gable with a teak horseshoe frame and finials.
+     `lite` is the house version: fewer segments in the arch and its ring, octahedral
+     finials, about a quarter of the triangles, for the hundreds of roofs in the wards.
+     `finish(k, geo, colour)` lets the ward houses add it in their own turned frame. */
+  function vault(x, y, z, w, h, d, facing, lite, finish){
+    const cs = lite ? 6 : 14;
     const sh = vaultShape(w, h);
-    const e = extrude(sh, d, 0.25);
+    const e = extrude(sh, d, 0.25, cs);
     for (const [g, k, c] of [[e.sides, 'tile', '#ffffff'], [e.caps, 'wood', '#b58658']]){
-      g.translate(0, 0, -d / 2); if (facing) g.rotateY(facing); g.translate(x, y, z); add(k, g, col(c));
+      g.translate(0, 0, -d / 2); if (facing) g.rotateY(facing); g.translate(x, y, z);
+      if (finish) finish(k, g, col(c)); else add(k, g, col(c));
     }
-    const ring = extrude(vaultRing(w + 0.3, h + 0.2, 0.42), 0.35, 0.5);
+    const ring = extrude(vaultRing(w + 0.3, h + 0.2, 0.42, lite ? 4 : 24), 0.35, 0.5, lite ? 4 : 14);
     for (const g of [ring.caps, ring.sides]){
-      g.translate(0, 0, d / 2 - 0.05); if (facing) g.rotateY(facing); g.translate(x, y, z); add('wood', g, col('#7a4e2c'));
+      g.translate(0, 0, d / 2 - 0.05); if (facing) g.rotateY(facing); g.translate(x, y, z);
+      if (finish) finish('wood', g, col('#7a4e2c')); else add('wood', g, col('#7a4e2c'));
     }
     /* finials along the ridge (kalasha) */
     for (let k = -1; k <= 1; k++){
-      const f = new THREE.SphereGeometry(0.28, 8, 6);
+      const f = lite ? new THREE.OctahedronGeometry(0.2, 0) : new THREE.SphereGeometry(0.28, 8, 6);
       f.translate(0, h + 0.15, k * d * 0.33); if (facing) f.rotateY(facing); f.translate(x, y, z);
-      add('pot', f, col('#d4a43a'));
+      if (finish) finish('pot', f, col('#d4a43a')); else add('pot', f, col('#d4a43a'));
     }
   }
 
@@ -487,6 +499,25 @@ export function buildCity(ctx){
     lampField.push([x, top + 0.6, z, 3.4]);
   }
 
+  /* the railed gallery (vedika) round the gallery of a gate tower: teak posts
+     at the corners and the mid sides, two rails between them; `rot` turns it
+     with a wall that runs at an angle */
+  function railedGallery(x, y, z, s, rot){
+    const place = (w, hh, d, px, py, pz) => {
+      const g = box(w, hh, d, 1, 1);
+      g.translate(px, py, pz);
+      if (rot) g.rotateY(rot);
+      g.translate(x, y, z);
+      add('wood', g, col('#5c391f'));
+    };
+    for (const [px, pz] of [[s, s], [-s, s], [s, -s], [-s, -s], [s, 0], [-s, 0], [0, s], [0, -s]])
+      place(0.2, 1.32, 0.2, px, 0.66, pz);
+    for (const ry of [0.86, 1.24]){
+      place(s * 2, 0.12, 0.14, 0, ry, s); place(s * 2, 0.12, 0.14, 0, ry, -s);
+      place(0.14, 0.12, s * 2, s, ry, 0); place(0.14, 0.12, s * 2, -s, ry, 0);
+    }
+  }
+
   /* ---------- the gatehouse ---------- */
   {
     const gx = P.gate.x, z = W.z, top = 23;
@@ -494,9 +525,13 @@ export function buildCity(ctx){
       const x = gx + s * (P.gate.half + 4);
       add('stone', T(box(9.5, W.base - P.quay.y + 0.5, 10, 3, 2), x, (W.base + P.quay.y) / 2, z + 0.6), col('#eadbc0'));
       add('wood', T(box(8, top - W.base, 8, 2.6, 3), x, (top + W.base) / 2, z), col('#a57a52'));
+      /* two storeys: a floor band and a lit lattice band on each */
+      add('wood', T(box(8.5, 0.5, 8.5, 3, 1), x, 14.6, z), col('#5e3c22'));
+      for (const yy of [10.8, 19.2]) add('facade', T(box(8.25, 3.0, 8.25, 3.6, 3.0), x, yy, z), col('#c79a6a'), LIT.gallery);
       add('facade', T(box(8.6, 3.6, 8.6, 4.3, 3.6), x, top + 1.8, z), col('#e9c98f'), LIT.gallery);
       add('wood', T(box(9.2, 0.45, 9.2, 3, 1), x, top, z), col('#5e3c22'));
-      vault(x, top + 3.6, z, 7.4, 4.2, 9.4, Math.PI / 2);
+      railedGallery(x, top, z, 4.55, 0);
+      vault(x, top + 3.6, z, 6.4, 3.4, 8.6, Math.PI / 2);
       torches.push(new THREE.Vector3(x + s * -4.2, 13, z + 4.4));
     }
     /* the covered gallery bridging the towers */
@@ -604,6 +639,196 @@ export function buildCity(ctx){
   cityGround.material.map = M.quay.map.clone(); cityGround.material.map.repeat.set(40, 22); cityGround.material.map.needsUpdate = true;
   cityGround.rotation.x = -Math.PI / 2; cityGround.position.set(0, P.quay.y + 0.01, (P.wall.z + CITY.z1) / 2);
   cityGround.receiveShadow = true; scene.add(cityGround);
+  /* ---------- the house library ----------
+     The city behind the river wall was a grid of plain boxes; now each house is
+     drawn from six Mauryan kinds, by a seeded draw of its own and by where it
+     stands: taller and richer by the avenue and the palace, humbler thatched
+     huts in clusters toward the palisade and the river. The footprints, the
+     lanes and the random stream that lays out the blocks are the same as
+     before. (a) two or three storeys, each upper one stepped back, under a
+     chaitya vault whose horseshoe gable faces the lane; (b) a courtyard house,
+     four ranges round an open court, their gables facing in, a small torana at
+     the door; (c) a pillared veranda below and a railed vedika balcony above;
+     (d) a flat terrace with a rooftop pavilion (kutagara); (e) a one-storey
+     thatched hut; (f) a long low workshop with a ridge vent, open bays and
+     stacked goods. */
+  const houseSpots = [], courtWells = [], houseKinds = {};
+  function wardHouse(x, z, yaw, W, D, h, c, lit, floors){
+    const q = rng(Math.abs(Math.round(x * 97.3 + z * 61.7)) + 8000);
+    /* every part is built in the house's own frame (the front faces +z, y = 0 is
+       the ground) and then turned to face its lane and set in the ward */
+    const put = (k, g, cc, l) => { if (yaw) g.rotateY(yaw); g.translate(x, P.quay.y, z); add(k, g, cc, l); };
+    const boxAt = (k, w, hh, d, cx, cy, cz, cc, bu, bv) => {
+      const g = box(w, hh, d, bu || 2, bv || 1); g.translate(cx, cy, cz); put(k, g, cc);
+    };
+    const post = (px, pz, ph, yb, cc, r0, seg) => {
+      const g = new THREE.CylinderGeometry(r0, r0, ph, seg || 6, 1, true); g.translate(px, yb + ph / 2, pz); put('wood', g, cc);
+    };
+    /* a storey of wall: the facade's rows count floors from the ground up, so an
+       upper storey is shifted by its row and glows like an upper floor */
+    const wall = (w, hh, d, cx, yb, cz, cc, row) => {
+      const g = box(w, hh, d, w / Math.max(1, Math.round(w / 4)), 5);
+      if (row){ const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) + row); }
+      g.translate(cx, yb + hh / 2, cz); put('facade', g, cc, lit);
+    };
+    /* a pitched tiled roof: ridge along x, or along z when `alongZ` */
+    const gable = (span, base, rise, cx, yb, cz, alongZ) => {
+      const rs = new THREE.Shape([new THREE.Vector2(-base / 2 - 0.4, 0), new THREE.Vector2(base / 2 + 0.4, 0), new THREE.Vector2(0, rise)]);
+      const re = extrude(rs, span + 0.8, 0.25);
+      for (const [g, k, cc] of [[re.sides, 'tile', WHITE], [re.caps, 'plaster', col('#efe2c6')]]){
+        g.translate(0, 0, -(span + 0.8) / 2);
+        if (!alongZ) g.rotateY(Math.PI / 2);
+        g.translate(cx, yb, cz); put(k, g, cc);
+      }
+    };
+    /* a thatched half-barrel: a curved shell with its two gable ends closed */
+    const thatch = (W2, D2, rise, yb) => {
+      const r0 = D2 * 0.56, k = rise / r0;
+      const g = new THREE.CylinderGeometry(r0, r0, W2 + 0.7, 6, 1, true, 0, Math.PI);
+      g.rotateZ(Math.PI / 2); g.scale(1, k, 1); g.translate(0, yb, 0); put('plaster', g, col('#b08c52'));
+      for (const s of [-1, 1]){
+        const cg = new THREE.CircleGeometry(r0, 6, 0, Math.PI);
+        cg.rotateY(s * Math.PI / 2); cg.scale(1, k, 1); cg.translate(s * (W2 + 0.7) / 2, yb, 0);
+        put('plaster', cg, col('#a07c46'));
+      }
+    };
+    /* the walls' tint is shifted a little and the roofs vary, so no two neighbours match */
+    const tint2 = c.clone().multiplyScalar(0.9 + q() * 0.18);
+    const door = (px, zf, ww) => {
+      boxAt('plaster', ww, 2.2, 0.12, px, 1.05, zf + 0.02, col('#1a120c'));
+      boxAt('wood', ww + 0.7, 0.28, 0.42, px, 2.36, zf + 0.12, col('#5a3a22'));
+    };
+    /* where it stands: by the avenue and the palace is rich, by the palisade and the river poor */
+    const nearAve = Math.max(0, 1 - Math.abs(x - P.gate.x) / 46);
+    const nearPal = Math.max(0, 1 - Math.hypot(x - P.palace.x, z - P.palace.z) / 90);
+    const wallD = Math.min(P.wall.z - z, z - CITY.z1, CITY.x1 - Math.abs(x), Math.abs(x - CITY.x0));
+    const nearWall = Math.max(0, 1 - wallD / 34);
+    const rich = nearAve * 0.85 + nearPal * 0.85 - nearWall * 0.8;
+    const cluster = 0.5 + 0.5 * Math.sin(x * 0.055 + 1.1) * Math.sin(z * 0.07 + 0.5);
+    const hutP = Math.max(0, 0.1 + nearWall * 0.42 + cluster * 0.18 * (0.5 + nearWall) - Math.max(0, rich) * 0.3);
+    const richP = Math.max(0.06, Math.min(0.92, 0.34 + rich * 0.5));
+    const p = q();
+    let type;
+    if (p < hutP) type = 'hut';
+    else {
+      const u = (p - hutP) / (1 - hutP);
+      if (u < richP * 0.5) type = 'stepped';
+      else if (u < richP * 0.5 + 0.13) type = 'pavilion';
+      else if (u < richP * 0.5 + 0.34) type = 'veranda';
+      else if (u < richP * 0.5 + 0.64) type = 'court';
+      else if (u < richP * 0.5 + 0.88) type = 'workshop';
+      else type = floors > 1 ? 'veranda' : 'hut';
+    }
+
+    if (type === 'stepped'){
+      /* two or three storeys, each upper one stepped back, topped by a barrel
+         vault whose horseshoe gable faces the lane */
+      const fl = Math.max(2, floors || 2), sh2 = h / fl;
+      let w = W, d = D, zc = 0, yb = 0;
+      for (let f = 0; f < fl; f++){
+        wall(w, sh2, d, 0, yb, zc, tint2, f);
+        yb += sh2;
+        if (f < fl - 1){
+          /* the terrace of this storey, with a tiled eave along its front */
+          boxAt('tile', w - 0.5, 0.16, 0.9, 0, yb - 0.1, zc + d / 2 - 0.35, WHITE, 2, 2);
+          w -= 0.7 + q() * 0.4; d -= 0.8 + q() * 0.4; zc -= 0.4 + q() * 0.2;
+        }
+      }
+      vault(0, yb, zc, w + 0.2, 2.7 + q() * 0.9, d * 0.9, 0, true, (k, g, cc) => put(k, g, cc));
+      door((q() - 0.5) * W * 0.36, D / 2, 1.5);
+    } else if (type === 'court'){
+      /* four ranges round an open court, their gable roofs facing in, one
+         entrance with a small torana; a paved court, sometimes a ring well */
+      const rw = Math.min(2.7, W * 0.3), rd = Math.min(2.7, D * 0.3);
+      const cw = W - 2 * rw, cd = D - 2 * rd, hc = 4.1 + q() * 1.0;
+      const hb = floors >= 3 ? Math.max(hc, Math.min(h, 2 * hc)) : floors === 2 ? Math.min(h, 2 * hc + 0.4) : hc;
+      wall(W, hc, rd, 0, 0, D / 2 - rd / 2, tint2, 0);
+      gable(W, rd, rd * 0.52, 0, hc, D / 2 - rd / 2, true);
+      wall(W, hb, rd, 0, 0, -D / 2 + rd / 2, tint2, 0);
+      if (hb > hc + 0.5) wall(W, hb - hc, rd, 0, hc, -D / 2 + rd / 2, tint2, 1);
+      gable(W, rd, rd * 0.52, 0, hb, -D / 2 + rd / 2, true);
+      for (const s of [-1, 1]){
+        wall(rw, hc, cd, s * (W / 2 - rw / 2), 0, 0, tint2, 0);
+        gable(cd, rw, rw * 0.52, s * (W / 2 - rw / 2), hc, 0, false);
+      }
+      boxAt('stone', cw + 0.2, 0.1, cd + 0.2, 0, 0.05, 0, col('#e2cfac'), 2, 2);
+      /* the entrance: a dark doorway framed by a small torana, two posts and a
+         curved architrave with lifted ends */
+      door(0, D / 2, 1.3);
+      for (const s of [-1, 1]) post(s * 0.95, D / 2 + 0.32, 2.9, 0, col('#b58658'), 0.13);
+      const arch = box(2.5, 0.34, 0.34, 2, 1);
+      const pa = arch.attributes.position;
+      for (let v = 0; v < pa.count; v++) pa.setY(v, pa.getY(v) + 0.3 * Math.pow(Math.abs(pa.getX(v)) / 1.25, 2));
+      arch.translate(0, 3.0, D / 2 + 0.32); put('wood', arch, col('#c9a27a'));
+      if (q() < 0.55) courtWells.push([x, z, Math.min(cw, cd)]);
+    } else if (type === 'veranda'){
+      /* a pillared veranda on the ground floor and a railed vedika balcony above */
+      const fl = Math.max(2, floors || 2), sh2 = h / fl;
+      const vd = Math.min(2.0, D * 0.24), zb = -vd / 2;
+      for (let f = 0; f < fl; f++) wall(W, sh2, D - vd, 0, f * sh2, zb, tint2, f);
+      /* the veranda: a stone floor, posts on the lane, a beam across their heads */
+      boxAt('stone', W, 0.2, vd, 0, 0.1, D / 2 - vd / 2, col('#e4d3b2'), 2, 2);
+      const nx = Math.max(3, Math.round(W / 2.6) + 1);
+      for (let k = 0; k < nx; k++)
+        post(-W / 2 + 0.25 + k * (W - 0.5) / (nx - 1), D / 2 - 0.3, sh2 - 0.3, 0.2, col('#5a3a22'), 0.15);
+      boxAt('wood', W, 0.3, 0.34, 0, sh2 - 0.12, D / 2 - 0.3, col('#3b281b'));
+      /* the balcony: a teak floor on the first storey, its railing of posts and rails */
+      const bw = W * 0.92, bd = vd + 0.3;
+      boxAt('wood', bw, 0.24, bd, 0, sh2 + 0.12, D / 2 - bd / 2, col('#7a4e2c'), 2, 2);
+      const np = Math.max(3, Math.round(bw / 2.3));
+      for (let k = 0; k < np; k++)
+        post(-bw / 2 + 0.12 + k * (bw - 0.24) / (np - 1), D / 2 - 0.12, 1.15, sh2 + 0.24, col('#5c391f'), 0.09);
+      boxAt('wood', bw, 0.12, 0.14, 0, sh2 + 1.32, D / 2 - 0.12, col('#5c391f'));
+      boxAt('wood', bw, 0.09, 0.1, 0, sh2 + 0.86, D / 2 - 0.12, col('#6b4426'));
+      gable(W + 0.5, D - vd + 1.8, (D - vd) * (0.26 + q() * 0.1), 0, fl * sh2, zb + 0.6, false);
+      door((q() - 0.5) * W * 0.3, D / 2 - vd, 1.4);
+    } else if (type === 'pavilion'){
+      /* a flat terrace with a whitewashed parapet and a kutagara on its roof:
+         four posts and a small barrel vault */
+      wall(W, h, D, 0, 0, 0, tint2, 0);
+      boxAt('quay', W - 0.5, 0.14, D - 0.5, 0, h + 0.07, 0, WHITE, 2, 2);
+      for (const [w2, d2, px, pz] of [[W + 0.3, 0.45, 0, D / 2], [W + 0.3, 0.45, 0, -D / 2], [0.45, D + 0.3, W / 2, 0], [0.45, D + 0.3, -W / 2, 0]])
+        boxAt('white', w2, 0.9, d2, px, h + 0.45, pz, col('#f6f1e6'));
+      const pw = Math.min(3.8, W * 0.46);
+      for (const dx of [-pw / 2, pw / 2]) for (const dz of [-pw / 2, pw / 2])
+        post(dx, dz, 2.5, h + 0.14, col('#8a5a34'), 0.17);
+      vault(0, h + 2.64, 0, pw + 0.8, 2.0, pw + 1.5, 0, true, (k, g, cc) => put(k, g, cc));
+      door((q() - 0.5) * W * 0.3, D / 2, 1.4);
+    } else if (type === 'hut'){
+      /* a humble one-storey house under a curved thatch, its walls a muddier tint */
+      const hh = 3.8 + q() * 0.8;
+      wall(W, hh, D, 0, 0, 0, tint2.clone().lerp(col('#d9c3a0'), 0.3), 0);
+      thatch(W, D, D * (0.26 + q() * 0.08), hh);
+      door((q() - 0.5) * W * 0.3, D / 2, 1.2);
+    } else {
+      /* a workshop or warehouse: a long low hall with a ridge vent, open bays on
+         the lane and stacked goods before them */
+      const hh = 3.8 + q() * 1.1, rise = D * (0.26 + q() * 0.08);
+      wall(W, hh, D, 0, 0, 0, tint2, 0);
+      gable(W, D, rise, 0, hh, 0, false);
+      /* the ridge vent, raised over the ridge on short posts */
+      boxAt('wood', W * 0.56, 0.36, 0.9, 0, hh + rise + 0.46, 0, col('#5a3a22'));
+      for (const s of [-1, 1]) boxAt('wood', 0.18, 0.5, 0.18, s * W * 0.22, hh + rise + 0.05, 0, col('#3b281b'));
+      /* the open bays: posts along the lane, a beam, dark openings and a lean-to */
+      const nb = 3;
+      for (let k = 0; k <= nb; k++) post(-W / 2 + 0.2 + k * (W - 0.4) / nb, D / 2 + 0.25, hh - 0.2, 0, col('#6b4527'), 0.17);
+      boxAt('wood', W + 0.4, 0.32, 0.4, 0, hh - 0.15, D / 2 + 0.25, col('#3b281b'));
+      for (let k = 0; k < nb; k++)
+        boxAt('plaster', (W - 0.4) / nb - 0.5, 2.3, 0.1, -W / 2 + 0.2 + (k + 0.5) * (W - 0.4) / nb, 1.2, D / 2 + 0.06, col('#1a120c'));
+      const le = box(W + 0.4, 0.2, 1.5, 2, 2); le.rotateX(0.26); le.translate(0, hh + 0.02, D / 2 + 0.55); put('tile', le, WHITE);
+      /* stacked goods: crates of timber and jars of red and black ware */
+      for (let k = 0; k < 3; k++){
+        const ch = 0.5 + q() * 0.4;
+        boxAt('wood', 0.7 + q() * 0.3, ch, 0.62, (q() - 0.5) * W * 0.5, ch / 2, D / 2 + 0.35, col('#c9a27a'));
+      }
+      for (let k = 0; k < 2; k++){
+        const g = new THREE.CylinderGeometry(0.26, 0.19, 0.52, 6);
+        g.translate((k ? 1 : -1) * W * 0.28, 0.26, D / 2 + 0.34); put('pot', g, col(k ? '#1c1d1f' : '#a64b32'));
+      }
+    }
+    houseKinds[type] = (houseKinds[type] || 0) + 1;
+  }
+
   /* blocks between lanes: houses along each block's edges, courtyards and trees inside */
   const lanesX = 46, lanesZ = 36, budget = phone ? 220 : 460;
   let built = 0;
@@ -624,13 +849,13 @@ export function buildCity(ctx){
           const w = side ? 7 + r() * 3 : span / n - 0.6, d = side ? span / n - 0.6 : 7 + r() * 3;
           const h = 7 + r() * 9;
           const c = tints[Math.floor(r() * tints.length)];
-          add('facade', T(box(w, h, d, w / Math.max(1, Math.round(w / 4)), 5), x, P.quay.y + h / 2, z), c);
           const roll = r();
-          if (roll < 0.7) roofP(x, P.quay.y + h, z, side ? d : w, side ? w : d);
-          else {
-            add('white', T(box(w + 0.3, 1, d + 0.3, 2, 1), x, P.quay.y + h + 0.5, z), col('#f6f1e6'));
-            if (roll > 0.9) vault(x, P.quay.y + h + 1, z, Math.min(w, d) * 0.6, 2.2, Math.min(w, d) * 0.7, Math.PI / 2);
-          }
+          /* the front faces the lane this edge looks on: +z north, -z south, +x east, -x west */
+          const yaw = side ? (ex < cx ? Math.PI / 2 : -Math.PI / 2) : (ez > cz ? 0 : Math.PI);
+          const floors = h >= 13.2 ? 3 : h >= 9.2 ? 2 : 1;
+          const lit = LIT.house();
+          wardHouse(x, z, yaw, side ? d : w, side ? w : d, h, c, lit, floors);
+          houseSpots.push([x, z, w / 2, d / 2]);
           built++;
         }
       }
@@ -917,8 +1142,12 @@ export function buildCity(ctx){
         const tx = gx + Math.cos(ang) * s2 * (GW / 2 + 3), tz = gz + Math.sin(ang) * s2 * (GW / 2 + 3), top = 18;
         add('stone', T(box(7, ph + 0.4, 7, 3, 2).rotateY(-ang), tx, P.quay.y + (ph + 0.4) / 2, tz), col('#e6d6b8'));
         add('wood', T(box(6, top - P.wall.base, 6, 2.6, 3).rotateY(-ang), tx, (top + P.wall.base) / 2, tz), col('#a57a52'));
+        /* two storeys: a floor band and a lit lattice band on each */
+        add('wood', T(box(6.5, 0.45, 6.5, 3, 1).rotateY(-ang), tx, 12, tz), col('#5e3c22'));
+        for (const yy of [9.3, 14.7]) add('facade', T(box(6.25, 2.7, 6.25, 2.7, 2.7).rotateY(-ang), tx, yy, tz), col('#c79a6a'), LIT.gallery);
         add('facade', T(box(6.6, 3.4, 6.6, 3.3, 3.4).rotateY(-ang), tx, top + 1.7, tz), col('#e9c98f'), LIT.gallery);
-        vault(tx, top + 3.4, tz, 6, 3.4, 7.2, Math.PI / 2 - ang);
+        railedGallery(tx, top, tz, 3.55, -ang);
+        vault(tx, top + 3.4, tz, 5.4, 2.8, 6.4, Math.PI / 2 - ang, true);
         lampField.push([tx + nx * out * 3.6, 12, tz + nz * out * 3.6, 2.6]);
       }
       add('facade', T(box(GW + 0.4, 4, 5, 3.5, 4).rotateY(-ang), gx, 14.2, gz), col('#f0d9aa'), LIT.gallery);
@@ -1409,6 +1638,15 @@ export function buildCity(ctx){
   }
 
   SHARED.M = M; SHARED.tints = tints;
+  /* what the quarters (quarters.js) borrow: the same materials, the same merged
+     meshes (so its set pieces add no draw calls), the reserved ground, the vault
+     and the box helpers, the lamp field and the trees' lists */
+  Object.assign(QUARTERS, {
+    M, G, tints, add, box, extrude, tint, vault, vaultShape, vaultRing, T, col, WHITE,
+    free, reserved, CITY, P, LIT, lampField, palaceFlags, ashokaTrees, innerTrees, canopy,
+    awnings, awnG, lr, r, phone, houseSpots, courtWells, houseKinds,
+    y0: P.quay.y, low: phone || ctx.quality === 'low'
+  });
   /* ---------- merge, one mesh per material ---------- */
   awnG.forEach((list, i) => {
     if (!list.length) return;
