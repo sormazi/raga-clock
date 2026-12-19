@@ -13,8 +13,15 @@
 
   function go(on){
     if (!has3D()) return;
-    if (on && window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
-    window.RC3D.showCity(on);
+    /* scroll to the top first and pull back only once the page is still: a
+       page scrolling under a moving camera tears on a phone */
+    if (on && window.scrollY > 4){
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      let done = false;
+      const fire = () => { if (done) return; done = true; window.removeEventListener('scrollend', fire); window.RC3D.showCity(true); };
+      window.addEventListener('scrollend', fire, { once: true });
+      setTimeout(fire, 650);
+    } else window.RC3D.showCity(on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', on ? 'Return to Saraswati' : 'See the whole city');
   }

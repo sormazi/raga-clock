@@ -22,6 +22,9 @@ import { buildPeople } from './people.js';
 import { buildEffects } from './effects.js';
 
 const host = document.getElementById('stage');
+/* the stage's height: on a phone the large viewport (see app.css), so the picture
+   runs on under the browser's toolbars instead of resizing as they move */
+const stageH = () => Math.max(window.innerHeight, host ? host.clientHeight : 0);
 const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /* the camera rests on the water, a little above eye level, facing the city */
@@ -52,7 +55,7 @@ function fallback(){
    of the viewport, measured as if the page were scrolled to the top */
 function readFocus(){
   const el = document.getElementById('sceneWindow');
-  const W = window.innerWidth, H = window.innerHeight;
+  const W = window.innerWidth, H = stageH();
   if (!el){ R.focus = { x: 0.5, y: 0.42, h: 0.55 }; return; }
   const r = el.getBoundingClientRect();
   const top = r.top + window.scrollY;
@@ -75,7 +78,7 @@ export function initWorld(builders){
                 /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '');
   const ratio = () => Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 1.5);
   renderer.setPixelRatio(ratio());
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(window.innerWidth, stageH());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.6;
@@ -85,7 +88,7 @@ export function initWorld(builders){
   host.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 2400);
+  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / stageH(), 0.5, 2400);
   camera.position.copy(VIEW.pos);
 
   const ctx = {
@@ -101,7 +104,7 @@ export function initWorld(builders){
   /* the camera: looks at her middle, with the lens shifted so she lands in the window */
   const look = new THREE.Vector3();
   function frameCamera(){
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = window.innerWidth, H = stageH();
     const f = R.focus;
     /* a fixed lens; the camera comes as near as it must for her to fill the window */
     const fov = W / H < 0.9 ? VIEW.fov.tall : VIEW.fov.wide;
@@ -132,7 +135,7 @@ export function initWorld(builders){
       v.t = k >= 1 ? v.to : v.from + (v.to - v.from) * ease(k);
       if (k >= 1) document.body.classList.toggle('city-view-settled', v.to === 1);
     }
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = window.innerWidth, H = stageH();
     const pose = W / H < 0.9 ? WIDE.tall : WIDE.wide;
     if (v.t <= 0){
       camera.position.copy(near); camera.lookAt(lookNear);
@@ -151,6 +154,10 @@ export function initWorld(builders){
     camera.fov = fovNear + (pose.fov - fovNear) * e;
     const fx = f.x + (0.5 - f.x) * e, fy = f.y + (0.5 - f.y) * e;
     camera.setViewOffset(W, H, (0.5 - fx) * W, (0.5 - fy) * H, W, H);
+    /* the near plane goes out with the camera: over the city nothing is closer
+       than tens of metres, and a near plane of half a metre leaves a phone's
+       depth buffer too coarse for the far roofs and ground, which then flicker */
+    camera.near = 0.5 + 11.5 * e;
     camera.updateProjectionMatrix();
   }
   function setView(to){
@@ -164,12 +171,27 @@ export function initWorld(builders){
 
   function resize(){
     renderer.setPixelRatio(ratio());
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    fx.resize(window.innerWidth, window.innerHeight);
+    renderer.setSize(window.innerWidth, stageH());
+    fx.resize(window.innerWidth, stageH());
     readFocus();
     frameCamera();
   }
-  window.addEventListener('resize', () => requestAnimationFrame(resize), { passive: true });
+  /* On a phone the browser's toolbars slide in and out as the page scrolls,
+     which changes the window's height a little many times a second. Resizing
+     the drawing buffer each time clears and reallocates it mid-frame (a torn,
+     flashing picture), so a phone only resizes when the width changes or the
+     height changes by more than a toolbar; the stage is sized to the large
+     viewport in CSS, so the picture simply runs under the toolbars. */
+  let lastW = window.innerWidth, lastH = window.innerHeight, resizeT = 0;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      const w = window.innerWidth, h = window.innerHeight;
+      if (phone && w === lastW && Math.abs(h - lastH) < 180) return;
+      lastW = w; lastH = h;
+      requestAnimationFrame(resize);
+    }, phone ? 220 : 60);
+  }, { passive: true });
 
   function draw(){
     if (R.look){ camera.position.copy(R.look.p); camera.lookAt(R.look.t); camera.clearViewOffset(); camera.updateProjectionMatrix(); }
@@ -198,16 +220,16 @@ export function initWorld(builders){
       ctx.quality = 'low';
       renderer.setPixelRatio(1);
       renderer.shadowMap.enabled = false;
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      fx.resize(window.innerWidth, window.innerHeight);
+      renderer.setSize(window.innerWidth, stageH());
+      fx.resize(window.innerWidth, stageH());
     },
     /* the screen position of a point near her, for hit-testing a tap */
     hitIdol(clientX, clientY){
       if (R.view.t > 0.05) return false;
       const v = new THREE.Vector3(0, IDOL.mid, IDOL.z).project(camera);
-      const sx = (v.x + 1) / 2 * window.innerWidth, sy = (1 - v.y) / 2 * window.innerHeight;
+      const sx = (v.x + 1) / 2 * window.innerWidth, sy = (1 - v.y) / 2 * stageH();
       const top = new THREE.Vector3(0, IDOL.top, IDOL.z).project(camera);
-      const r = Math.abs((1 - top.y) / 2 * window.innerHeight - sy) * 1.05;
+      const r = Math.abs((1 - top.y) / 2 * stageH() - sy) * 1.05;
       return Math.hypot(clientX - sx, (clientY - sy) * 0.8) < r;
     },
     /* where she stands on screen, for placing things beside her: the centre of her
@@ -216,7 +238,7 @@ export function initWorld(builders){
       if (R.view.t > 0.05) return null;
       const m = new THREE.Vector3(0, IDOL.mid, IDOL.z).project(camera);
       const t = new THREE.Vector3(0, IDOL.top, IDOL.z).project(camera);
-      const W = window.innerWidth, H = window.innerHeight;
+      const W = window.innerWidth, H = stageH();
       return { x: (m.x + 1) / 2 * W, y: (1 - m.y) / 2 * H, top: (1 - t.y) / 2 * H };
     },
     get ctx(){ return ctx; },

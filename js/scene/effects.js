@@ -94,7 +94,8 @@ const VignetteShader = {
 export function buildEffects(ctx){
   const { renderer, scene, camera, phone } = ctx;
   const pr = renderer.getPixelRatio();
-  const w = window.innerWidth, h = window.innerHeight;
+  const st = document.getElementById('stage');
+  const w = window.innerWidth, h = Math.max(window.innerHeight, st ? st.clientHeight : 0);
 
   const composer = new EffectComposer(renderer);
   composer.setPixelRatio(pr);

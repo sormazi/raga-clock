@@ -56,6 +56,9 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible,select:focus-v
   background:linear-gradient(180deg, var(--panel) 0%, var(--panel2) 46%, var(--field) 100%);
   transition:background 1.4s linear}
 .stage canvas{display:block;width:100%;height:100%;touch-action:none}
+/* phones: the stage keeps the large viewport's height, so the toolbars sliding
+   in and out never resize the 3D picture (see scene.js) */
+@media (hover:none) and (pointer:coarse){.stage{bottom:auto;height:100lvh}}
 .stage.fallback:after{content:'';position:absolute;inset:0;pointer-events:none;background:
   radial-gradient(90% 70% at 30% 30%, rgba(var(--goldRGB),.22), transparent 70%),
   linear-gradient(200deg, var(--panel) 0%, var(--panel2) 55%, var(--field) 100%)}
