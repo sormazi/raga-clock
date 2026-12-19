@@ -11,18 +11,29 @@
 }
 .rcw.on{opacity:1;visibility:visible;transition:opacity .3s ease,visibility 0s}
 
-/* the spotlight: a clear, rounded hole with a gold ring and a deep evening dim */
+/* the spotlight: a clear, rounded hole with a gold ring and a deep evening dim.
+   It moves by transform and grows by width and height, easing on the same curve
+   as the rest of the page. */
 .rcw-spot{
   position:fixed;left:0;top:0;width:0;height:0;border-radius:10px;pointer-events:none;
+  transform:translate(-9999px,-9999px);
   box-shadow:0 0 0 1px rgba(var(--goldRGB),.7), 0 0 0 9999px rgba(6,10,28,.62);
-  transition:left .45s var(--ease),top .45s var(--ease),width .45s var(--ease),height .45s var(--ease);
-  will-change:left,top,width,height;
+  transition:
+    transform .45s cubic-bezier(.22,.61,.36,1),
+    width .45s cubic-bezier(.22,.61,.36,1),
+    height .45s cubic-bezier(.22,.61,.36,1),
+    border-radius .45s cubic-bezier(.22,.61,.36,1);
+  will-change:transform,width,height;
 }
+/* no-anim: the first placing, while the tour is still hidden;
+   still: the page is being scrolled by hand, so the hole sticks to its target */
+.rcw.no-anim .rcw-spot,.rcw.still .rcw-spot{transition:none}
 
-/* the card: lapis and gold, the same carved surface as the panels */
+/* the card: lapis and gold, the same carved surface as the panels.
+   It fades out over .15s; it fades back in over .22s, rising 6px. */
 .rcw-card{
   position:fixed;left:0;top:0;width:300px;max-width:calc(100vw - 24px);box-sizing:border-box;
-  pointer-events:auto;z-index:1;
+  pointer-events:none;z-index:1;
   padding:14px 16px 12px;border-radius:6px;
   border:1px solid rgba(var(--goldRGB),.62);
   background:
@@ -36,8 +47,15 @@
   color:var(--ink);
   font-family:var(--serif);
   text-shadow:0 1px 2px rgba(0,0,0,.7);
+  opacity:0;transform:translateY(6px);
+  transition:opacity .15s ease;
 }
-.rcw.no-anim .rcw-spot,.rcw.no-anim .rcw-card{transition:none}
+.rcw.on .rcw-card{pointer-events:auto}
+.rcw-card.down{transform:none}
+.rcw-card.up{
+  opacity:1;transform:none;
+  transition:opacity .22s ease-out,transform .22s cubic-bezier(.2,.7,.2,1);
+}
 .rcw-count{
   display:block;font-family:var(--serif);font-size:11.5px;letter-spacing:.16em;
   color:var(--dim);font-variant-numeric:tabular-nums;margin-bottom:5px;
@@ -62,6 +80,7 @@
   line-height:1;letter-spacing:0;color:var(--gold2);
 }
 
+/* no transitions and no animation, as app.css asks of everything */
 @media (prefers-reduced-motion:reduce){
-  .rcw,.rcw-spot,.rcw-card,.rcw-skip{transition:none}
+  .rcw,.rcw.on,.rcw-spot,.rcw-card,.rcw-card.up,.rcw-card.down,.rcw-skip{transition:none !important}
 }

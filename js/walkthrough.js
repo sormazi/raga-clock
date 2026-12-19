@@ -1,11 +1,18 @@
 /* ============================================================
    RAGA CLOCK — the walkthrough
-   A first-visit tour: a dimmed overlay, a spotlight on one thing at
-   a time and a small card beside it. Each card asks for one small
-   act (drag the clock, press a swara, play the pakad, turn the tabla
-   on) and moves on when it is done, with Next as a fallback.
-   It runs once, after Begin listening, and the "?" in the header
-   replays it. All the words are in TEXT below.
+   A first-visit tour: a dimmed screen, a spotlight on one thing at
+   a time and a small card beside it. Each card asks for one act
+   (drag the clock and come back to now, press a swara, play the
+   pakad, turn the tabla on) and moves on when it is done, with Next
+   as a fallback. It runs once, after Begin listening, and the "?"
+   in the header replays it. All the words are in TEXT below.
+
+   Motion: at each step the page scrolls its target into view first
+   and the spotlight and card are placed only after the scroll ends.
+   The card keeps one side for the whole step; between steps and when
+   its words change it fades out, moves unseen, and fades back in
+   with a small rise. One requestAnimationFrame loop follows the
+   target while the tour is open.
    ============================================================ */
 window.RC = window.RC || {};
 (function (RC) {
@@ -20,8 +27,7 @@ const TEXT = {
   skip: 'Skip tour',
   raga: 'A raga is a melodic mood, made of chosen notes (swaras) and the phrases that hold them together. Each raga keeps its own hour of the day.',
   dial: 'This face is the day itself. Drag it round to travel through the hours.',
-  dialAfter: 'You are travelling through the day. The sky, the city and the raga all change with the hour.',
-  now: 'Return to now brings you back to the present hour. The clock is always live, unless you are travelling.',
+  dialAfter: 'The sky, the city and the raga all follow the hour you drag to. Press Return to now to come back.',
   keys: 'These are the swaras, the notes of Indian music: Sa Re Ga Ma Pa Dha Ni. The lit keys are this raga\'s notes. Press one to hear it.',
   way: 'Aroha is the raga\'s way up the notes, and avaroha its way down. A raga often climbs by one path and comes back by another.',
   pakad: 'The pakad is the raga\'s signature phrase: the few notes that tell a listener which raga it is. Press Pakad to hear it.',
@@ -35,51 +41,47 @@ const TEXT = {
 };
 
 const KEY = 'ragaClock.walk.v1';
-const PAD = 8;            // the spotlight's padding around its target
-const GAP = 14;            // the card's gap from the spotlight
-const EDGE = 12;           // the card's margin from the screen edge
+const PAD = 8;              // the spotlight's padding around its target
+const GAP = 14;              // the card's gap from the spotlight
+const EDGE = 12;             // the card's margin from the screen edge
+const OUT_MS = 150;          // the card fades out
+const SCROLL_MS = 700;       // the wait for a scroll where scrollend is missing
 const $ = (s, r = document) => r.querySelector(s);
 
 /* ---------- the steps ----------
-   target: the selectors of the thing to light (the first one on screen);
-   until:  'scrub' (the dial has been dragged), 'now' (back at the present
-           hour), 'key' (a swara pressed), 'pakad' (the phrase played),
-           'tabla' (the tabla turned on);
-   stay:   the closing card keeps the last spotlight. */
+   Nine steps. The second asks for the dial to be dragged and then
+   returned to now; the last lights the clock after the city. A target
+   is a selector, or a card's own place: the dial step grows to hold
+   Return to now, the listen step looks for the listening card. */
 const STEPS = [
   { id: 'raga',    text: TEXT.raga,    target: ['#ragaName'] },
   { id: 'dial',    text: TEXT.dial,    after: TEXT.dialAfter, target: ['#chakraWrap'], until: 'scrub' },
-  { id: 'now',     text: TEXT.now,     target: ['#nowBtn'], until: 'now' },
   { id: 'keys',    text: TEXT.keys,    target: ['#keys'], until: 'key' },
   { id: 'way',     text: TEXT.way,     target: ['#scalePanel'] },
   { id: 'pakad',   text: TEXT.pakad,   after: TEXT.pakadAfter, target: ['#pakadBtn'], until: 'pakad' },
   { id: 'listen',  text: TEXT.listen,  listen: true },
   { id: 'grammar', text: TEXT.grammar, target: ['#factsPanel'] },
-  { id: 'sound',   text: TEXT.sound,   target: ['#soundConsole', '#rpButtons', '.controls-panel'], until: 'tabla' },
+  { id: 'sound',   text: TEXT.sound,   target: ['#soundConsole'], until: 'tabla' },
   { id: 'end',     cards: [
       { text: TEXT.season, target: ['#seasonCard'] },
       { text: TEXT.city,   target: ['#cityBtn'] },
-      { text: TEXT.end,    stay: true, done: true }
+      { text: TEXT.end,    target: ['#chakraWrap'], done: true, clock: true }
   ] }
 ];
-const CARDS = [];
 STEPS.forEach((s, i) => {
-  (s.cards || [s]).forEach(c => CARDS.push({
-    step: s.id, no: i + 1, text: c.text, after: c.after || null,
-    target: c.target || null, until: c.until || s.until || null,
-    listen: !!(c.listen || s.listen), stay: !!c.stay, done: !!c.done
-  }));
+  s.no = i + 1;
+  if (!s.cards) s.cards = [s];
+  s.cards.forEach(c => { c.step = s; });
 });
 
 /* ---------- small helpers ---------- */
-const reduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function store(){
-  try { return localStorage.getItem(KEY); } catch (e) { return null; }
-}
-function remember(){
-  try { localStorage.setItem(KEY, '1'); } catch (e) {}
-}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const isPhone = () => window.innerWidth < 700;
+function store(){ try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+function remember(){ try { localStorage.setItem(KEY, '1'); } catch (e) {} }
+
 /* on screen and shown: in the document, not [hidden], not display or visibility none */
 function shown(el){
   if (!el || !el.isConnected || el.hidden) return false;
@@ -96,153 +98,230 @@ function firstEl(selectors){
   return null;
 }
 /* #listenHalo if it is shown, else #listenPanel; otherwise there is no listen card */
-function listenTarget(){
+function listenEls(){
   const halo = $('#listenHalo');
-  if (halo && !halo.hidden && shown(halo)) return halo;
+  if (halo && !halo.hidden && shown(halo)) return [halo];
   const panel = $('#listenPanel');
-  if (shown(panel)) return panel;
+  if (shown(panel)) return [panel];
+  return [];
+}
+/* the dial: the clock, and Return to now once the visitor is travelling */
+function dialEls(){
+  const wrap = $('#chakraWrap');
+  if (!shown(wrap)) return [];
+  const now = $('#nowBtn');
+  if (RC.state && RC.state.scrub !== null && shown(now)) return [wrap, now];
+  return [wrap];
+}
+function targetsOf(c){
+  const id = c.step.id;
+  if (id === 'dial') return dialEls();
+  if (c.listen) return listenEls();
+  if (!c.target) return [];
+  const el = firstEl(c.target);
+  return el ? [el] : [];
+}
+/* the dial step's side is chosen for its grown spotlight: measure Return to
+   now where it will stand (the dial-foot with its now row), then put it back.
+   The box is read while it stands there, not after. */
+function planBoxFor(c){
+  if (c.step.id !== 'dial') return spotBox(targetsOf(c));
+  const wrap = $('#chakraWrap'), now = $('#nowBtn');
+  if (!shown(wrap)) return null;
+  if (shown(now)) return spotBox([wrap, now]);
+  const foot = document.querySelector('.dial-foot');
+  if (!foot || !now) return spotBox([wrap]);
+  const had = foot.classList.contains('has-now'), hid = now.hidden;
+  if (!had) foot.classList.add('has-now');
+  if (hid) now.hidden = false;
+  let box = spotBox([wrap]);
+  if (shown(now)) box = spotBox([wrap, now]);
+  if (hid) now.hidden = true;
+  if (!had) foot.classList.remove('has-now');
+  return box;
+}
+function stepHit(step){
+  for (let i = 0; i < step.cards.length; i++){
+    const t = targetsOf(step.cards[i]);
+    if (t.length) return { card: step.cards[i], els: t };
+  }
   return null;
 }
-function targetOf(c){
-  if (c.stay) return lastTarget;
-  if (c.listen) return listenTarget();
-  return c.target ? firstEl(c.target) : null;
+function countAfter(i){
+  let n = 0;
+  for (let j = i + 1; j < STEPS.length; j++) if (stepHit(STEPS[j])) n++;
+  return n;
 }
 
-/* ---------- where the card may not go: Saraswati ----------
-   RC3D.idolScreen() gives her centre and the top of her crown; when it is
-   not there, her place follows #sceneWindow as scene.js frames her: the
-   middle of the window, 80% of its height. */
-function idolFromScene(){
-  if ((window.RC3D && (window.RC3D.cityView || window.RC3D.view && window.RC3D.view.to)) ||
-      document.body.classList.contains('city-view')) return null;
-  const el = document.getElementById('sceneWindow');
-  if (!shown(el)) return null;
-  const r = el.getBoundingClientRect();
-  const H = window.innerHeight;
-  const top = r.top + window.scrollY;
-  const x = r.left + r.width / 2;
-  const y = Math.min(0.8, (top + r.height / 2) / H) * H;
-  const h = Math.max(120, Math.min(0.95, r.height / H) * H * 0.8);
-  return { x: x, y: y, top: y - h / 2 };
+/* ---------- the screen and the rects ---------- */
+function view(){
+  const v = window.visualViewport;
+  if (v && v.width > 0 && v.height > 0) return { l: v.offsetLeft, t: v.offsetTop, w: v.width, h: v.height };
+  return { l: 0, t: 0, w: window.innerWidth, h: window.innerHeight };
 }
+function rawRect(el){
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+}
+/* the part of an element that can be seen: clipped by scrolling or hidden
+   ancestors and by the visible screen (the visual viewport) */
+function seenRect(el){
+  let r = rawRect(el);
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement){
+    const cs = getComputedStyle(p);
+    if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const q = rawRect(p);
+    r = { left: Math.max(r.left, q.left), top: Math.max(r.top, q.top),
+          right: Math.min(r.right, q.right), bottom: Math.min(r.bottom, q.bottom) };
+    if (r.right <= r.left || r.bottom <= r.top) return null;
+  }
+  const v = view();
+  r = { left: Math.max(r.left, v.l), top: Math.max(r.top, v.t),
+        right: Math.min(r.right, v.l + v.w), bottom: Math.min(r.bottom, v.t + v.h) };
+  if (r.right <= r.left || r.bottom <= r.top) return null;
+  return r;
+}
+function unionRect(els, seen){
+  let u = null;
+  for (let i = 0; i < els.length; i++){
+    const r = seen ? seenRect(els[i]) : rawRect(els[i]);
+    if (!r) continue;
+    u = !u ? r : {
+      left: Math.min(u.left, r.left), top: Math.min(u.top, r.top),
+      right: Math.max(u.right, r.right), bottom: Math.max(u.bottom, r.bottom)
+    };
+  }
+  return u;
+}
+function spotBox(els){
+  const r = unionRect(els, true);
+  if (!r) return null;
+  return { left: r.left - PAD, top: r.top - PAD, right: r.right + PAD, bottom: r.bottom + PAD };
+}
+/* the spotlight is round on the clock alone */
+function spotRadius(els){
+  return els.length === 1 && els[0].id === 'chakraWrap' ? '50%' : '10px';
+}
+function overlap(a, b){
+  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+/* the box the card may not cover: Saraswati's figure */
 function idolBox(){
   let s = null;
   try {
     if (window.RC3D && typeof window.RC3D.idolScreen === 'function') s = window.RC3D.idolScreen();
   } catch (e) { s = null; }
-  if (!s) s = idolFromScene();
   if (!s || !(s.y > s.top)) return null;
   const half = (s.y - s.top) * 0.45;
   return { left: s.x - half, right: s.x + half, top: s.top, bottom: s.y + (s.y - s.top) };
 }
-function overlap(a, b){
-  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-}
 
 /* ---------- placing the card ----------
-   Beside the spotlight on the side with the most room, on screen and off
-   the target; if that side would cover Saraswati, try the other sides,
-   then slide along a side to clear her. On a phone (< 700px) it docks to
-   the top or bottom of the screen, whichever is further from the target. */
-function placeCard(spot, cw, ch, W, H, forb){
+   One side for the whole step: beside the spotlight where there is room,
+   off the target and off Saraswati; on a phone the card docks to the top
+   or bottom band, whichever is further from the target. */
+function clampBox(box, v){
   const bx = {
-    left: Math.max(0, spot.left), top: Math.max(0, spot.top),
-    right: Math.min(W, spot.right), bottom: Math.min(H, spot.bottom)
+    left: Math.max(v.l, box.left), top: Math.max(v.t, box.top),
+    right: Math.min(v.l + v.w, box.right), bottom: Math.min(v.t + v.h, box.bottom)
   };
-  if (!(bx.right > bx.left && bx.bottom > bx.top)){ bx.left = 0; bx.right = 1; bx.top = 0; bx.bottom = 1; }
-  const midX = bx.left + (bx.right - bx.left) / 2, midY = bx.top + (bx.bottom - bx.top) / 2;
-  if (W < 700) return placePhone(bx, cw, ch, W, H, forb);
+  if (!(bx.right > bx.left && bx.bottom > bx.top)){ bx.left = v.l; bx.top = v.t; bx.right = v.l + 1; bx.bottom = v.t + 1; }
+  return bx;
+}
+function sideRect(side, box, cw, ch, v){
+  const L = v.l + EDGE, T = v.t + EDGE, R = v.l + v.w - EDGE, B = v.t + v.h - EDGE;
+  const bx = clampBox(box, v);
+  const mx = bx.left + (bx.right - bx.left) / 2, my = bx.top + (bx.bottom - bx.top) / 2;
+  let x, y;
+  if (side.dock){
+    x = v.l + (v.w - cw) / 2;
+    y = side.off != null ? side.off : (side.k === 'top' ? T : B - ch);
+  } else if (side.k === 'right'){ x = bx.right + GAP; y = side.off != null ? side.off : my - ch / 2; }
+  else if (side.k === 'left'){ x = bx.left - GAP - cw; y = side.off != null ? side.off : my - ch / 2; }
+  else if (side.k === 'bottom'){ y = bx.bottom + GAP; x = side.off != null ? side.off : mx - cw / 2; }
+  else { y = bx.top - GAP - ch; x = side.off != null ? side.off : mx - cw / 2; }
+  x = clamp(x, L, Math.max(L, R - cw));
+  y = clamp(y, T, Math.max(T, B - ch));
+  return { left: x, top: y, right: x + cw, bottom: y + ch };
+}
+function chooseSide(box, cw, ch, forb){
+  const v = view(), bx = clampBox(box, v);
+  return isPhone() ? choosePhone(bx, cw, ch, forb, v) : chooseWide(bx, cw, ch, forb, v);
+}
+function chooseWide(bx, cw, ch, forb, v){
+  const L = v.l + EDGE, T = v.t + EDGE, R = v.l + v.w - EDGE, B = v.t + v.h - EDGE;
   const sides = [
-    { k: 'right',  room: W - EDGE - (bx.right + GAP),  fits: bx.right + GAP + cw <= W - EDGE,
-      x: bx.right + GAP, y: midY - ch / 2 },
-    { k: 'left',   room: bx.left - GAP - EDGE,          fits: bx.left - GAP - cw >= EDGE,
-      x: bx.left - GAP - cw, y: midY - ch / 2 },
-    { k: 'bottom', room: H - EDGE - (bx.bottom + GAP),  fits: bx.bottom + GAP + ch <= H - EDGE,
-      y: bx.bottom + GAP, x: midX - cw / 2 },
-    { k: 'top',    room: bx.top - GAP - EDGE,           fits: bx.top - GAP - ch >= EDGE,
-      y: bx.top - GAP - ch, x: midX - cw / 2 }
+    { k: 'right',  room: R - (bx.right + GAP),  fits: bx.right + GAP + cw <= R },
+    { k: 'left',   room: bx.left - GAP - L,     fits: bx.left - GAP - cw >= L },
+    { k: 'bottom', room: B - (bx.bottom + GAP), fits: bx.bottom + GAP + ch <= B },
+    { k: 'top',    room: bx.top - GAP - T,      fits: bx.top - GAP - ch >= T }
   ].sort((a, b) => b.room - a.room);
   const fitted = sides.filter(s => s.room > 0 && s.fits);
   const roomy = sides.filter(s => s.room > 0);
   const list = fitted.length ? fitted : (roomy.length ? roomy : sides);
-  const at = s => {
-    let x, y;
-    if (s.k === 'right' || s.k === 'left'){
-      x = s.x; y = clamp(s.y, EDGE, Math.max(EDGE, H - EDGE - ch));
-    } else {
-      y = s.y; x = clamp(s.x, EDGE, Math.max(EDGE, W - EDGE - cw));
-    }
-    return { left: x, top: y, right: x + cw, bottom: y + ch };
-  };
   let first = null;
   for (let i = 0; i < list.length; i++){
-    const r = at(list[i]);
-    if (!first) first = r;
-    if (!forb || !overlap(r, forb)) return r;
+    const side = { k: list[i].k, off: null, dock: false };
+    if (!first) first = side;
+    if (!forb || !overlap(sideRect(side, bx, cw, ch, v), forb)) return side;
   }
+  /* Saraswati is in the way: slide along a side to clear her */
   if (forb){
     for (let i = 0; i < list.length; i++){
-      const s = list[i];
-      const slides = [];
-      if (s.k === 'top' || s.k === 'bottom'){
-        slides.push(forb.left - GAP - cw, forb.right + GAP);
-      } else {
-        slides.push(forb.top - GAP - ch, forb.bottom + GAP);
-      }
-      for (let j = 0; j < slides.length; j++){
-        const r = at({ k: s.k, x: s.k === 'top' || s.k === 'bottom' ? slides[j] : s.x,
-                       y: s.k === 'top' || s.k === 'bottom' ? s.y : slides[j] });
-        const inside = r.left >= EDGE - 0.5 && r.right <= W - EDGE + 0.5 &&
-                       r.top >= EDGE - 0.5 && r.bottom <= H - EDGE + 0.5;
-        if (inside && !overlap(r, forb)) return r;
+      const k = list[i].k, across = k === 'top' || k === 'bottom';
+      const ps = across ? [forb.left - GAP - cw, forb.right + GAP] : [forb.top - GAP - ch, forb.bottom + GAP];
+      for (let j = 0; j < ps.length; j++){
+        const side = { k: k, off: ps[j], dock: false };
+        const r = sideRect(side, bx, cw, ch, v);
+        const kept = across ? Math.abs(r.left - ps[j]) < 0.5 : Math.abs(r.top - ps[j]) < 0.5;
+        if (kept && !overlap(r, forb)) return side;
       }
     }
   }
   return first;
 }
-function placePhone(bx, cw, ch, W, H, forb){
-  const topRoom = bx.top, botRoom = H - bx.bottom;
-  const ends = topRoom >= botRoom ? ['top', 'bottom'] : ['bottom', 'top'];
-  const x = clamp((W - cw) / 2, EDGE, Math.max(EDGE, W - EDGE - cw));
-  const at = y => ({ left: x, top: y, right: x + cw, bottom: y + ch });
-  const band = end => {
-    if (end === 'top'){
-      const hi = Math.min(H - EDGE - ch, bx.top - GAP - ch);
-      return EDGE <= hi ? { lo: EDGE, hi: hi, edge: EDGE } : null;
+function choosePhone(bx, cw, ch, forb, v){
+  const T = v.t + EDGE, B = v.t + v.h - EDGE;
+  const ends = bx.top - v.t >= v.t + v.h - bx.bottom ? ['top', 'bottom'] : ['bottom', 'top'];
+  const band = k => {
+    if (k === 'top'){
+      const hi = Math.min(B - ch, bx.top - GAP - ch);
+      return T <= hi ? { lo: T, hi: hi } : null;
     }
-    const lo = Math.max(EDGE, bx.bottom + GAP), hi = H - EDGE - ch;
-    return lo <= hi ? { lo: lo, hi: hi, edge: hi } : null;
+    const lo = Math.max(T, bx.bottom + GAP);
+    return lo <= B - ch ? { lo: lo, hi: B - ch } : null;
   };
   let first = null;
   for (let i = 0; i < ends.length; i++){
-    const b = band(ends[i]);
+    const k = ends[i], b = band(k);
     if (!b) continue;
-    const ys = [b.edge];
+    const ys = [null];
     if (forb){
-      const near = ends[i] === 'top' ? forb.bottom + GAP : forb.top - GAP - ch;
-      const far = ends[i] === 'top' ? forb.top - GAP - ch : forb.bottom + GAP;
-      if (near >= b.lo && near <= b.hi) ys.push(near);
-      if (far >= b.lo && far <= b.hi) ys.push(far);
+      const near = k === 'top' ? forb.bottom + GAP : forb.top - GAP - ch;
+      const far = k === 'top' ? forb.top - GAP - ch : forb.bottom + GAP;
+      if (near >= b.lo - 0.5 && near <= b.hi + 0.5) ys.push(near);
+      if (far >= b.lo - 0.5 && far <= b.hi + 0.5) ys.push(far);
     }
     for (let j = 0; j < ys.length; j++){
-      const r = at(ys[j]);
-      if (!first) first = r;
-      if (!forb || !overlap(r, forb)) return r;
+      const side = { k: k, off: ys[j], dock: true };
+      if (!first) first = side;
+      if (!forb || !overlap(sideRect(side, bx, cw, ch, v), forb)) return side;
     }
   }
-  if (first) return first;
-  const y = ends[0] === 'top' ? EDGE : H - EDGE - ch;
-  return at(clamp(y, EDGE, Math.max(EDGE, H - EDGE - ch)));
+  return first || { k: ends[0], off: null, dock: true };
 }
 
 /* ---------- the overlay and the card ---------- */
 let root = null, spot = null, card = null, countEl = null, textEl = null;
 let skipBtn = null, nextBtn = null, nextTxt = null, walkBtn = null;
-let running = false, pending = false, idx = -1;
-let cur = null, curTarget = null, lastTarget = null;
-let condT = null, posT = null, afterT = null, sRaf = 0;
-let clean = [];
+let running = false, pending = false, phase = 'idle';
+let cur = null, curStep = null, curEls = [], curSide = null;
+let stepIndex = -1, shownCount = 0;
+let planBox = null, lastSpot = null, lastCard = null, lastRadius = '';
+let turn = 0, raf = 0, afterT = 0, stillT = 0, gRaf = 0;
+let prog = false, dirty = false, clean = [];
+
+const hasScrollEnd = 'onscrollend' in window || 'onscrollend' in (document.documentElement || {});
 
 function buildUI(){
   if (root) return;
@@ -319,50 +398,33 @@ function stop(){
 }
 function teardown(){
   running = false;
-  cur = null; curTarget = null; lastTarget = null;
+  phase = 'idle';
+  turn++;
+  cur = null; curStep = null; curEls = []; curSide = null; planBox = null;
   clearStep();
-  if (condT){ clearInterval(condT); condT = null; }
-  if (posT){ clearInterval(posT); posT = null; }
-  if (sRaf){ cancelAnimationFrame(sRaf); sRaf = 0; }
+  if (raf){ cancelAnimationFrame(raf); raf = 0; }
+  if (gRaf){ cancelAnimationFrame(gRaf); gRaf = 0; }
+  if (stillT){ clearTimeout(stillT); stillT = 0; }
+  prog = false; dirty = false;
   document.removeEventListener('keydown', onKey, true);
-  window.removeEventListener('resize', syncSoon);
-  document.removeEventListener('scroll', syncSoon, true);
-  document.removeEventListener('visibilitychange', syncSoon);
-  if (root) root.classList.remove('on', 'no-anim');
+  window.removeEventListener('resize', pokeSoon);
+  document.removeEventListener('scroll', onScroll, true);
+  if (window.visualViewport){
+    window.visualViewport.removeEventListener('resize', pokeSoon);
+    window.visualViewport.removeEventListener('scroll', pokeSoon);
+  }
+  if (root) root.classList.remove('on', 'no-anim', 'still');
+  card.classList.remove('up', 'down');
   if (walkBtn && walkBtn.isConnected){
     try { walkBtn.focus({ preventScroll: true }); } catch (e) {}
   }
 }
 function clearStep(){
-  if (afterT){ clearTimeout(afterT); afterT = null; }
+  if (afterT){ clearTimeout(afterT); afterT = 0; }
   for (let i = 0; i < clean.length; i++){ try { clean[i](); } catch (e) {} }
   clean = [];
 }
-function seek(from, dir){
-  for (let i = from; i >= 0 && i < CARDS.length; i += dir){
-    const c = CARDS[i];
-    const t = targetOf(c);
-    if (!t) continue;                 // its place is not here: skip it silently
-    idx = i;
-    showCard(c, t);
-    return true;
-  }
-  return false;
-}
-function next(){
-  if (!running) return;
-  if (cur && cur.done){ stop(); return; }
-  if (!seek(idx + 1, 1)) stop();
-}
-function restart(){
-  if (!running) return;
-  clearStep();
-  cur = null; curTarget = null; lastTarget = null;
-  root.classList.add('no-anim');
-  if (!seek(0, 1)) teardown();
-  void root.offsetWidth;
-  requestAnimationFrame(() => { if (running) root.classList.remove('no-anim'); });
-}
+
 function start(){
   if (running){ restart(); return; }
   if (pending) return;
@@ -383,38 +445,130 @@ function maybeStart(){
   pending = true;
   setTimeout(() => { pending = false; open(); }, 450);
 }
-function open(){
+async function open(){
   if (running) return;
   addButton();
   buildUI();
   running = true;
-  idx = -1;
-  cur = null; curTarget = null; lastTarget = null;
+  shownCount = 0; stepIndex = -1;
+  cur = null; curStep = null; curEls = []; curSide = null; planBox = null;
+  lastSpot = null; lastCard = null; lastRadius = '';
+  phase = 'place';
   root.classList.add('no-anim');
+  root.classList.remove('on', 'still');
+  card.classList.remove('up', 'down');
   document.addEventListener('keydown', onKey, true);
-  window.addEventListener('resize', syncSoon, { passive: true });
-  document.addEventListener('scroll', syncSoon, { capture: true, passive: true });
-  document.addEventListener('visibilitychange', syncSoon);
-  condT = setInterval(check, 200);
-  posT = setInterval(syncNow, 500);
-  if (!seek(0, 1)){ teardown(); return; }
-  void root.offsetWidth;
-  requestAnimationFrame(() => { if (running) root.classList.remove('no-anim'); });
-  nextBtn.focus({ preventScroll: true });
+  window.addEventListener('resize', pokeSoon, { passive: true });
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', pokeSoon);
+    window.visualViewport.addEventListener('scroll', pokeSoon);
+  }
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  loop();
+  await go(0, 1);
+  if (running) requestAnimationFrame(() => { if (running) root.classList.remove('no-anim'); });
+}
+function restart(){
+  if (!running) return;
+  clearStep();
+  root.classList.remove('still');
+  shownCount = 0; stepIndex = -1;
+  cur = null; curStep = null; curEls = []; curSide = null; planBox = null;
+  lastSpot = null; lastCard = null; lastRadius = '';
+  go(0, 1);
+}
+function next(){
+  if (!running) return;
+  if (cur && cur.done){ stop(); return; }
+  if (curStep && curStep.id === 'dial' && RC.state && RC.state.scrub !== null){
+    const now = document.getElementById('nowBtn');
+    if (shown(now)){ try { now.click(); } catch (e) {} }
+  }
+  advance();
+}
+async function advance(){
+  if (!curStep){ go(0, 1); return; }
+  const tok = ++turn;
+  const cards = curStep.cards;
+  for (let j = cards.indexOf(cur) + 1; j < cards.length; j++){
+    const c = cards[j];
+    const els = targetsOf(c);
+    if (!els.length) continue;
+    await show(curStep, c, els, tok);
+    return;
+  }
+  await go(stepIndex + 1, 1, tok);
+}
+async function go(from, dir, tok){
+  if (tok == null) tok = ++turn;
+  for (let i = from; i >= 0 && i < STEPS.length; i += dir){
+    const hit = stepHit(STEPS[i]);
+    if (!hit) continue;
+    await show(STEPS[i], hit.card, hit.els, tok);
+    return;
+  }
+  if (tok === turn) stop();          // the end of the tour
 }
 
-function showCard(c, target){
+/* one card of the tour: fade the last one out, scroll the target into view,
+   then choose the step's side and place the spotlight and the card */
+async function show(step, c, firstEls, tok){
   clearStep();
-  cur = c;
-  countEl.textContent = c.no + ' / ' + STEPS.length;
-  textEl.textContent = c.text;
-  nextTxt.nodeValue = c.done ? TEXT.done : TEXT.next;
-  if (target){ curTarget = target; lastTarget = target; }
+  phase = 'place';
+  if (card.classList.contains('up')){
+    card.classList.remove('up');
+    card.classList.add('down');
+    const ms = reduced() ? 0 : OUT_MS;
+    if (ms) await wait(ms);
+    if (tok !== turn) return;
+    card.classList.remove('down');
+  }
+  if (tok !== turn) return;
+  if (needsScroll(firstEls)){
+    const sc = scrollerOf(firstEls[0]);
+    if (sc){
+      phase = 'scroll';
+      if (reduced()){
+        firstEls[0].scrollIntoView({ block: 'center', behavior: 'auto' });
+      } else {
+        prog = true;
+        firstEls[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+        await waitScroll();
+        if (tok !== turn){ prog = false; return; }
+        prog = false;
+      }
+    }
+  }
+  if (tok !== turn) return;
+  /* the page may have moved: read the targets again */
+  const els = targetsOf(c);
+  if (!els.length) return;
+  if (step !== curStep || c !== cur){
+    if (step !== curStep) shownCount++;
+    stepIndex = STEPS.indexOf(step);
+  }
+  cur = c; curStep = step; curEls = els;
+  c.travelling = !!(step.id === 'dial' && RC.state && RC.state.scrub !== null);
   c.heard = false;
-  ensureVisible(curTarget);
-  syncNow();
+  countEl.textContent = shownCount + ' / ' + (shownCount + countAfter(stepIndex));
+  textEl.textContent = (c.travelling && c.after) ? c.after : c.text;
+  nextTxt.nodeValue = c.done ? TEXT.done : TEXT.next;
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  planBox = planBoxFor(c) || spotBox(els);
+  curSide = chooseSide(planBox, cw, ch, idolBox());
+  lastSpot = null; lastCard = null; lastRadius = '';
+  phase = 'shown';
+  dirty = true;
+  track(true);
   root.classList.add('on');
-  if (c.until === 'key'){
+  card.classList.remove('down');
+  card.classList.add('up');
+  bindStep(c);
+  nextBtn.focus({ preventScroll: true });
+}
+function bindStep(c){
+  const step = c.step;
+  if (step.until === 'key'){
     const keys = document.getElementById('keys');
     if (keys){
       const h = e => {
@@ -424,7 +578,7 @@ function showCard(c, target){
       keys.addEventListener('click', h, true);
       clean.push(() => keys.removeEventListener('click', h, true));
     }
-  } else if (c.until === 'pakad'){
+  } else if (step.until === 'pakad'){
     const pk = document.getElementById('pakadBtn');
     if (pk){
       const h = () => heardPakad();
@@ -432,84 +586,151 @@ function showCard(c, target){
       clean.push(() => pk.removeEventListener('click', h));
     }
   }
-  nextBtn.focus({ preventScroll: true });
-  if (c.until && c.until !== 'key' && c.until !== 'pakad') check();
 }
 /* the pakad has been played: listen to it, then move on when the listening
    card shows, or after 12 seconds */
 function heardPakad(){
   if (!running || !cur || cur.heard) return;
+  if (cur.step.until !== 'pakad') return;
   cur.heard = true;
-  if (cur.after && textEl.textContent !== cur.after){
-    textEl.textContent = cur.after;
-    syncNow();
-  }
-  const watch = setInterval(() => {
-    if (!running || !cur || cur.until !== 'pakad'){ clearInterval(watch); return; }
-    if (listenTarget()){
-      clearInterval(watch);
-      if (afterT){ clearTimeout(afterT); afterT = null; }
-      next();
-    }
-  }, 200);
-  clean.push(() => clearInterval(watch));
+  if (cur.after) swapText(cur, cur.after);
   afterT = setTimeout(() => {
-    afterT = null;
-    if (running && cur && cur.until === 'pakad') next();
+    afterT = 0;
+    if (running && cur && cur.heard) next();
   }, 12000);
 }
-function check(){
-  if (!running || !cur || !RC.state) return;
-  if (cur.until === 'scrub'){
-    if (RC.state.scrub !== null && cur.after && textEl.textContent !== cur.after){
-      textEl.textContent = cur.after;
-      syncNow();
-      afterT = setTimeout(() => {
-        afterT = null;
-        if (running && cur && cur.until === 'scrub') next();
-      }, 1500);
+/* the words change in place: fade out, set them, move on the same side, fade in */
+async function swapText(c, txt){
+  if (!running || cur !== c || textEl.textContent === txt) return;
+  const tok = turn;
+  card.classList.remove('up');
+  card.classList.add('down');
+  const ms = reduced() ? 0 : OUT_MS;
+  if (ms) await wait(ms);
+  if (tok !== turn || cur !== c) return;
+  card.classList.remove('down');
+  textEl.textContent = txt;
+  lastCard = null;
+  track(true);
+  card.classList.add('up');
+}
+
+/* ---------- following the target ---------- */
+function loop(){
+  raf = requestAnimationFrame(loop);
+  if (!running || phase !== 'shown' || !cur) return;
+  if (stepTick()) return;
+  const f = dirty;
+  dirty = false;
+  track(f);
+}
+function stepTick(){
+  if (!RC.state) return false;
+  if (curStep.id === 'dial'){
+    const travelling = RC.state.scrub !== null;
+    if (travelling && !cur.travelling){
+      cur.travelling = true;
+      if (cur.after) swapText(cur, cur.after);
+    } else if (!travelling && cur.travelling){
+      next();
+      return true;
     }
-  } else if (cur.until === 'now'){
-    if (RC.state.scrub === null) next();
-  } else if (cur.until === 'tabla'){
+  } else if (curStep.until === 'tabla'){
     const b = document.getElementById('tablaBtn');
-    if (b && b.classList.contains('on')) next();
+    if (b && b.classList.contains('on')){ next(); return true; }
+  } else if (cur.heard && listenEls().length){
+    cur.heard = false;
+    next();
+    return true;
+  }
+  return false;
+}
+function track(force){
+  if (!running || phase !== 'shown' || !cur) return;
+  const els = targetsOf(cur);
+  if (!els.length) return;
+  curEls = els;
+  const sb = spotBox(els);
+  if (!sb) return;
+  const rad = spotRadius(els);
+  if (force || !lastSpot || moved(lastSpot, sb) || rad !== lastRadius){
+    spot.style.transform = 'translate(' + sb.left.toFixed(1) + 'px,' + sb.top.toFixed(1) + 'px)';
+    spot.style.width = (sb.right - sb.left).toFixed(1) + 'px';
+    spot.style.height = (sb.bottom - sb.top).toFixed(1) + 'px';
+    spot.style.borderRadius = rad;
+    lastSpot = sb;
+    lastRadius = rad;
+  }
+  const cw = card.offsetWidth, ch = card.offsetHeight;
+  if (!cw || !ch || !curSide) return;
+  const box = curStep.id === 'dial' && planBox ? planBox : sb;
+  const pos = sideRect(curSide, box, cw, ch, view());
+  if (force || !lastCard || Math.abs(pos.left - lastCard.left) > 0.5 || Math.abs(pos.top - lastCard.top) > 0.5){
+    card.style.left = Math.round(pos.left) + 'px';
+    card.style.top = Math.round(pos.top) + 'px';
+    lastCard = pos;
   }
 }
-
-/* bring a place that is out of view into it, leaving room for the card */
-function ensureVisible(el){
-  if (!el) return;
-  const H = window.innerHeight;
-  if (document.documentElement.scrollHeight <= H + 4) return;
-  const r = el.getBoundingClientRect();
-  const ch = card.offsetHeight || 150;
-  const lo = 16, hi = H - 16 - Math.min(H * 0.5, ch + 28);
-  if (r.top >= lo && r.height <= H * 0.7 && r.bottom <= hi) return;
-  const block = r.height > H * 0.7 ? 'start' : 'center';
-  try { el.scrollIntoView({ block: block, inline: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); }
-  catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+function moved(a, b){
+  return Math.abs(a.left - b.left) > 0.5 || Math.abs(a.top - b.top) > 0.5 ||
+         Math.abs(a.right - b.right) > 0.5 || Math.abs(a.bottom - b.bottom) > 0.5;
 }
 
-/* the spotlight and the card follow their target */
-function syncNow(){
-  if (!running || !spot || !curTarget || !curTarget.isConnected) return;
-  const r = curTarget.getBoundingClientRect();
-  const sb = { left: r.left - PAD, top: r.top - PAD, right: r.right + PAD, bottom: r.bottom + PAD };
-  spot.style.left = sb.left + 'px';
-  spot.style.top = sb.top + 'px';
-  spot.style.width = (r.width + PAD * 2) + 'px';
-  spot.style.height = (r.height + PAD * 2) + 'px';
-  const W = window.innerWidth, H = window.innerHeight;
-  const cw = card.offsetWidth, ch = card.offsetHeight;
-  if (!cw || !ch) return;
-  const pos = placeCard(sb, cw, ch, W, H, idolBox());
-  card.style.left = Math.round(clamp(pos.left, EDGE, Math.max(EDGE, W - EDGE - cw))) + 'px';
-  card.style.top = Math.round(clamp(pos.top, EDGE, Math.max(EDGE, H - EDGE - ch))) + 'px';
+/* the page moves by hand: the spot follows the target without a lag */
+function onScroll(){
+  if (!running) return;
+  if (prog) return;                 // the scroll this tour started
+  if (phase === 'shown'){
+    root.classList.add('still');
+    dirty = true;
+  }
+  clearTimeout(stillT);
+  stillT = setTimeout(() => {
+    stillT = 0;
+    if (running) root.classList.remove('still');
+  }, 150);
 }
-function syncSoon(){
-  if (!running || sRaf) return;
-  sRaf = requestAnimationFrame(() => { sRaf = 0; syncNow(); });
+function poke(){
+  if (!running || phase !== 'shown') return;
+  dirty = true;
+}
+function pokeSoon(){
+  if (!running || gRaf) return;
+  gRaf = requestAnimationFrame(() => {
+    gRaf = 0;
+    if (running) dirty = true;
+  });
+}
+
+/* ---------- scrolling to the target ---------- */
+function scrollerOf(el){
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement){
+    const cs = getComputedStyle(p);
+    const y = cs.overflowY === 'auto' || cs.overflowY === 'scroll';
+    const x = cs.overflowX === 'auto' || cs.overflowX === 'scroll';
+    if ((y && p.scrollHeight > p.clientHeight + 1) || (x && p.scrollWidth > p.clientWidth + 1)) return p;
+  }
+  const se = document.scrollingElement || document.documentElement;
+  return se && se.scrollHeight > se.clientHeight + 1 ? se : null;
+}
+function needsScroll(els){
+  const v = view(), r = unionRect(els, false);
+  if (!r) return false;
+  return r.top < v.t || r.bottom > v.t + v.h || r.left < v.l || r.right > v.l + v.w;
+}
+function waitScroll(){
+  return new Promise(resolve => {
+    let done = false, t = 0;
+    const end = () => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('scrollend', end, true);
+      clearTimeout(t);
+      resolve();
+    };
+    document.addEventListener('scrollend', end, true);
+    t = setTimeout(end, hasScrollEnd ? 1400 : SCROLL_MS);
+  });
 }
 
 /* Escape skips the tour; Enter or the right arrow is Next */
