@@ -1086,6 +1086,7 @@ function boot(){
     Audio.setVolume(state.volume);
     if (Settings.get('tanpuraOn')) Audio.startDrone();
     if (Settings.get('tablaOn')) Audio.startTabla(beatHit);
+    if (window.RC && RC.Walk) RC.Walk.maybeStart();
   });
 
   /* some browsers keep the context suspended until a gesture; any touch wakes it */
