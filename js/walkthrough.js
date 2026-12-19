@@ -103,6 +103,13 @@ function listenEls(){
   if (halo && !halo.hidden && shown(halo)) return [halo];
   const panel = $('#listenPanel');
   if (shown(panel)) return [panel];
+  /* asked for only once the pakad step is reached: raise the halo now rather
+     than skip the step (where the halo has no room the panel card is shown) */
+  if (halo && RC.halo && RC.halo.show){
+    RC.halo.show();
+    if (!halo.hidden && shown(halo)) return [halo];
+    if (shown(panel)) return [panel];
+  }
   return [];
 }
 /* the dial: the clock, and Return to now once the visitor is travelling */
@@ -149,7 +156,11 @@ function stepHit(step){
 }
 function countAfter(i){
   let n = 0;
-  for (let j = i + 1; j < STEPS.length; j++) if (stepHit(STEPS[j])) n++;
+  for (let j = i + 1; j < STEPS.length; j++){
+    /* the listening card comes after the pakad; count it without raising it early */
+    if (STEPS[j].id === 'listen'){ if ($('#listenHalo') || $('#listenPanel')) n++; continue; }
+    if (stepHit(STEPS[j])) n++;
+  }
   return n;
 }
 
@@ -282,7 +293,8 @@ function chooseWide(bx, cw, ch, forb, v){
 }
 function choosePhone(bx, cw, ch, forb, v){
   const T = v.t + EDGE, B = v.t + v.h - EDGE;
-  const ends = bx.top - v.t >= v.t + v.h - bx.bottom ? ['top', 'bottom'] : ['bottom', 'top'];
+  /* the bottom band first where it fits: on a phone Saraswati stands above the clock */
+  const ends = ['bottom', 'top'];
   const band = k => {
     if (k === 'top'){
       const hi = Math.min(B - ch, bx.top - GAP - ch);
@@ -716,7 +728,10 @@ function scrollerOf(el){
 function needsScroll(els){
   const v = view(), r = unionRect(els, false);
   if (!r) return false;
-  return r.top < v.t || r.bottom > v.t + v.h || r.left < v.l || r.right > v.l + v.w;
+  if (r.top < v.t || r.bottom > v.t + v.h || r.left < v.l || r.right > v.l + v.w) return true;
+  /* on a phone, a short target low on the screen leaves no room for the card
+     below it, and above it is Saraswati: bring it to the middle */
+  return v.w < 700 && (r.bottom - r.top) < v.h - 260 && r.bottom > v.t + v.h - 230;
 }
 function waitScroll(){
   return new Promise(resolve => {
